@@ -2,209 +2,318 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Despegue Inmobiliario · El acelerador de ventas para asesores inmobiliarios</title>
-  <meta name="description" content="Convierte cada captación en video vertical, recorrido 360° y una landing que recibe ofertas. Email marketing, agenda con Google Calendar y aprobación de ofertas en una sola plataforma.">
-  <meta property="og:title" content="Despegue Inmobiliario · Acelerador de ventas para asesores">
-  <meta property="og:description" content="Video, 360°, landings que reciben ofertas y seguimiento automático para cerrar más rápido.">
-  <meta property="og:image" content="https://despegue.io/inmobiliaria/img/landing.jpg">
+  <meta name="description" content="Sube las fotos y los videos crudos de tu captación y recibe un plan de 5 videos, edición, recorrido 360° y una landing que capta visitas y ofertas. El software de ventas para asesores e inmobiliarias.">
+  <meta property="og:title" content="Despegue Inmobiliario · Cada inmueble, listo para venderse">
+  <meta property="og:description" content="Video, recorrido 360°, landing con ofertas y un plan de contenido para cada captación.">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&h=630&q=80">
   <meta property="og:url" content="https://despegue.io/inmobiliaria/">
-  <meta name="theme-color" content="#0E1A2B">
-  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="theme-color" content="#070D1F">
+  <link rel="icon" href="/assets/home/favicon-48.png" type="image/png">
+  <link rel="preconnect" href="https://images.unsplash.com">
   <link rel="preload" href="/assets/fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/inmobiliaria/assets/inmo.css">
 </head>
-<body class="tema-inmo">
+<body>
+<div class="grano" aria-hidden="true"></div>
+<div class="barra-progreso" aria-hidden="true"><i></i></div>
+
 <header class="cab">
-  <div class="contenedor">
-    <a class="logo" href="/inmobiliaria/" aria-label="Despegue Inmobiliario">
-      <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0E1A2B"/>
-        <path d="M10 25V14.5a6 6 0 0 1 12 0V25" fill="none" stroke="#B4893F" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M6.5 25h19" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
-      <span>DESPEGUE<small>INMOBILIARIO</small></span>
+  <div class="cont cab-in">
+    <a class="logo" href="/inmobiliaria/" aria-label="Despegue Inmobiliario, inicio">
+      <img src="/assets/home/logo-96.png" alt="" width="36" height="36">
+      <span><b>Despegue</b><small>Inmobiliario</small></span>
     </a>
-    <nav class="menu" aria-label="Producto">
+    <nav class="menu" aria-label="Principal">
+      <a href="#metodo">Cómo funciona</a>
+      <a href="#estudio">Estudio de video</a>
       <a href="#funciones">Funciones</a>
-      <a href="#como-funciona">Cómo funciona</a>
       <a href="#planes">Planes</a>
-      <a href="/inmobiliaria/demo/">Landing de ejemplo</a>
+      <a href="#faq">Preguntas</a>
     </nav>
-    <div class="acciones-cab">
-      <a class="btn sec" href="/inmobiliaria/app/">Iniciar sesión</a>
-      <a class="btn" href="/inmobiliaria/app/">Probar la demo</a>
+    <div class="acciones">
+      <a class="btn fantasma" href="/inmobiliaria/app/">Iniciar sesión</a>
+      <a class="btn oro" href="/inmobiliaria/app/">Probar la demo</a>
     </div>
-    <button class="hamburguesa" aria-label="Abrir menú" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button class="hamburguesa" type="button" aria-label="Abrir menú" aria-expanded="false"><i></i><i></i></button>
   </div>
 </header>
 
 <main>
-  <section class="hero">
-    <div class="hero-fondo"></div>
-    <div class="contenedor">
+  <!-- 1 · HÉROE: cruzar el umbral -->
+  <section class="umbral" id="inicio">
+    <div class="umbral-fijo">
+      <div class="ventana" id="ventana">
+        <img id="ventanaFoto" src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=2000&q=80" alt="Casa moderna al atardecer" fetchpriority="high">
+        <div class="velo"></div>
+      </div>
+      <svg class="marco-casa" id="marcoCasa" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon id="marcoPoly" points="" /></svg>
+      <div class="umbral-texto" id="umbralTexto">
+        <span class="sobretitulo revela"><i class="punto"></i>Software para asesores e inmobiliarias</span>
+        <h1 class="titular"><span class="l"><span>Cada inmueble,</span></span><span class="l"><em>listo para venderse.</em></span></h1>
+        <p class="bajada revela">Sube las fotos y los videos crudos de tu captación. Recibe un plan de contenido, la edición, un recorrido 360° y una landing que capta visitas y ofertas.</p>
+        <div class="ctas revela">
+          <a class="btn oro grande" href="/inmobiliaria/app/">Entrar a la demo <svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn cristal grande" href="/inmobiliaria/demo/">Ver una landing en vivo</a>
+        </div>
+        <div class="bajar revela" aria-hidden="true"><span></span>Desliza para entrar</div>
+      </div>
+      <div class="umbral-chips" id="umbralChips" aria-hidden="true">
+        <div class="chip-f c1"><b>Video listo</b><small>Reel 9:16 · 0:42</small></div>
+        <div class="chip-f c2"><b>Recorrido 360°</b><small>6 ambientes</small></div>
+        <div class="chip-f c3 oro"><b>Nueva oferta</b><small>US$ 372.000 · por aprobar</small></div>
+        <div class="chip-f c4"><b>+24 interesados</b><small>esta semana</small></div>
+      </div>
+      <div class="umbral-final" id="umbralFinal">
+        <p>Bienvenido al lugar donde cada captación<br>se convierte en <em>ventas</em>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · Cifras sobre plano arquitectónico -->
+  <section class="plano" aria-label="Resultados">
+    <svg class="plano-svg" id="planoSvg" viewBox="0 0 1200 260" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 200 H1200"/><path d="M80 200 V90 L180 40 L280 90 V200"/><path d="M130 200 V140 H180 V200"/><path d="M200 120 H250 V160 H200 Z"/>
+      <path d="M380 200 V70 H560 V200"/><path d="M410 100 H450 V140 H410Z M490 100 H530 V140 H490Z"/><path d="M450 200 V160 H490 V200"/>
+      <path d="M660 200 V30 H760 V200"/><path d="M680 50 H740 M680 80 H740 M680 110 H740 M680 140 H740 M680 170 H740"/>
+      <path d="M860 200 V100 L960 60 L1060 100 V200"/><path d="M900 200 V150 H940 V200 M980 130 H1030 V170 H980Z"/>
+      <path class="cota" d="M80 225 H280 M80 220 V230 M280 220 V230"/><path class="cota" d="M380 225 H560 M380 220 V230 M560 220 V230"/>
+    </svg>
+    <div class="cont cifras">
+      <div class="cifra"><b data-n="5">0</b><span>videos</span><p>sugeridos por cada captación, con guion y tomas</p></div>
+      <div class="cifra"><b data-n="3">0</b><span>min</span><p>para tener video, recorrido 360° y landing</p></div>
+      <div class="cifra"><b data-n="24">0</b><span>/7</span><p>tu landing captando visitas y ofertas</p></div>
+      <div class="cifra"><b data-n="100">0</b><span>%</span><p>de los datos del propietario, solo para ti</p></div>
+    </div>
+  </section>
+
+  <!-- 3 · Método: del crudo a la venta (scrollytelling con teléfono) -->
+  <section class="metodo" id="metodo">
+    <div class="metodo-fijo">
+      <div class="cont metodo-in">
+        <div class="metodo-txt">
+          <span class="etiqueta">Cómo funciona</span>
+          <h2 class="h2">Del video crudo<br><em>a la oferta firmada.</em></h2>
+          <ol class="fases" id="fases">
+            <li class="fase activa"><em>01</em><div><h3>Sube lo que grabaste</h3><p>Fotos y videos del celular, sin editar. Desde la oficina o desde el inmueble.</p></div></li>
+            <li class="fase"><em>02</em><div><h3>Recibe tu plan de 5 videos</h3><p>Ángulo, gancho, guion, tomas y llamado a la acción para cada pieza.</p></div></li>
+            <li class="fase"><em>03</em><div><h3>Nosotros editamos</h3><p>Cortes, subtítulos, música, precio y tu marca. Listo para Reels, TikTok y WhatsApp.</p></div></li>
+            <li class="fase"><em>04</em><div><h3>Comparte una landing que vende</h3><p>Video, fotos, recorrido 360° y botón de visita en un solo enlace medible.</p></div></li>
+            <li class="fase"><em>05</em><div><h3>Recibe ofertas y cierra</h3><p>El cliente oferta desde la landing. La gerencia aprueba con un clic.</p></div></li>
+          </ol>
+        </div>
+        <div class="telefono-escena" aria-hidden="true">
+          <div class="telefono">
+            <div class="isla"></div>
+            <div class="pantallas" id="pantallas">
+              <!-- 1: crudos -->
+              <div class="pant activa p-crudos">
+                <div class="p-cab">Subiendo material · <b>8 archivos</b></div>
+                <div class="crudos">
+                  <figure><img src="https://images.unsplash.com/photo-1564078516393-cf04bd966897?auto=format&fit=crop&w=300&h=420&q=60" alt=""><span>IMG_2041.MOV</span></figure>
+                  <figure><img src="https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=300&h=420&q=60" alt=""><span>IMG_2042.MOV</span></figure>
+                  <figure><img src="https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=300&h=420&q=60" alt=""><span>IMG_2043.JPG</span></figure>
+                  <figure><img src="https://images.unsplash.com/photo-1631679706909-1844bbd07221?auto=format&fit=crop&w=300&h=420&q=60" alt=""><span>IMG_2044.MOV</span></figure>
+                  <figure><img src="https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=300&h=420&q=60" alt=""><span>IMG_2045.JPG</span></figure>
+                  <figure><img src="https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=300&h=420&q=60" alt=""><span>IMG_2046.MOV</span></figure>
+                </div>
+                <div class="p-barra"><i></i></div>
+              </div>
+              <!-- 2: guion -->
+              <div class="pant p-guion">
+                <div class="p-cab">Plan de contenido · <b>1/5</b></div>
+                <div class="g-card"><span class="g-ang">Precio y valor</span><h4>Gran oportunidad</h4>
+                  <p class="g-hook">«¿US$385.000 por esto en Altamira? Te explico por qué.»</p>
+                  <ul><li>Fachada del edificio</li><li>Tú a cámara, plano medio</li><li>3 tomas de los mejores ambientes</li></ul>
+                  <div class="g-cta">Agenda tu visita esta semana</div></div>
+                <div class="g-mini"><span>Recorrido en 30 s</span><span>Lo que más me enamoró</span><span>Vivir en Altamira</span><span>Última visita</span></div>
+              </div>
+              <!-- 3: reel editado -->
+              <div class="pant p-reel">
+                <div class="reel">
+                  <img src="https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=500&h=900&q=70" alt="">
+                  <img src="https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=500&h=900&q=70" alt="">
+                  <img src="https://images.unsplash.com/photo-1564078516393-cf04bd966897?auto=format&fit=crop&w=500&h=900&q=70" alt="">
+                </div>
+                <div class="reel-ui"><span class="rec">● Reel</span><div class="sub">«Esto es lo que compras con US$385.000 en Altamira»</div>
+                  <div class="reel-precio"><b>US$ 385.000</b><small>Altamira · 4 hab · 210 m²</small></div></div>
+              </div>
+              <!-- 4: landing -->
+              <div class="pant p-landing"><img src="/inmobiliaria/img/landing-movil.jpg" alt=""></div>
+              <!-- 5: oferta -->
+              <div class="pant p-oferta">
+                <div class="noti n1"><b>Nueva oferta</b><span>US$ 372.000 · contado</span><small>Penthouse Altamira · hace 2 min</small></div>
+                <div class="noti n2"><b>Visita agendada</b><span>Jueves 10:00 · María G.</span><small>Añadida a Google Calendar</small></div>
+                <div class="noti n3"><b>+18 vistas</b><span>en tu landing hoy</span><small>6 nuevos interesados</small></div>
+                <div class="aprobar">Aprobar oferta</div>
+              </div>
+            </div>
+          </div>
+          <div class="halo-tel"></div>
+        </div>
+      </div>
+      <div class="metodo-prog"><i id="metodoBar"></i></div>
+    </div>
+  </section>
+
+  <!-- 4 · Antes / después -->
+  <section class="seccion antes" id="estudio">
+    <div class="cont antes-in">
       <div>
-        <span class="eyebrow">Software inmobiliario · Acelerador de ventas</span>
-        <h1>Cada inmueble, listo para venderse.</h1>
-        <p class="lead">Sube las fotos de tu captación y obtén en minutos un video vertical para redes, un recorrido 360° y una landing que recibe visitas y ofertas. El seguimiento a cada cliente se hace solo.</p>
-        <div class="ctas">
-          <a class="btn grande" href="/inmobiliaria/app/">Entrar a la demo</a>
-          <a class="btn sec grande" href="/inmobiliaria/demo/">Ver una landing en vivo</a>
+        <span class="etiqueta">Estudio de video</span>
+        <h2 class="h2">Tú grabas con el teléfono.<br><em>Nosotros lo hacemos brillar.</em></h2>
+        <p class="lead">Desliza para ver la diferencia entre la toma cruda que sube el asesor y la pieza que sale a redes con subtítulos, precio y marca.</p>
+        <ul class="checks">
+          <li>Plan de 5 videos por inmueble con guion y tomas</li>
+          <li>Sube el crudo a la pieza correcta y sigue su estado</li>
+          <li>Tablero de producción: por grabar, grabado, en edición, listo</li>
+        </ul>
+      </div>
+      <div class="comparador" id="comparador" style="--pos:52%">
+        <div class="capa despues">
+          <img src="https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=1200&q=75" alt="Pieza editada lista para publicar">
+          <div class="overlay-reel"><span class="marca-agua"><img src="/assets/home/logo-96.png" alt="">Despegue</span>
+            <div class="subt">Villa con piscina a 10 min del centro</div><div class="tag-precio">US$ 540.000</div></div>
         </div>
-        <div class="marca-agua">
-          <span><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Sin instalar nada</span>
-          <span><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Compatible con tu código Flex</span>
-          <span><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Web y móvil</span>
+        <div class="capa antes-capa">
+          <img src="https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=1200&q=75" alt="Toma cruda del teléfono">
+          <span class="rotulo-crudo">IMG_2045.MOV · crudo</span>
         </div>
-      </div>
-      <div class="hero-visual">
-        <div class="marco-nav"><div class="barra"><i></i><i></i><i></i></div><img src="/inmobiliaria/img/panel.jpg" alt="Panel con comisión potencial, vistas, interesados y ofertas" width="1440" height="900"></div>
-        <div class="telefono"><img src="/inmobiliaria/img/landing-movil.jpg" alt="Landing del inmueble en el teléfono" width="390" height="844"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="seccion gris" id="funciones">
-    <div class="contenedor">
-      <div class="cabeza"><span class="eyebrow">Todo en una sola plataforma</span>
-        <h2>Más visibilidad, más interesados y cierres más rápidos.</h2>
-        <p class="lead">Herramientas pensadas para el día a día del asesor: captar, mostrar, hacer seguimiento y cerrar.</p></div>
-      <div class="funciones">
-        <div class="funcion"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span>
-          <h3>Landing que recorre la casa</h3><p>Mientras el cliente baja leyendo, el fondo avanza por cada espacio. Incluye video, 360° y formularios de visita y oferta.</p></div>
-        <div class="funcion"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13.5" height="12" rx="2"/><path d="M16 10.5l5.5-3v9l-5.5-3z"/></svg></span>
-          <h3>Video vertical automático</h3><p>Reel 9:16 con movimiento de cámara, precio, características y tus datos, listo para WhatsApp, Instagram y TikTok.</p></div>
-        <div class="funcion"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
-          <h3>Recorrido virtual 360°</h3><p>Sube tus fotos panorámicas y obtén un recorrido navegable, con giroscopio en el teléfono.</p></div>
-        <div class="funcion"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></span>
-          <h3>Email marketing con seguimiento</h3><p>Correos ya redactados para cada momento de la venta, recordatorio antes de la visita y seguimiento automático después.</p></div>
-        <div class="funcion"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/></svg></span>
-          <h3>Ofertas con aprobación</h3><p>El cliente oferta desde la landing o el correo. Tú y la gerencia reciben el aviso, y el administrador aprueba antes de presentarla.</p></div>
-        <div class="funcion"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M8 2.5v4M16 2.5v4M3 10h18M9 15l2 2 4-4"/></svg></span>
-          <h3>Agenda con Google Calendar</h3><p>Visitas sin choques de horario, sincronizadas con tu calendario y confirmación por WhatsApp.</p></div>
-        <div class="funcion"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/></svg></span>
-          <h3>Mi cartera</h3><p>Cuánto ganas si liquidas tu cartera con el 3 %, 4 %, 5 % o 6 %. Una meta clara cada mañana.</p></div>
-        <div class="funcion"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2l-4.6 8.6M13.2 7.2l4.6 8.6M7.5 18h9"/></svg></span>
-          <h3>Red de códigos</h3><p>Código único por inmueble, compatible con tu código Flex, para compartir captaciones entre inmobiliarias sin duplicados.</p></div>
-        <div class="funcion"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3"/></svg></span>
-          <h3>Consejos y plan de contenido</h3><p>Guiones para captar y responder al cliente indeciso, y 5 ideas de video con su copy para cada inmueble.</p></div>
+        <div class="tirador" aria-hidden="true"><span>⟷</span></div>
+        <input type="range" min="0" max="100" value="52" aria-label="Comparar antes y después" id="compRango">
+        <span class="et-a">Antes</span><span class="et-d">Después</span>
       </div>
     </div>
   </section>
 
-  <section class="seccion">
-    <div class="contenedor">
-      <div class="muestra">
-        <div class="texto"><span class="eyebrow">Landing de alto impacto</span><h2 style="margin-top:12px">Que el cliente camine por la casa antes de visitarla.</h2>
-          <ul>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Recorrido fotográfico al hacer scroll, video y 360° en una sola página.</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Formulario de visita y de oferta: cada interesado entra a tu base de datos.</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Vista previa elegante al compartir por WhatsApp.</li>
-          </ul>
-          <p><a class="btn sec" href="/inmobiliaria/demo/" style="margin-top:12px">Ver una landing en vivo</a></p></div>
-        <div class="marco-nav"><div class="barra"><i></i><i></i><i></i></div><img src="/inmobiliaria/img/landing.jpg" alt="Landing con recorrido del inmueble" loading="lazy" width="1440" height="860"></div>
+  <!-- 5 · Galería horizontal -->
+  <section class="galeria" id="galeria">
+    <div class="galeria-fija">
+      <div class="cont galeria-cab">
+        <span class="etiqueta">Tu cartera, en su mejor versión</span>
+        <h2 class="h2">Cada captación con video,<br><em>360° y landing propia.</em></h2>
       </div>
-      <div class="muestra inversa">
-        <div class="texto"><span class="eyebrow">Ofertas y aprobación</span><h2 style="margin-top:12px">Ninguna oferta se queda en un chat.</h2>
-          <ul>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>El cliente envía su oferta con monto, forma de pago y condiciones.</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>La gerencia aprueba, rechaza o pide contraoferta con un clic.</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Ves la diferencia contra el precio pedido al instante.</li>
-          </ul></div>
-        <div class="marco-nav"><div class="barra"><i></i><i></i><i></i></div><img src="/inmobiliaria/img/ofertas.jpg" alt="Ofertas por revisar" loading="lazy" width="1440" height="900"></div>
-      </div>
-      <div class="muestra">
-        <div class="texto"><span class="eyebrow">Email marketing · US$30/mes</span><h2 style="margin-top:12px">El seguimiento que siempre quisiste hacer, hecho solo.</h2>
-          <ul>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Plantillas redactadas: nueva oportunidad, seguimiento de visita, cliente indeciso y captar propietarios.</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Recordatorio 24 h antes de cada visita y seguimiento con enlace de oferta después.</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envíos con tu nombre y baja con un clic para tus contactos.</li>
-          </ul></div>
-        <div class="marco-nav"><div class="barra"><i></i><i></i><i></i></div><img src="/inmobiliaria/img/email.jpg" alt="Campaña de email marketing" loading="lazy" width="1440" height="900"></div>
-      </div>
-      <div class="muestra inversa">
-        <div class="texto"><span class="eyebrow">Mi cartera</span><h2 style="margin-top:12px">Mira lo que puedes ganar este mes.</h2>
-          <ul>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Comisión potencial por inmueble y total, con tu porcentaje de reparto.</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Escenarios de cierre del 25 % al 100 % de tu cartera.</li>
-          </ul></div>
-        <div class="marco-nav"><div class="barra"><i></i><i></i><i></i></div><img src="/inmobiliaria/img/cartera.jpg" alt="Comisión potencial de la cartera" loading="lazy" width="1440" height="900"></div>
+      <div class="pista-h" id="pistaH">
+        <article class="prop"><div class="prop-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1000&q=72" alt="Casa moderna con piscina"></div>
+          <div class="prop-info"><span class="cod">DES-26-00012</span><h3>Villa contemporánea con piscina</h3><p>Country Club · 5 hab · 620 m²</p><b>US$ 540.000</b>
+          <div class="chips"><span>Video</span><span>360°</span><span>Landing</span></div></div></article>
+        <article class="prop"><div class="prop-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1000&q=72" alt="Casa blanca moderna"></div>
+          <div class="prop-info"><span class="cod">DES-26-00011</span><h3>Casa blanca de líneas puras</h3><p>La Lagunita · 4 hab · 410 m²</p><b>US$ 385.000</b>
+          <div class="chips"><span>Video</span><span>Landing</span></div></div></article>
+        <article class="prop"><div class="prop-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1000&q=72" alt="Salón con chimenea"></div>
+          <div class="prop-info"><span class="cod">DES-26-00010</span><h3>Penthouse con terraza</h3><p>Altamira · 4 hab · 210 m²</p><b>US$ 385.000</b>
+          <div class="chips"><span>Video</span><span>360°</span><span>Landing</span></div></div></article>
+        <article class="prop"><div class="prop-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=1000&q=72" alt="Residencia con jardín"></div>
+          <div class="prop-info"><span class="cod">DES-26-00009</span><h3>Residencia con jardín</h3><p>Valle Arriba · 5 hab · 540 m²</p><b>US$ 720.000</b>
+          <div class="chips"><span>Video</span><span>360°</span></div></div></article>
+        <article class="prop"><div class="prop-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=1000&q=72" alt="Sala de estar luminosa"></div>
+          <div class="prop-info"><span class="cod">DES-26-00008</span><h3>Apartamento remodelado</h3><p>Los Palos Grandes · 3 hab · 120 m²</p><b>US$ 1.900 / mes</b>
+          <div class="chips"><span>Video</span><span>Landing</span></div></div></article>
+        <article class="prop ultima"><div class="prop-info"><h3>¿La tuya es la siguiente?</h3><p>Carga tu primera captación en la demo y mira el flujo completo.</p>
+          <a class="btn oro" href="/inmobiliaria/app/">Probar la demo</a></div></article>
       </div>
     </div>
   </section>
 
-  <section class="seccion oscura" id="como-funciona">
-    <div class="contenedor">
-      <div class="cabeza"><span class="eyebrow">Cómo funciona</span><h2 style="color:#fff">De la captación a la oferta en tres pasos.</h2></div>
-      <div class="pasos">
-        <div class="paso"><h3>Registra y sube las fotos</h3><p>Desde la oficina o desde el teléfono en la misma captación. Arrastra y ordena las fotos como quieras que salgan.</p></div>
-        <div class="paso"><h3>Genera video, 360° y landing</h3><p>La plataforma prepara el reel vertical, el recorrido virtual y la página del inmueble, con tu marca y tus datos.</p></div>
-        <div class="paso"><h3>Comparte, captura y cierra</h3><p>Publica en redes con el copy sugerido, recibe interesados y ofertas, y deja que el seguimiento por correo trabaje por ti.</p></div>
+  <!-- 6 · Funciones (bento con capturas reales) -->
+  <section class="seccion funciones" id="funciones">
+    <div class="cont">
+      <div class="cabeza"><span class="etiqueta">Todo en una plataforma</span>
+        <h2 class="h2">El día completo del asesor,<br><em>en un solo lugar.</em></h2></div>
+      <div class="bento">
+        <article class="b b-grande foco"><div class="b-txt"><h3>Panel con tus tareas de hoy</h3><p>Ofertas por revisar, visitas del día y los videos que te tocan grabar. Tu comisión potencial siempre a la vista.</p></div>
+          <div class="b-img"><img loading="lazy" src="/inmobiliaria/img/panel.jpg" alt="Panel del asesor"></div></article>
+        <article class="b foco"><div class="b-txt"><h3>Ofertas con aprobación</h3><p>El cliente oferta desde la landing. La gerencia aprueba, rechaza o contraoferta.</p></div>
+          <div class="b-img"><img loading="lazy" src="/inmobiliaria/img/ofertas.jpg" alt="Ofertas"></div></article>
+        <article class="b foco"><div class="b-txt"><h3>Mi cartera</h3><p>Cuánto ganas si liquidas tu cartera, por inmueble y en total.</p></div>
+          <div class="b-img"><img loading="lazy" src="/inmobiliaria/img/cartera.jpg" alt="Mi cartera"></div></article>
+        <article class="b foco"><div class="b-txt"><h3>Email marketing · US$30/mes</h3><p>Plantillas redactadas, recordatorio antes de la visita y seguimiento después.</p></div>
+          <div class="b-img"><img loading="lazy" src="/inmobiliaria/img/email.jpg" alt="Email marketing"></div></article>
+        <article class="b foco"><div class="b-txt"><h3>Agenda con Google Calendar</h3><p>Visitas sin choques de horario y confirmación por WhatsApp.</p></div>
+          <div class="b-img"><img loading="lazy" src="/inmobiliaria/img/agenda.jpg" alt="Agenda"></div></article>
+        <article class="b foco b-oscura"><div class="b-txt"><h3>Datos del propietario blindados</h3><p>Solo el asesor captador y el administrador ven nombre y teléfono. Nunca salen en la landing ni en la red de códigos.</p>
+          <ul class="mini-checks"><li>Aislamiento por inmobiliaria</li><li>Captaciones propias y referidas</li><li>Compatible con tu código Flex</li></ul></div></article>
       </div>
     </div>
   </section>
 
-  <section class="seccion gris" id="planes">
-    <div class="contenedor">
-      <div class="cabeza centro" style="text-align:center"><span class="eyebrow">Planes</span><h2>Empieza con lo que necesitas.</h2>
-        <p class="lead centro">Precio de lanzamiento para las primeras inmobiliarias. Escríbenos y te lo enviamos.</p></div>
-      <div class="planes">
-        <div class="plan"><h3>Asesor</h3><p style="color:var(--gris);margin:6px 0 0">Para el asesor independiente.</p>
-          <div class="precio">Lanzamiento</div>
-          <ul><li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Captaciones ilimitadas</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Video, 360° y landing por inmueble</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Contactos, cartera y consejos</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Red de códigos</li></ul>
-          <a class="btn sec" href="/marketing/">Solicitar precio</a></div>
-        <div class="plan destacado"><h3>Inmobiliaria</h3><p style="color:var(--gris);margin:6px 0 0">Para equipos con gerencia.</p>
-          <div class="precio">Lanzamiento</div>
-          <ul><li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Todo lo del plan Asesor</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Varios asesores y aprobación de ofertas</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Agenda con Google Calendar</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Marca de tu inmobiliaria</li></ul>
-          <a class="btn" href="/marketing/">Solicitar precio</a></div>
-        <div class="plan"><h3>Email marketing</h3><p style="color:var(--gris);margin:6px 0 0">Complemento para cualquier plan.</p>
-          <div class="precio">US$30 <span style="font-size:1rem;color:var(--gris)">/ mes</span></div>
-          <ul><li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Plantillas redactadas</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Recordatorios y seguimiento automático</li>
-            <li><svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Ofertas desde el correo</li></ul>
-          <a class="btn sec" href="/marketing/">Activar</a></div>
+  <!-- 7 · Compartir -->
+  <section class="seccion compartir">
+    <div class="cont compartir-in">
+      <div class="menu-demo" aria-hidden="true">
+        <div class="md-cab"><b>Compartir</b><span>DES-26-00010</span></div>
+        <div class="md-op"><i>🏠</i><div><b>Landing completa</b><small>Video, fotos, 360°, visita y ofertas</small></div></div>
+        <div class="md-op"><i>🌐</i><div><b>Solo recorrido 360°</b><small>Para el cliente que ya está en conversación</small></div></div>
+        <div class="md-op"><i>🎬</i><div><b>Solo video</b><small>El reel vertical, directo</small></div></div>
+        <div class="md-msg">🏡 Penthouse con terraza — US$385.000 · Altamira<br>¿Te gustaría visitarlo esta semana? 👉 despegue.io/l/…</div>
+        <div class="md-wa">Enviar por WhatsApp</div>
+      </div>
+      <div>
+        <span class="etiqueta">Distribución medible</span>
+        <h2 class="h2">Un toque para compartir.<br><em>Cada clic, medido.</em></h2>
+        <p class="lead">Envía la landing completa para captar clientes nuevos, o solo el recorrido 360° a quien ya está en conversación. Con mensaje de WhatsApp listo y cada visita sumada a tus métricas.</p>
+        <div class="ctas"><a class="btn oro grande" href="/inmobiliaria/demo/">Ver una landing en vivo</a><a class="btn cristal grande" href="/inmobiliaria/demo/tour/">Abrir un recorrido 360°</a></div>
       </div>
     </div>
   </section>
 
-  <section class="seccion">
-    <div class="contenedor">
-      <div class="cabeza centro" style="text-align:center"><span class="eyebrow">Preguntas frecuentes</span><h2>Lo que suelen preguntarnos</h2></div>
-      <div class="faq">
-        <details><summary>¿Tengo que instalar algo?</summary><p>No. Entras desde el navegador de tu computadora o de tu teléfono. También puedes añadirla a la pantalla de inicio del teléfono como una app.</p></details>
-        <details><summary>¿Funciona si ya uso Flex?</summary><p>Sí. Cada inmueble tiene su propio código y puedes registrar también el código Flex. Si otra inmobiliaria ya cargó ese mismo código, te avisamos para evitar duplicados.</p></details>
-        <details><summary>¿Cuánto tarda en estar listo el video?</summary><p>Normalmente menos de un minuto y medio para un inmueble con diez fotos.</p></details>
-        <details><summary>¿Mis datos y los de mis clientes están seguros?</summary><p>Cada inmobiliaria tiene sus datos aislados del resto. Los datos del propietario nunca aparecen en las páginas públicas.</p></details>
-        <details><summary>¿Puedo publicar directo en Instagram o TikTok?</summary><p>Hoy compartes el video desde el teléfono con el texto sugerido. La publicación directa se activará cuando completemos las aprobaciones de Meta y TikTok.</p></details>
+  <!-- 8 · Planes -->
+  <section class="seccion planes" id="planes">
+    <div class="cont">
+      <div class="cabeza centro"><span class="etiqueta">Planes</span>
+        <h2 class="h2">Empieza con lo que <em>necesitas.</em></h2>
+        <p class="lead">Precio de lanzamiento para las primeras inmobiliarias. Escríbenos y te lo enviamos.</p></div>
+      <div class="planes-grid">
+        <article class="plan foco"><h3>Asesor</h3><p class="p-sub">Para el asesor independiente.</p><div class="p-precio">Lanzamiento</div>
+          <ul><li>Captaciones ilimitadas</li><li>Plan de 5 videos por inmueble</li><li>Video, 360° y landing</li><li>Contactos, cartera y consejos</li><li>Red de códigos</li></ul>
+          <a class="btn cristal" href="/#contacto">Solicitar precio</a></article>
+        <article class="plan destacado foco"><span class="cinta">Más elegido</span><h3>Inmobiliaria</h3><p class="p-sub">Para equipos con gerencia.</p><div class="p-precio">Lanzamiento</div>
+          <ul><li>Todo lo del plan Asesor</li><li>Varios asesores y aprobación de ofertas</li><li>Estudio de video y tablero de producción</li><li>Agenda con Google Calendar</li><li>Marca de tu inmobiliaria</li></ul>
+          <a class="btn oro" href="/#contacto">Solicitar precio</a></article>
+        <article class="plan foco"><h3>Email marketing</h3><p class="p-sub">Complemento para cualquier plan.</p><div class="p-precio"><b>US$30</b> / mes</div>
+          <ul><li>Plantillas redactadas</li><li>Recordatorios y seguimiento automático</li><li>Ofertas desde el correo</li></ul>
+          <a class="btn cristal" href="/#contacto">Activar</a></article>
       </div>
     </div>
   </section>
 
-  <section class="seccion" style="padding-top:0">
-    <div class="contenedor">
-      <div class="banda-cta">
-        <div><h2>Recorre el producto ahora mismo.</h2><p>Entra a la demo con datos de ejemplo: panel, captaciones, landing, ofertas, email marketing y tu cartera.</p></div>
-        <a class="btn claro grande" href="/inmobiliaria/app/">Iniciar sesión en la demo</a>
+  <!-- 9 · FAQ -->
+  <section class="seccion faq" id="faq">
+    <div class="cont faq-in">
+      <div><span class="etiqueta">Preguntas frecuentes</span><h2 class="h2">Lo que suelen <em>preguntarnos.</em></h2></div>
+      <div class="preguntas">
+        <details><summary>¿Tengo que instalar algo?</summary><p>No. Entras desde el navegador de tu computadora o de tu teléfono, y puedes añadirla a la pantalla de inicio como una app.</p></details>
+        <details><summary>¿Quién edita mis videos crudos?</summary><p>Subes cada toma a la pieza del plan de contenido que corresponde y sigues su estado en el Estudio de video: grabado, en edición, listo y publicado.</p></details>
+        <details><summary>¿Cómo comparto solo el recorrido 360°?</summary><p>Desde el botón Compartir de cada captación: landing completa, solo 360°, solo video o un mensaje de WhatsApp listo para enviar.</p></details>
+        <details><summary>¿Quién ve el teléfono del propietario?</summary><p>Solo el asesor que captó el inmueble y el administrador de la inmobiliaria. Lo protege el servidor: nunca se envía a otros asesores ni aparece en páginas públicas.</p></details>
+        <details><summary>¿Funciona si ya uso Flex?</summary><p>Sí. Cada inmueble tiene su código y puedes registrar el código Flex. Si otra inmobiliaria ya cargó ese código, te avisamos para evitar duplicados.</p></details>
+        <details><summary>¿Puedo publicar directo en Instagram o TikTok?</summary><p>Hoy descargas el video y lo publicas con el texto sugerido. La publicación directa se activará cuando completemos las aprobaciones de Meta y TikTok.</p></details>
       </div>
+    </div>
+  </section>
+
+  <!-- 10 · CTA final -->
+  <section class="final">
+    <div class="final-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1613977257365-aaae5a9817ff?auto=format&fit=crop&w=2000&q=75" alt=""></div>
+    <div class="cont final-in">
+      <h2 class="h2 grande">Tu próxima venta<br><em>empieza hoy.</em></h2>
+      <p class="lead">Recorre el producto con datos de ejemplo o agenda una demostración con nuestro equipo.</p>
+      <div class="ctas centro"><a class="btn oro grande" href="/inmobiliaria/app/">Entrar a la demo</a><a class="btn cristal grande" href="/#contacto">Agendar una demostración</a></div>
     </div>
   </section>
 </main>
 
 <footer class="pie">
-  <div class="contenedor">
-    <div class="cols">
-      <div><a class="logo" href="/"><span>DESPEGUE<b>LABS</b></span></a><p style="margin:12px 0 0">Despegue Inmobiliario es una línea de software de Despegue Labs.</p></div>
-      <div><h4>Producto</h4><a href="#funciones">Funciones</a><a href="#planes">Planes</a><a href="/inmobiliaria/demo/">Landing de ejemplo</a><a href="/inmobiliaria/app/">Iniciar sesión</a></div>
-      <div><h4>Despegue</h4><a href="/">Inicio</a><a href="/#lineas">Líneas de software</a><a href="/marketing/">Marketing de crecimiento</a></div>
-    </div>
-    <div class="legal"><span>© <span id="anio">2026</span> Despegue Labs.</span><span>despegue.io/inmobiliaria</span></div>
+  <div class="cont pie-in">
+    <a class="logo" href="/"><img src="/assets/home/logo-96.png" alt="" width="36" height="36"><span><b>Despegue</b><small>Labs</small></span></a>
+    <nav><a href="/">Despegue Labs</a><a href="/inmobiliaria/app/">Iniciar sesión</a><a href="/inmobiliaria/demo/">Landing de ejemplo</a><a href="/#contacto">Contacto</a></nav>
+    <address>Calle de Manuel Tovar, 42 · 28043 Madrid, España</address>
   </div>
+  <div class="cont legal"><span>© <span id="anio">2026</span> Despegue Labs. Fotografías de ejemplo: Unsplash.</span><span>despegue.io</span></div>
 </footer>
-<script src="/assets/site.js"></script>
+
+<script src="/inmobiliaria/assets/inmo.js" defer></script>
 </body>
 </html>

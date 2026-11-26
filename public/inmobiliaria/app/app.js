@@ -56,6 +56,8 @@ const P = {
   mas_menu: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
   rayo: '<path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/>',
   copiar: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',
+  lista: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  claqueta: '<path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 9l2.5-5.5 15 3.5L21 9"/><path d="M8 4.5l2 4M13 5.5l2 3.5"/>',
   enlace: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
 };
 const I = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`;
@@ -108,6 +110,11 @@ function cargarImagenes(root = app) {
   root.querySelectorAll("img[data-src]").forEach((i) => io.observe(i));
 }
 
+// Enlaces públicos de una captación: landing completa, solo recorrido 360° y solo video.
+const ENLACES = (c) => ({ landing: `${location.origin}/inmobiliaria/demo/`, tour: `${location.origin}/inmobiliaria/demo/tour/`,
+  video: `${location.origin}/inmobiliaria/demo/video.mp4` });
+const ESTADO_PIEZA = { pendiente: "Por grabar", grabado: "Grabado", en_edicion: "En edición", listo: "Listo", publicado: "Publicado" };
+const ORDEN_PIEZA = Object.keys(ESTADO_PIEZA);
 const precio = (c) => c.precio == null ? "Precio a consultar" :
   `${SIMB[c.moneda] || ""}${FMT.format(Math.round(c.precio))} ${c.moneda}${c.operacion === "alquiler" ? " / mes" : ""}`;
 const ubic = (c) => [c.zona, c.ciudad].filter(Boolean).join(", ");
@@ -180,7 +187,7 @@ function ideasVideo(c) {
   const datos = [hab, c.banos ? `${c.banos} baños` : "", m2].filter(Boolean).join(" · ");
   const tags = ["#inmuebles", "#bienesraices", `#${(c.ciudad || "venezuela").replace(/\s+/g, "").toLowerCase()}`,
     `#${tipo.replace(/\s+/g, "")}en${c.operacion}`, c.zona ? `#${c.zona.replace(/\s+/g, "").toLowerCase()}` : ""].filter(Boolean).join(" ");
-  const enlace = `${location.origin}/inmobiliaria/demo/`;
+  const enlace = ENLACES(c).landing;
   const cta = `Escríbeme y te envío el recorrido completo 👉 ${enlace}\nCód. ${c.codigo}`;
   const porM2 = c.m2 && c.precio && c.operacion === "venta" ? `${dinero(c.precio / c.m2, c.moneda)} por m²` : "";
   return [
@@ -202,11 +209,45 @@ function ideasVideo(c) {
   ].map((x) => ({ ...x, copy: x.copy + "\n\n" + tags }));
 }
 
+// Menú «Compartir»: landing completa, solo 360°, solo video o mensaje de WhatsApp listo.
+function abrirCompartir(c, ancla) {
+  document.querySelector(".menu-compartir")?.remove();
+  const e = ENLACES(c);
+  const texto = `🏡 ${c.titulo} — ${precio(c)}${ubic(c) ? " · " + ubic(c) : ""}`;
+  const ops = [
+    ["landing", "edificio", "Landing completa", "Video, fotos, 360°, visita y ofertas. Mide visitas y capta interesados.", e.landing],
+    ...(c.tiene_tour || c.tour_path ? [["tour", "globo", "Solo recorrido 360°", "Para un cliente que ya está en conversación.", e.tour]] : []),
+    ...(c.tiene_video || c.video_path ? [["video", "video", "Solo video", "Enlace directo al video vertical.", e.video]] : []),
+  ];
+  const m = document.createElement("div");
+  m.className = "menu-compartir"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Compartir");
+  m.innerHTML = `<div class="mc-cab"><b>Compartir</b><span class="sutil">${h(c.codigo || "")}</span></div>
+    ${ops.map(([k, ic, t, d, u]) => `<div class="mc-op"><span class="mc-ic">${I(ic, "s")}</span><div class="mc-tx"><b>${t}</b><small>${d}</small></div>
+      <div class="mc-acc"><button class="btn sec mini-btn" data-copiar="${h(u)}" title="Copiar enlace" aria-label="Copiar enlace de ${t}">${I("enlace", "s")}</button>
+      <a class="btn wa mini-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texto + "\n" + u)}" aria-label="Enviar ${t} por WhatsApp">${I("chat", "s")}</a></div></div>`).join("")}
+    <div class="mc-pie"><label>Mensaje sugerido</label><textarea rows="3">${h(texto + "\n¿Te gustaría visitarlo esta semana? Aquí lo ves completo 👉 " + e.landing)}</textarea>
+    <div class="acciones"><button class="btn sec" data-copiar-msg>${I("copiar", "s")} Copiar mensaje</button>
+    <a class="btn wa" data-wa-msg target="_blank" rel="noopener" href="#">${I("chat", "s")} Abrir WhatsApp</a></div></div>`;
+  document.body.appendChild(m);
+  const r = ancla.getBoundingClientRect(), ancho = Math.min(380, innerWidth - 24);
+  m.style.width = ancho + "px";
+  m.style.left = Math.max(12, Math.min(innerWidth - ancho - 12, r.right - ancho)) + "px";
+  m.style.top = Math.min(r.bottom + 8 + scrollY, scrollY + innerHeight - m.offsetHeight - 12) + "px";
+  const ta = m.querySelector("textarea");
+  const wa = m.querySelector("[data-wa-msg]");
+  const actWa = () => (wa.href = `https://wa.me/?text=${encodeURIComponent(ta.value)}`); actWa(); ta.oninput = actWa;
+  m.querySelectorAll("[data-copiar]").forEach((b) => (b.onclick = () => navigator.clipboard.writeText(b.dataset.copiar).then(() => toast("Enlace copiado"))));
+  m.querySelector("[data-copiar-msg]").onclick = () => navigator.clipboard.writeText(ta.value).then(() => toast("Mensaje copiado"));
+  const cerrar = (ev) => { if (!m.contains(ev.target) && ev.target !== ancla && !ancla.contains(ev.target)) { m.remove(); document.removeEventListener("pointerdown", cerrar, true); } };
+  setTimeout(() => document.addEventListener("pointerdown", cerrar, true));
+  addEventListener("hashchange", () => m.remove(), { once: true });
+}
+
 // ---------- estructura (lateral escritorio + barras móviles) ----------
 const NAV_GRUPOS = [
   ["Ventas", [["panel", "#/", "Panel"], ["edificio", "#/captaciones", "Captaciones"], ["equipo", "#/contactos", "Contactos"],
               ["oferta", "#/ofertas", "Ofertas"], ["agenda", "#/agenda", "Agenda"]]],
-  ["Crecimiento", [["sobre", "#/email", "Email marketing"], ["dinero", "#/cartera", "Mi cartera"], ["libro", "#/consejos", "Consejos"],
+  ["Crecimiento", [["claqueta", "#/estudio", "Estudio de video"], ["sobre", "#/email", "Email marketing"], ["dinero", "#/cartera", "Mi cartera"], ["libro", "#/consejos", "Consejos"],
                    ["red", "#/red", "Red de códigos"]]],
   ["Cuenta", [["ajustes", "#/ajustes", "Ajustes"]]],
 ];
@@ -283,8 +324,8 @@ vistas.registro = () => {
 };
 
 vistas.panel = async () => {
-  const [caps, visitas, ofertas, contactos, inmo] = await Promise.all([api("/api/captaciones"), api("/api/visitas"),
-    api("/api/ofertas"), api("/api/contactos"), api("/api/inmobiliaria")]);
+  const [caps, visitas, ofertas, contactos, inmo, tareas] = await Promise.all([api("/api/captaciones"), api("/api/visitas"),
+    api("/api/ofertas"), api("/api/contactos"), api("/api/inmobiliaria"), api("/api/tareas").catch(() => [])]);
   const ahora = new Date(), semana = new Date(Date.now() + 7 * 864e5);
   const porRevisar = ofertas.filter((o) => o.estado === "recibida").length;
   const leads7 = contactos.filter((c) => new Date(c.creado) > new Date(Date.now() - 7 * 864e5)).length;
@@ -310,6 +351,22 @@ vistas.panel = async () => {
     <div class="kpi"><div class="et">${I("equipo")} Interesados · 7 días</div><div class="v num">${leads7}</div><div class="d">${contactos.length} contactos en tu base</div></div>
     <div class="kpi"><div class="et">${I("oferta")} Ofertas por revisar</div><div class="v num">${porRevisar}</div><div class="d">${enSemana} visitas en los próximos 7 días</div></div>
   </div>
+  ${(() => {
+    const hoyFin = new Date(); hoyFin.setHours(23, 59, 59, 999);
+    const visitasHoy = proximas.filter((v) => new Date(v.inicio) <= hoyFin);
+    const items = [
+      ...ofertas.filter((o) => o.estado === "recibida").slice(0, 2).map((o) => ({ ic: "oferta", t: `Revisar oferta de ${o.cliente || "un cliente"}`,
+        d: o.captacion_titulo || o.titulo || "", href: "#/ofertas", tag: "Urgente" })),
+      ...visitasHoy.slice(0, 2).map((v) => ({ ic: "agenda", t: `Visita con ${v.cliente_nombre}`, d: `${new Date(v.inicio).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })} · ${v.titulo}`, href: "#/agenda", tag: "Hoy" })),
+      ...tareas.slice(0, 4).map((t) => ({ ic: "claqueta", t: `${t.estado === "pendiente" ? "Grabar" : t.estado === "grabado" ? "Enviar a edición" : t.estado === "en_edicion" ? "Revisar edición" : "Publicar"}: ${t.titulo}`,
+        d: t.captacion, href: `#/c/${t.captacion_id}?plan`, tag: ESTADO_PIEZA[t.estado] })),
+    ];
+    return `<section class="card tareas-hoy"><div class="card-tit"><div><h2>${I("lista", "s")} Tus tareas de hoy</h2>
+      <div class="sutil">${items.length ? `${items.length} cosas para avanzar tus ventas` : "Estás al día"}</div></div><a class="muted" href="#/estudio">Estudio de video</a></div>
+      ${items.length ? `<div class="tareas">${items.map((x) => `<a class="tarea" href="${x.href}"><span class="caja"></span><span class="t-ic">${I(x.ic, "s")}</span>
+        <span class="t-tx"><b>${h(x.t)}</b><small>${h(x.d)}</small></span><span class="t-tag">${h(x.tag || "")}</span></a>`).join("")}</div>`
+        : `<p class="muted" style="margin:0">Sin pendientes. Registra una captación para recibir tu plan de contenido.</p>`}</section>`;
+  })()}
   <div class="panel-cols">
     <section class="card"><div class="card-tit"><h2>Captaciones recientes</h2><a class="muted" href="#/captaciones">Ver todas</a></div>
       ${caps.length ? `<div class="filas">${caps.slice(0, 6).map((c) => `<a class="fila-item" href="#/c/${c.id}">
@@ -345,7 +402,7 @@ vistas.captaciones = async () => {
     $("#conteo").textContent = `${lista.length} ${lista.length === 1 ? "inmueble" : "inmuebles"}${filtro ? " · " + ESTADOS[filtro].toLowerCase() : ""}`;
     $("#lista").innerHTML = lista.length ? lista.map((c) => `<a class="prop" href="#/c/${c.id}">
       <div class="foto">${c.portada_id ? `<img data-src="/api/media/${c.portada_id}" alt="">` : `<div class="sin">${I("imagen")}</div>`}
-        <div class="arriba">${pill(c.estado)}</div>
+        <div class="arriba">${pill(c.estado)}${["publicada", "reservada"].includes(c.estado) ? `<button class="compartir-flot" data-compartir="${c.id}" aria-label="Compartir landing" title="Compartir landing">${I("compartir", "s")}</button>` : ""}</div>
         <div class="abajo">${c.tiene_video ? `<span class="etq">${I("video")} Video</span>` : ""}${c.tiene_tour ? `<span class="etq">${I("globo")} 360°</span>` : ""}</div></div>
       <div class="cuerpo"><div class="precio num">${h(precio(c))}</div><div class="tit">${h(c.titulo)}</div>
         <div class="ubi">${I("pin", "s")} ${h(ubic(c) || TIPOS[c.tipo])}</div>${rasgos(c)}</div></a>`).join("")
@@ -355,6 +412,12 @@ vistas.captaciones = async () => {
     cargarImagenes();
   };
   $("#filtros").onclick = (e) => { const b = e.target.closest("button"); if (b) { filtro = b.dataset.e; pintar(); } };
+  $("#lista").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-compartir]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const c = (await api(`/api/captaciones?q=`)).find((x) => x.id === b.dataset.compartir);
+    if (c) abrirCompartir(c, b);
+  });
   let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(pintar, 300); };
   await pintar();
 };
@@ -387,13 +450,25 @@ function formCaptacion(c = {}) {
   <section class="card"><fieldset><legend>Propietario <span class="privado">${I("candado")} Privado</span></legend><div class="campos">
     <div><label>Nombre</label><input name="propietario_nombre" value="${val("propietario_nombre")}"></div>
     <div><label>Teléfono</label><input name="propietario_telefono" type="tel" value="${val("propietario_telefono")}"></div>
+    <div class="todo ayuda">${I("candado", "s")} Solo tú (asesor captador) y el administrador ven estos datos. Nunca aparecen en la landing ni en la red.</div>
+  </div></fieldset></section>
+  <section class="card"><fieldset><legend>Origen de la captación</legend><div class="campos">
+    <div><label>¿Cómo llegó?</label>${sel("origen", { propia: "Captación propia", referida: "Referida por alguien" }, c.origen || "propia")}</div>
+    <div data-ref ${c.origen === "referida" ? "" : "hidden"}><label>Referida por</label><input name="referido_por" maxlength="120" value="${val("referido_por")}" placeholder="Nombre del asesor, aliado o cliente"></div>
+    <div data-ref ${c.origen === "referida" ? "" : "hidden"}><label>Comisión del referidor (%)</label><input name="referido_comision_pct" type="number" min="0" max="100" step="0.5" value="${val("referido_comision_pct")}" placeholder="Ej.: 20"></div>
   </div></fieldset></section>
   <div class="pie-form">${c.id ? `<button type="button" class="btn peligro" id="borrar">Eliminar</button><span style="flex:1"></span><a class="btn sec" href="#/c/${c.id}">Cancelar</a>` : `<a class="btn sec" href="#/captaciones">Cancelar</a>`}
     <button class="btn laton">${c.id ? "Guardar cambios" : "Crear y añadir fotos"}</button></div></form>`;
 }
 
+function activarOrigen() {
+  const s = document.querySelector('select[name="origen"]');
+  if (s) s.onchange = () => document.querySelectorAll("[data-ref]").forEach((d) => (d.hidden = s.value !== "referida"));
+}
+
 function limpiarNumeros(o) {
-  for (const k of ["precio", "m2"]) if (k in o) o[k] = Number(o[k]);
+  if (o.origen === "propia") { o.referido_por = null; o.referido_comision_pct = null; }
+  for (const k of ["precio", "m2", "referido_comision_pct"]) if (k in o && o[k] !== null) o[k] = o[k] === "" ? null : Number(o[k]);
   for (const k of ["habitaciones", "banos", "estacionamientos"]) if (k in o) o[k] = parseInt(o[k], 10);
   return o;
 }
@@ -401,7 +476,8 @@ function limpiarNumeros(o) {
 vistas.nueva = () => {
   app.innerHTML = `<a class="migas" href="#/captaciones">${I("atras", "s")} Captaciones</a>
     <div class="cabecera"><div><div class="eyebrow">Nueva captación</div><h1>Registrar inmueble</h1>
-    <p class="muted">Completa lo esencial; en el siguiente paso subirás las fotos.</p></div></div>${formCaptacion()}`;
+    <p class="muted">Completa lo esencial; en el siguiente paso subirás las fotos y recibirás tu plan de contenido.</p></div></div>${formCaptacion()}`;
+  activarOrigen();
   $("#f").onsubmit = async (e) => {
     e.preventDefault();
     try { const c = await api("/api/captaciones", { method: "POST", body: limpiarNumeros(form(e.target)) }); toast("Captación creada. Ahora añade las fotos."); location.hash = `#/c/${c.id}`; }
@@ -413,11 +489,12 @@ vistas.editar = async (id) => {
   const c = await api(`/api/captaciones/${id}`);
   app.innerHTML = `<a class="migas" href="#/c/${id}">${I("atras", "s")} ${h(c.titulo)}</a>
     <div class="cabecera"><div><div class="eyebrow">Editar</div><h1>Datos del inmueble</h1></div></div>${formCaptacion(c)}`;
+  activarOrigen();
   $("#f").onsubmit = async (e) => {
     e.preventDefault();
     const datos = limpiarNumeros(form(e.target));
     for (const k of ["zona", "ciudad", "direccion", "propietario_nombre", "propietario_telefono", "descripcion", "precio", "m2",
-      "habitaciones", "banos", "estacionamientos"]) if (!(k in datos)) datos[k] = null;
+      "habitaciones", "banos", "estacionamientos", "referido_por", "referido_comision_pct"]) if (!(k in datos) || datos[k] === "") datos[k] = null;
     try { await api(`/api/captaciones/${id}`, { method: "PATCH", body: datos }); toast("Cambios guardados"); location.hash = `#/c/${id}`; }
     catch (err) { toast(err.message, true); }
   };
@@ -446,11 +523,19 @@ vistas.detalle = async (id) => {
   app.innerHTML = `<a class="migas" href="#/captaciones">${I("atras", "s")} Captaciones</a>
   <div class="det-cab"><div><div style="margin-bottom:10px">${pill(c.estado)} <span class="sutil num" style="margin-left:6px">${h(c.codigo)}</span></div><h1>${h(c.titulo)}</h1>
     <div class="ubi">${I("pin", "s")} ${h(ubic(c) || "Sin ubicación")}</div></div>
-    <div class="acciones"><select id="estado" aria-label="Estado">${Object.entries(ESTADOS).map(([k, v]) => `<option value="${k}" ${k === c.estado ? "selected" : ""}>${v}</option>`).join("")}</select>
-      <a class="btn sec" href="#/c/${id}/editar">${I("editar", "s")} Editar</a>
-      <button class="btn sec" id="preview">${I("ojo", "s")} Vista previa</button></div></div>
+    <div class="acciones">${c.puede_editar !== false ? `<select id="estado" aria-label="Estado">${Object.entries(ESTADOS).map(([k, v]) => `<option value="${k}" ${k === c.estado ? "selected" : ""}>${v}</option>`).join("")}</select>
+      <a class="btn sec" href="#/c/${id}/editar">${I("editar", "s")} Editar</a>` : `<span class="privado">${I("candado")} Captación de otro asesor</span>`}
+      <button class="btn sec" id="preview">${I("ojo", "s")} Vista previa</button>
+      ${publica ? `<button class="btn laton" id="btnCompartir">${I("compartir", "s")} Compartir</button>` : ""}</div></div>
+  <nav class="saltos"><a href="#secPlan" data-salto>${I("lista", "s")} Plan de contenido</a><a href="#secFotos" data-salto>${I("imagen", "s")} Fotos</a>
+    <a href="#secVideo" data-salto>${I("video", "s")} Video automático</a><a href="#sec360" data-salto>${I("globo", "s")} 360°</a></nav>
 
   <div class="det"><div>
+    <section class="card plan" id="secPlan"><div class="card-tit"><div><h2>${I("claqueta", "s")} Plan de contenido · 5 videos sugeridos</h2>
+      <div class="sutil">Graba con tu teléfono, sube el video crudo y nosotros lo editamos. Marca cada pieza a medida que avanzas.</div></div>
+      <div class="plan-prog" id="planProg"></div></div>
+      <div id="piezas"><div class="esqueleto"></div><div class="esqueleto"></div></div></section>
+
     <section class="card" id="secFotos"><div class="card-tit"><div><h2>Fotografías</h2><div class="sutil">${fotos.length} fotos · <span class="solo-pc">arrastra para ordenar; </span>el orden es el del video</div></div></div>
       ${fotos.length ? `<div class="galeria" id="gfotos">${fotos.map((m, i) => `<figure draggable="true" data-id="${m.id}"><img data-src="/api/media/${m.id}" alt="Foto ${i + 1}">
         <span class="n">${i + 1}</span><button data-borrar="${m.id}" aria-label="Borrar foto">${I("x", "s")}</button></figure>`).join("")}</div>` : ""}
@@ -458,7 +543,7 @@ vistas.detalle = async (id) => {
         <input id="inFotos" type="file" accept="image/*" multiple hidden></label>
       <div class="progreso" id="pf" hidden><div></div></div></section>
 
-    <section class="card"><div class="card-tit"><div><h2>Video para redes</h2><div class="sutil">Formato vertical 1080×1920 · WhatsApp, Instagram y TikTok</div></div></div>
+    <section class="card" id="secVideo"><div class="card-tit"><div><h2>Video automático con fotos</h2><div class="sutil">Formato vertical 1080×1920 · WhatsApp, Instagram y TikTok</div></div></div>
       ${estadoJob(jv)}
       <div class="medio">${c.video_path ? `<video id="vid" controls playsinline preload="none"></video>` : `<div class="marco">${I("video")}</div>`}
         <div><ul class="lista-check"><li>${I("check")} Movimiento de cámara sobre cada foto</li><li>${I("check")} Precio, zona y características</li>
@@ -468,13 +553,8 @@ vistas.detalle = async (id) => {
           ${c.video_path ? `<button class="btn sec" id="verVideo">${I("ojo", "s")} Reproducir</button><button class="btn wa" id="compartirVideo">${I("compartir", "s")} Compartir</button>` : ""}</div>
           ${fotos.length < 2 ? `<p class="ayuda">Necesitas al menos 2 fotos.</p>` : ""}</div></div></section>
 
-    ${c.video_path ? `<section class="card"><div class="card-tit"><div><h2>Plan de contenido: 5 videos más</h2>
-      <div class="sutil">Tu asistente de marketing: ángulo, guion y copy listos para publicar</div></div></div>
-      <div class="ideas">${ideasVideo(c).map((x, i) => `<details class="idea" ${i ? "" : "open"}><summary><span class="n">${i + 1}</span> ${h(x.t)}</summary>
-        <p><b>Ángulo:</b> ${h(x.a)}</p><p><b>Guion:</b> ${h(x.g)}</p><pre class="copy">${h(x.copy)}</pre>
-        <button class="btn sec" data-copy="${i}">${I("copiar", "s")} Copiar texto para redes</button></details>`).join("")}</div></section>` : ""}
     <section class="card" id="sec360"><div class="card-tit"><div><h2>Recorrido virtual 360°</h2><div class="sutil">${f360.length} ambientes · fotos panorámicas 2:1</div></div>
-      ${c.tour_path && publica ? `<a class="btn sec" href="/inmobiliaria/demo/tour/" target="_blank" rel="noopener">${I("externo", "s")} Abrir</a>` : ""}</div>
+      ${c.tour_path && publica ? `<a class="btn sec" href="${h(ENLACES(c).tour)}" target="_blank" rel="noopener">${I("externo", "s")} Abrir</a>` : ""}</div>
       ${estadoJob(jt)}
       ${f360.length ? `<div class="g360">${f360.map((m) => `<figure><img data-src="/api/media/${m.id}" alt="">
         <button data-borrar="${m.id}" aria-label="Borrar">${I("x", "s")}</button><input data-escena="${m.id}" value="${h(m.nombre_escena || "")}" placeholder="Nombre del ambiente"></figure>`).join("")}</div>` : ""}
@@ -491,7 +571,7 @@ vistas.detalle = async (id) => {
       ${publica ? `<p class="sutil" style="margin:0 0 12px">${I("ojo", "s")} ${c.vistas_landing} visitas · recorrido al hacer scroll, 360°, video y formulario de oferta</p>
         <button class="btn wa bloque" id="compartirFicha">${I("chat", "s")} Compartir landing</button>
         <div class="acciones" style="margin-top:10px"><button class="btn sec" style="flex:1" id="copiar">${I("enlace", "s")} Copiar enlace</button>
-        <a class="btn sec" style="flex:1" href="/inmobiliaria/demo/" target="_blank" rel="noopener">${I("externo", "s")} Abrir</a></div>`
+        <a class="btn sec" style="flex:1" href="${h(ENLACES(c).landing)}" target="_blank" rel="noopener">${I("externo", "s")} Abrir</a></div>`
         : `<p class="muted" style="margin:0 0 12px">Cambia el estado a <b>Publicada</b> para activar la landing y su enlace.</p>`}
       <a class="btn sec bloque" style="margin-top:10px" href="#/agenda?c=${id}">${I("agenda", "s")} Agendar visita</a>
       <a class="btn sec bloque" style="margin-top:10px" href="#/email?c=${id}">${I("sobre", "s")} Enviar a mis contactos</a></section>
@@ -505,14 +585,20 @@ vistas.detalle = async (id) => {
         <input id="pctRed" type="number" min="0" max="100" step="0.5" value="${h(c.comision_compartida_pct ?? 50)}"></div>
       <div class="ayuda">Otras inmobiliarias podrán encontrarlo por código, sin ver datos del propietario.</div></section>
     <section class="card"><h3 style="margin-bottom:6px">Propietario <span class="privado">${I("candado")} Privado</span></h3>
+      ${c.puede_editar === false ? `<p class="muted" style="margin:4px 0 0">${I("candado", "s")} Solo el asesor captador y el administrador ven los datos del propietario.</p>` : `
       <div class="dato-priv">${I("equipo", "s")} ${h(c.propietario_nombre || "Sin registrar")}</div>
-      ${c.propietario_telefono ? `<div class="dato-priv">${I("tel", "s")} <a href="tel:${h(c.propietario_telefono)}">${h(c.propietario_telefono)}</a></div>` : ""}
-      ${c.direccion ? `<div class="dato-priv">${I("pin", "s")} ${h(c.direccion)}</div>` : ""}</section>
+      ${c.propietario_telefono ? `<div class="dato-priv">${I("tel", "s")} <a href="tel:${h(c.propietario_telefono)}">${h(c.propietario_telefono)}</a>
+        <a class="btn wa mini-btn" style="margin-left:auto" href="https://wa.me/${h(c.propietario_telefono.replace(/\D/g, ""))}" target="_blank" rel="noopener" aria-label="WhatsApp al propietario">${I("chat", "s")}</a></div>` : ""}
+      ${c.direccion ? `<div class="dato-priv">${I("pin", "s")} ${h(c.direccion)}</div>` : ""}
+      <div class="ayuda">Visible solo para ti y el administrador.</div>`}
+      <div class="origen-cap ${c.origen === "referida" ? "ref" : ""}">${c.origen === "referida"
+        ? `${I("equipo", "s")} Referida por <b>${h(c.referido_por || "—")}</b>${c.referido_comision_pct != null ? ` · ${num(c.referido_comision_pct)}% de la comisión` : ""}`
+        : `${I("check", "s")} Captación propia`}</div></section>
     <section class="card"><div class="card-tit" style="margin-bottom:8px"><h3>Descripción</h3><a class="sutil" href="#/c/${id}/editar">Editar</a></div><p class="desc">${h(c.descripcion || "")}</p></section>
   </aside></div>`;
   cargarImagenes();
 
-  $("#estado").onchange = async (e) => {
+  if ($("#estado")) $("#estado").onchange = async (e) => {
     try { await api(`/api/captaciones/${id}`, { method: "PATCH", body: { estado: e.target.value } }); toast("Estado actualizado"); vistas.detalle(id); }
     catch (err) { toast(err.message, true); }
   };
@@ -589,9 +675,11 @@ vistas.detalle = async (id) => {
   });
   $("#copiar") && ($("#copiar").onclick = () => navigator.clipboard.writeText(urlLanding).then(() => toast("Enlace copiado")));
   $("#preview").onclick = async () => { const r = await api(`/api/captaciones/${id}/preview`, { method: "POST" }); window.open("/inmobiliaria/demo/", "_blank"); };
-  const urlLanding = `${location.origin}/inmobiliaria/demo/`;
-  const ideas = c.video_path ? ideasVideo(c) : [];
-  app.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => navigator.clipboard.writeText(ideas[b.dataset.copy].copy).then(() => toast("Texto copiado: pégalo en tu publicación"))));
+  const urlLanding = ENLACES(c).landing;
+  $("#btnCompartir") && ($("#btnCompartir").onclick = (e) => abrirCompartir(c, e.currentTarget));
+  app.querySelectorAll("[data-salto]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); $(a.getAttribute("href")).scrollIntoView({ behavior: "smooth", block: "start" }); }));
+  pintarPlan(c);
+  if (location.hash.includes("?plan")) setTimeout(() => $("#secPlan")?.scrollIntoView({ behavior: "smooth" }), 300);
   const verificar = async () => {
     const v = $("#codExt").value.trim();
     if (!v) { $("#avisoCod").textContent = ""; return; }
@@ -615,6 +703,83 @@ vistas.detalle = async (id) => {
 
   if (c.video_path) blobURL(`/api/captaciones/${id}/poster.jpg?v=${encodeURIComponent(c.actualizado)}`).then((u) => { const v = $("#vid"); if (v) v.poster = u; }).catch(() => {});
   if (enCurso) sondeo = setTimeout(() => location.hash.startsWith(`#/c/${id}`) && vistas.detalle(id), 4000);
+};
+
+// Plan de contenido: checklist de 5 piezas con guion, tomas, CTA y subida de video crudo.
+async function pintarPlan(c) {
+  const caja = $("#piezas"); if (!caja) return;
+  let piezas;
+  try { piezas = await api(`/api/captaciones/${c.id}/piezas`); }
+  catch (err) { caja.innerHTML = `<p class="muted">${h(err.message)}</p>`; return; }
+  const ideas = ideasVideo(c);
+  const pub = piezas.filter((p) => p.estado === "publicado").length;
+  $("#planProg").innerHTML = `<div class="anillo-prog" style="--p:${pub / piezas.length}"><b class="num">${pub}/${piezas.length}</b></div><small>publicados</small>`;
+  caja.innerHTML = `<ol class="piezas">${piezas.map((p, i) => {
+    const paso = ORDEN_PIEZA.indexOf(p.estado);
+    return `<li class="pieza ${p.estado}" data-p="${p.id}">
+      <button class="pz-check" data-avanzar="${p.id}" aria-label="Avanzar estado de ${h(p.titulo)}" title="Marcar siguiente paso">${p.estado === "publicado" ? I("check", "s") : `<span>${i + 1}</span>`}</button>
+      <div class="pz-cuerpo">
+        <div class="pz-cab"><b>${h(p.titulo)}</b><span class="pz-angulo">${h(p.angulo)}</span><span class="pz-dur">${I("reloj", "s")} ${p.duracion_s} s</span></div>
+        <p class="pz-gancho">«${h(p.gancho)}»</p>
+        <div class="pz-pasos">${ORDEN_PIEZA.map((e, k) => `<button class="${k <= paso ? "hecho" : ""} ${k === paso ? "actual" : ""}" data-estado="${e}" data-pid="${p.id}">${ESTADO_PIEZA[e]}</button>`).join("")}</div>
+        <details><summary>Guion, tomas y llamado a la acción</summary>
+          <div class="pz-det"><div><h4>Guion</h4><p>${h(p.guion)}</p><h4>Llamado a la acción</h4><p>${h(p.cta)}</p>
+            <h4>Dónde publicarlo</h4><p>${(p.redes || []).map((r) => `<span class="chip-red">${h(r)}</span>`).join(" ")}</p></div>
+            <div><h4>Tomas a grabar</h4><ul class="lista-check">${(p.tomas || []).map((t) => `<li>${I("check")} ${h(t)}</li>`).join("")}</ul></div></div>
+          <div class="acciones"><button class="btn sec" data-copiar-guion="${i}">${I("copiar", "s")} Copiar guion</button>
+            <button class="btn sec" data-copiar-copy="${i}">${I("copiar", "s")} Copiar texto para redes</button></div></details>
+        <div class="pz-crudo">${(p.videos_crudos || []).map((v) => `<span class="crudo">${I("video", "s")} ${h(v.nombre_escena || "video")}</span>`).join("")}
+          <label class="btn sec subir-crudo">${I("subir", "s")} ${p.videos_crudos?.length ? "Añadir otra toma" : "Subir video crudo"}<input type="file" accept="video/mp4,video/quicktime,video/*" multiple hidden data-crudo="${p.id}"></label>
+          <div class="progreso" hidden><div></div></div></div>
+      </div></li>`;
+  }).join("")}</ol>`;
+  const recargar = () => pintarPlan(c);
+  const fijar = async (pid, estado) => {
+    try { await api(`/api/piezas/${pid}`, { method: "PATCH", body: { estado } }); toast(`Pieza: ${ESTADO_PIEZA[estado]}`); recargar(); }
+    catch (err) { toast(err.message, true); }
+  };
+  caja.querySelectorAll("[data-estado]").forEach((b) => (b.onclick = () => fijar(b.dataset.pid, b.dataset.estado)));
+  caja.querySelectorAll("[data-avanzar]").forEach((b) => (b.onclick = () => {
+    const p = piezas.find((x) => x.id === b.dataset.avanzar);
+    fijar(p.id, ORDEN_PIEZA[Math.min(ORDEN_PIEZA.length - 1, ORDEN_PIEZA.indexOf(p.estado) + 1)]);
+  }));
+  caja.querySelectorAll("[data-copiar-guion]").forEach((b) => (b.onclick = () => {
+    const p = piezas[b.dataset.copiarGuion];
+    navigator.clipboard.writeText(`${p.titulo}\n\nGancho: ${p.gancho}\n\nGuion: ${p.guion}\n\nTomas:\n- ${(p.tomas || []).join("\n- ")}\n\nCierre: ${p.cta}`).then(() => toast("Guion copiado"));
+  }));
+  caja.querySelectorAll("[data-copiar-copy]").forEach((b) => (b.onclick = () => {
+    const p = piezas[b.dataset.copiarCopy], x = ideas[b.dataset.copiarCopy];
+    navigator.clipboard.writeText(`${p.gancho}\n\n${x ? x.copy : p.cta}`).then(() => toast("Texto copiado: pégalo en tu publicación"));
+  }));
+  caja.querySelectorAll("[data-crudo]").forEach((inp) => (inp.onchange = async () => {
+    const files = [...inp.files].filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v)$/i.test(f.name));
+    if (!files.length) return toast("Elige un archivo de video (MP4 o MOV)", true);
+    const barra = inp.closest(".pz-crudo").querySelector(".progreso"); barra.hidden = false;
+    const fd = new FormData(); fd.append("tipo", "video_crudo"); fd.append("pieza_id", inp.dataset.crudo);
+    files.forEach((f) => fd.append("archivos", f));
+    try { await subirConProgreso(`/api/captaciones/${c.id}/media`, fd, barra.firstElementChild); toast("Video crudo recibido: queda listo para edición"); }
+    catch (err) { toast(err.message, true); }
+    recargar();
+  }));
+}
+
+vistas.estudio = async () => {
+  const [tareas, caps] = await Promise.all([api("/api/tareas"), api("/api/captaciones")]);
+  const cols = ["pendiente", "grabado", "en_edicion", "listo"];
+  const sinPlan = caps.filter((c) => !["cerrada", "descartada"].includes(c.estado) && !tareas.some((t) => t.captacion_id === c.id));
+  app.innerHTML = `<div class="cabecera"><div><div class="eyebrow">Crecimiento</div><h1>Estudio de video</h1>
+    <p class="muted">Tu producción de contenido en un tablero: graba, sube el crudo, recibe la edición y publica.</p></div>
+    <a class="btn laton" href="#/nueva">${I("mas")} Nueva captación</a></div>
+  <div class="estudio-pasos">${[["claqueta", "1. Graba", "Sigue el guion sugerido con tu teléfono, en vertical."], ["subir", "2. Sube el crudo", "Sin editar: nosotros nos encargamos."],
+    ["rayo", "3. Edición", "Cortes, subtítulos, música y tu marca."], ["compartir", "4. Publica", "Descárgalo y súbelo a tus redes."]]
+    .map(([ic, t, d]) => `<div class="ep">${I(ic)}<b>${t}</b><small>${d}</small></div>`).join("")}</div>
+  <div class="kanban">${cols.map((e) => { const items = tareas.filter((t) => t.estado === e); return `<section class="col-k"><div class="col-cab">
+    <b>${ESTADO_PIEZA[e]}</b><span class="num">${items.length}</span></div>
+    ${items.map((t) => `<a class="tarjeta-k" href="#/c/${t.captacion_id}?plan"><small class="num">${h(t.codigo || "")}</small><b>${h(t.titulo)}</b>
+      <span class="sutil">${h(t.captacion)}</span><span class="pz-angulo">${h(t.angulo)}</span></a>`).join("") || `<div class="vacio-k">Nada aquí</div>`}</section>`; }).join("")}</div>
+  ${sinPlan.length ? `<section class="card" style="margin-top:18px"><div class="card-tit"><h2>Captaciones sin plan todavía</h2></div>
+    <div class="filas">${sinPlan.slice(0, 8).map((c) => `<a class="fila-item" href="#/c/${c.id}?plan"><div class="info"><b>${h(c.titulo)}</b><span class="sutil">${h(ubic(c))}</span></div>
+    <span class="btn sec">${I("claqueta", "s")} Crear plan</span></a>`).join("")}</div></section>` : ""}`;
 };
 
 vistas.agenda = async (params) => {
@@ -967,7 +1132,7 @@ async function router() {
   app.style.padding = ""; app.style.maxWidth = "";
   if (token && !yo) { try { yo = await api("/api/me"); } catch { return; } }
   const SEC = { c: "edificio", nueva: "edificio", captaciones: "edificio", agenda: "agenda", ajustes: "ajustes", contactos: "equipo",
-    ofertas: "oferta", email: "sobre", cartera: "dinero", consejos: "libro", red: "red", mas: "mas_menu" };
+    ofertas: "oferta", estudio: "claqueta", email: "sobre", cartera: "dinero", consejos: "libro", red: "red", mas: "mas_menu" };
   const seccion = !partes.length ? "panel" : SEC[partes[0]] || "";
   pintarMarco(seccion);
   document.title = `${MARCA.nombre}`;

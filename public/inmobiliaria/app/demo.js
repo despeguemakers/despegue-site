@@ -39,6 +39,53 @@ async function archivo(nombre) {
   return new Response(await (await realFetch(BASE + nombre)).blob());
 }
 
+
+// Plan de contenido (misma lógica que app/contenido.py del producto real).
+const TIPO_TXT = { apartamento: "apartamento", casa: "casa", local: "local comercial", oficina: "oficina", terreno: "terreno", galpon: "galpón", otro: "inmueble" };
+function generarPiezas(c) {
+  const tipo = TIPO_TXT[c.tipo] || "inmueble", zona = c.zona || c.ciudad || "la zona";
+  const n = (v) => Math.round(Number(v)).toLocaleString("es", { useGrouping: "always" });
+  const precio = c.precio == null ? "precio a consultar" : `US$${n(c.precio)}${c.operacion === "alquiler" ? " al mes" : ""}`;
+  const attrs = [c.habitaciones && `${c.habitaciones} habitaciones`, c.banos && `${c.banos} baños`, c.estacionamientos && `${c.estacionamientos} puestos`, c.m2 && `${n(c.m2)} m²`].filter(Boolean).join(", ");
+  const pm2 = c.operacion === "venta" && c.precio && c.m2 ? `${n(c.precio / c.m2)} por m²` : "";
+  const op = c.operacion === "alquiler" ? "en alquiler" : "en venta", ref = c.codigo ? ` Código ${c.codigo}.` : "";
+  return [
+    { clave: "recorrido", titulo: "Recorrido en 30 segundos", angulo: "Descubrimiento", gancho: `Entra conmigo a este ${tipo} en ${zona} 👀`,
+      guion: `Abre en la puerta y camina sin cortes hasta el espacio más lindo. Nombra cada ambiente mientras pasas: ${attrs || "ambientes principales"}. Cierra en la mejor vista y di el precio: ${precio}.${ref}`,
+      tomas: ["Puerta de entrada abriéndose", "Caminata por la sala (vertical, a la altura del pecho)", "Cocina en paneo lento", "Habitación principal desde la puerta", "Mejor vista o balcón"],
+      cta: "Escríbeme «RECORRIDO» y te envío el tour 360° completo.", redes: ["Instagram Reels", "TikTok", "Estados de WhatsApp"], duracion_s: 30 },
+    { clave: "oportunidad", titulo: "Gran oportunidad", angulo: "Precio y valor", gancho: `¿${precio} por esto en ${zona}? Te explico por qué es una oportunidad.`,
+      guion: `Muestra el precio en pantalla en los primeros 3 segundos. Compara con lo que se consigue en ${zona}${pm2 ? ` (${pm2})` : ""}. Enumera 3 razones de valor: ubicación, estado del inmueble y ${attrs ? attrs.split(", ")[0] : "distribución"}.`,
+      tomas: ["Fachada o edificio", "Tú hablando a cámara (plano medio)", "3 tomas rápidas de los mejores ambientes"],
+      cta: "Agenda tu visita esta semana: el enlace está en mi perfil.", redes: ["Instagram Reels", "TikTok", "Facebook"], duracion_s: 25 },
+    { clave: "detalle", titulo: "Lo que más me enamoró", angulo: "Emoción y detalle diferenciador", gancho: "Este detalle hace que este inmueble no se parezca a ningún otro…",
+      guion: "Elige UN detalle (luz natural, vista, acabados, terraza, cocina) y cuéntalo como una historia corta: qué sentiste al entrar y cómo se vive ese espacio un día normal.",
+      tomas: ["Primer plano del detalle", "Toma amplia del espacio con luz natural", "Tu reacción a cámara"],
+      cta: "Guárdalo para enseñárselo a quien busca algo así.", redes: ["Instagram Reels", "TikTok"], duracion_s: 20 },
+    { clave: "zona", titulo: `Vivir en ${zona}`, angulo: "Estilo de vida y ubicación", gancho: `3 cosas que nadie te dice de vivir en ${zona}.`,
+      guion: `Graba en la calle: comercios, transporte, colegios o parques cercanos. Termina entrando al inmueble: «y aquí te espera tu nuevo ${tipo} ${op}».`,
+      tomas: ["Calle o plaza cercana", "Comercio o café de la zona", "Acceso al edificio", "Vista desde el inmueble"],
+      cta: "Comenta «ZONA» y te mando la ficha completa con ubicación.", redes: ["Instagram Reels", "TikTok", "YouTube Shorts"], duracion_s: 35 },
+    { clave: "urgencia", titulo: "Última oportunidad de visita", angulo: "Urgencia y llamado a la acción", gancho: "Este fin de semana muestro este inmueble por última vez a precio actual.",
+      guion: `Directo a cámara: resume en una frase el inmueble (${attrs || tipo}, ${zona}, ${precio}). Explica que estás organizando visitas y que los cupos son limitados. Muestra el calendario.`,
+      tomas: ["Tú a cámara en el inmueble", "Plano rápido de 3 ambientes", "Pantalla con el enlace de la landing"],
+      cta: "Reserva tu visita en el enlace: quedan pocos cupos.", redes: ["Estados de WhatsApp", "Instagram Stories", "Facebook"], duracion_s: 20 },
+  ].map((p, i) => ({ id: uid(), captacion_id: c.id, orden: i, estado: "pendiente", videos_crudos: [], ...p }));
+}
+function piezasDe(id) {
+  D.piezas ||= {};
+  if (!D.piezas[id]) {
+    const c = { ...D.detalles[id], ...D.captaciones.find((x) => x.id === id) };
+    D.piezas[id] = generarPiezas(c);
+    if (id === D.demo_cap) { // el inmueble destacado ya trae avance para mostrar el flujo completo
+      ["publicado", "listo", "en_edicion", "grabado"].forEach((e, i) => (D.piezas[id][i].estado = e));
+      D.piezas[id][3].videos_crudos = [{ id: uid(), nombre_escena: "toma-calle-altamira.mov" }];
+      D.piezas[id][2].videos_crudos = [{ id: uid(), nombre_escena: "detalle-terraza.mp4" }, { id: uid(), nombre_escena: "reaccion.mp4" }];
+    }
+  }
+  return D.piezas[id];
+}
+
 async function manejar(path, metodo, body, params) {
   await cargar();
   const p = path.replace(/^\/api/, "");
@@ -66,7 +113,21 @@ async function manejar(path, metodo, body, params) {
     if (metodo === "PATCH") { sincronizar(id, body); return json(D.detalles[id]); }
     if (metodo === "DELETE") { D.captaciones = D.captaciones.filter((c) => c.id !== id); delete D.detalles[id]; return vacio(); }
     const det = D.detalles[id];
-    return det ? json({ ...det, ...D.captaciones.find((c) => c.id === id) }) : error("Captación no encontrada", 404);
+    return det ? json({ puede_editar: true, origen: "propia", ...det, ...D.captaciones.find((c) => c.id === id) }) : error("Captación no encontrada", 404);
+  }
+  if ((m = p.match(/^\/captaciones\/([^/]+)\/piezas$/))) return json(piezasDe(m[1]));
+  if ((m = p.match(/^\/captaciones\/([^/]+)\/piezas\/regenerar$/))) return json(piezasDe(m[1]));
+  if ((m = p.match(/^\/piezas\/([^/]+)$/))) {
+    D.piezas ||= {};
+    const pz = Object.values(D.piezas).flat().find((x) => x.id === m[1]);
+    if (!pz) return error("Pieza no encontrada", 404);
+    Object.assign(pz, body); return json(pz);
+  }
+  if (p === "/tareas") {
+    const activas = D.captaciones.filter((c) => !["cerrada", "descartada"].includes(c.estado));
+    if (!D.piezas) piezasDe(D.demo_cap);
+    return json(activas.flatMap((c) => (D.piezas[c.id] || []).filter((x) => x.estado !== "publicado")
+      .map((x) => ({ id: x.id, titulo: x.titulo, angulo: x.angulo, estado: x.estado, captacion_id: c.id, captacion: c.titulo, codigo: c.codigo }))));
   }
   if ((m = p.match(/^\/captaciones\/([^/]+)\/(video|tour)$/)))
     return error("En la demostración el video y el recorrido ya vienen generados en el inmueble destacado (Penthouse).", 409);
@@ -161,6 +222,14 @@ window.XMLHttpRequest = function () {
       await cargar();
       const id = url.split("/")[3], tipo = fd.get("tipo") || "foto", det = D.detalles[id];
       const creados = [];
+      if (tipo === "video_crudo") {
+        const pz = piezasDe(id).find((x) => x.id === fd.get("pieza_id"));
+        for (const f of fd.getAll("archivos")) { const v = { id: uid(), nombre_escena: f.name }; creados.push(v); pz?.videos_crudos.push(v); }
+        if (pz && pz.estado === "pendiente") pz.estado = "grabado";
+        fake.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 1 });
+        fake.status = 201; fake.responseText = JSON.stringify({ creados, errores: [] });
+        return setTimeout(() => fake.onload?.(), 500);
+      }
       for (const f of fd.getAll("archivos")) {
         const mid = uid(); blobs.set(mid, f);
         const m = { id: mid, tipo, orden: det.media.filter((x) => x.tipo === tipo).length, ancho: 0, alto: 0,

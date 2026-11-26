@@ -277,26 +277,56 @@
   let audio = null, sonidoOn = false;
   const btnSon = $(".sonido");
   function crearAudio() {
+    // Canción generativa original: Am – F – C – G a 92 BPM (pad, arpegio, bajo y percusión suave).
     const A = new (window.AudioContext || window.webkitAudioContext)();
-    const master = A.createGain(); master.gain.value = 0; master.connect(A.destination);
-    const filtro = A.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 700; filtro.Q.value = 4;
-    const eco = A.createDelay(); eco.delayTime.value = .45;
-    const ecoG = A.createGain(); ecoG.gain.value = .35;
-    filtro.connect(master); filtro.connect(eco); eco.connect(ecoG); ecoG.connect(eco); ecoG.connect(master);
-    const lfo = A.createOscillator(), lfoG = A.createGain();
-    lfo.frequency.value = .06; lfoG.gain.value = 420; lfo.connect(lfoG); lfoG.connect(filtro.frequency); lfo.start();
-    [55, 82.41, 110, 164.81, 246.94, 329.63].forEach((f, i) => {
-      [-6, 6].forEach((d) => {
-        const o = A.createOscillator(), g = A.createGain();
-        o.type = i < 2 ? "sine" : "triangle"; o.frequency.value = f; o.detune.value = d;
-        g.gain.value = i < 2 ? .16 : .05;
-        const trem = A.createOscillator(), tg = A.createGain();
-        trem.frequency.value = .05 + i * .03; tg.gain.value = g.gain.value * .6;
-        trem.connect(tg); tg.connect(g.gain); trem.start();
-        o.connect(g); g.connect(filtro); o.start();
-      });
-    });
-    return { A, master };
+    const master = A.createGain(); master.gain.value = 0;
+    const comp = A.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3;
+    master.connect(comp); comp.connect(A.destination);
+    // Reverberación sintética
+    const rev = A.createConvolver(), largo = A.sampleRate * 3, ir = A.createBuffer(2, largo, A.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < largo; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / largo, 2.6); }
+    rev.buffer = ir; const revG = A.createGain(); revG.gain.value = .45; rev.connect(revG); revG.connect(master);
+    const eco = A.createDelay(1); eco.delayTime.value = 60 / 92 * .75; const ecoG = A.createGain(); ecoG.gain.value = .32;
+    eco.connect(ecoG); ecoG.connect(eco); ecoG.connect(master); ecoG.connect(rev);
+    const ruido = A.createBuffer(1, A.sampleRate, A.sampleRate); { const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    const acordes = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // Am F C G
+    const raices = [45, 41, 48, 43];
+    const paso = 60 / 92 / 4;
+    const nota = (f, t, dur, tipo, vol, destino, ataque = .01, corte = 2400) => {
+      const o = A.createOscillator(), g = A.createGain(), lp = A.createBiquadFilter();
+      o.type = tipo; o.frequency.value = f; lp.type = "lowpass"; lp.frequency.value = corte;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + ataque); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      o.connect(lp); lp.connect(g); destino.forEach((d) => g.connect(d)); o.start(t); o.stop(t + dur + .05);
+    };
+    const bombo = (t) => {
+      const o = A.createOscillator(), g = A.createGain();
+      o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + .18);
+      g.gain.setValueAtTime(.55, t); g.gain.exponentialRampToValueAtTime(.001, t + .35);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + .4);
+    };
+    const plato = (t, v) => {
+      const s = A.createBufferSource(), hp = A.createBiquadFilter(), g = A.createGain();
+      s.buffer = ruido; hp.type = "highpass"; hp.frequency.value = 7500;
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .06);
+      s.connect(hp); hp.connect(g); g.connect(master); s.start(t, Math.random() * .5, .08);
+    };
+    let n = 0, siguiente = A.currentTime + .1;
+    const arp = [0, 1, 2, 1, 0, 2, 1, 2];
+    function programar(i, t) {
+      const compas = Math.floor(i / 16), c = compas % 4, s = i % 16, ciclo = Math.floor(compas / 4);
+      const ac = acordes[c];
+      if (s === 0) ac.forEach((m) => nota(hz(m), t, paso * 17, "sawtooth", .035, [master, rev], .9, 1100));
+      if (s === 0 || s === 6 || s === 10) nota(hz(raices[c]), t, paso * 5, "sine", .26, [master], .02, 600);
+      if (ciclo >= 1 && s % 2 === 0) nota(hz(ac[arp[(s / 2) % 8]] + 12 + (ciclo % 2 ? 12 : 0)), t, paso * 3, "triangle", .07, [master, eco], .005, 3200);
+      if (ciclo >= 2) { if (s === 0 || s === 8) bombo(t); if (s % 4 === 2) plato(t, .05); }
+      if (ciclo >= 2 && c === 3 && s === 12) nota(hz(ac[2] + 24), t, paso * 6, "sine", .05, [eco, rev], .01, 5000);
+    }
+    const reloj = setInterval(() => {
+      if (A.state !== "running") return;
+      while (siguiente < A.currentTime + .15) { programar(n++, siguiente); siguiente += paso; }
+    }, 25);
+    return { A, master, reloj };
   }
   function blip(f = 880, vol = .05) {
     if (!sonidoOn || !audio) return;
@@ -318,18 +348,49 @@
     src.connect(lp); lp.connect(g); g.connect(A.destination); sub.connect(sg); sg.connect(A.destination);
     src.start(t); sub.start(t); sub.stop(t + 3);
   }
-  btnSon.addEventListener("click", () => {
-    if (!audio) audio = crearAudio();
-    sonidoOn = !sonidoOn;
-    audio.A.resume();
+  const aviso = document.createElement("div");
+  aviso.className = "aviso-musica"; aviso.setAttribute("role", "status");
+  aviso.innerHTML = '<span class="ondas"><i></i><i></i><i></i><i></i></span><span class="txt">Estás escuchando el ambiente de Despegue.</span><button type="button">Apagar música</button><button type="button" class="x" aria-label="Cerrar aviso">×</button>';
+  document.body.appendChild(aviso);
+  const txtAviso = $(".txt", aviso), btnAviso = $("button", aviso);
+  let apagadaPorUsuario = false;
+  try { apagadaPorUsuario = localStorage.getItem("dl-musica") === "off"; } catch (e) {}
+  function fijarSonido(on, manual) {
+    if (on && !audio) audio = crearAudio();
+    if (!audio) return;
+    sonidoOn = on;
+    if (on) audio.A.resume();
     const t = audio.A.currentTime;
     audio.master.gain.cancelScheduledValues(t);
     audio.master.gain.setValueAtTime(audio.master.gain.value, t);
-    audio.master.gain.linearRampToValueAtTime(sonidoOn ? .22 : 0, t + 1.2);
-    btnSon.setAttribute("aria-pressed", sonidoOn);
-    btnSon.setAttribute("aria-label", sonidoOn ? "Silenciar sonido ambiental" : "Activar sonido ambiental");
-    if (sonidoOn) blip(660, .06);
-  });
+    audio.master.gain.linearRampToValueAtTime(on ? .5 : 0, t + (on ? 2.5 : .6));
+    btnSon.setAttribute("aria-pressed", on);
+    btnSon.setAttribute("aria-label", on ? "Apagar música" : "Encender música");
+    btnAviso.textContent = on ? "Apagar música" : "Encender música";
+    txtAviso.textContent = on ? "Estás escuchando el ambiente de Despegue." : "Música apagada.";
+    aviso.classList.toggle("sonando", on);
+    if (manual) { try { localStorage.setItem("dl-musica", on ? "on" : "off"); } catch (e) {} }
+  }
+  btnSon.addEventListener("click", () => fijarSonido(!sonidoOn, true));
+  btnAviso.addEventListener("click", (e) => { e.stopPropagation(); fijarSonido(!sonidoOn, true); });
+  $(".x", aviso).addEventListener("click", (e) => { e.stopPropagation(); aviso.classList.remove("visible"); });
+  // Arranque automático: el navegador solo permite sonar tras la primera interacción del visitante.
+  if (!apagadaPorUsuario && !reducido) {
+    setTimeout(() => {
+      fijarSonido(true, false);
+      aviso.classList.add("visible");
+      if (audio.A.state !== "running") {
+        txtAviso.textContent = "La música empieza con tu primer toque.";
+        const empezar = (e) => {
+          if (e && aviso.contains(e.target)) return;
+          if (sonidoOn) audio.A.resume().then(() => { if (sonidoOn) txtAviso.textContent = "Estás escuchando el ambiente de Despegue."; });
+          ["pointerdown", "keydown", "touchend"].forEach((ev) => removeEventListener(ev, empezar, true));
+        };
+        ["pointerdown", "keydown", "touchend"].forEach((ev) => addEventListener(ev, empezar, true));
+      }
+      setTimeout(() => aviso.classList.add("compacto"), 9000);
+    }, vista ? 300 : 1500);
+  }
   $$(".btn, .tarjeta, .menu a, .desplegable > button").forEach((el) => el.addEventListener("pointerenter", () => blip(1046, .025)));
 
   /* ---------- Botón "Iniciar despegue" ---------- */
@@ -369,4 +430,42 @@
   addEventListener("pageshow", () => { lanzar.disabled = false; $$(".cohete-vuelo,.destello").forEach((e) => e.remove()); });
 
   const anio = $("#anio"); if (anio) anio.textContent = new Date().getFullYear();
+})();
+
+/* ---------- Formulario de captación de leads ---------- */
+(() => {
+  const f = document.getElementById("form-lead");
+  if (!f) return;
+  const estado = f.querySelector(".estado");
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    let ok = true;
+    f.querySelectorAll(".campo").forEach((c) => {
+      const el = c.querySelector("input,select,textarea");
+      const mal = el.required && (!el.value.trim() || (el.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(el.value)));
+      c.classList.toggle("error", mal); if (mal) ok = false;
+    });
+    const acepto = f.elements.acepto;
+    f.querySelector(".consent").classList.toggle("error", !acepto.checked);
+    if (!acepto.checked) ok = false;
+    if (!ok) { estado.className = "estado mal"; estado.textContent = "Revisa los campos marcados."; return; }
+    const datos = Object.fromEntries(new FormData(f));
+    datos.origen = "despegue.io"; datos.fecha = new Date().toISOString();
+    const endpoint = f.dataset.endpoint;
+    try {
+      if (endpoint) {
+        const r = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) });
+        if (!r.ok) throw new Error(r.status);
+        estado.className = "estado ok"; estado.textContent = "¡Listo! Te contactaremos en menos de 24 horas hábiles.";
+      } else {
+        // Mientras se conecta el CRM, el lead se envía por correo para no perderlo.
+        const cuerpo = `Nombre: ${datos.nombre}\nEmpresa: ${datos.empresa || "-"}\nCorreo: ${datos.correo}\nWhatsApp: ${datos.telefono || "-"}\nInterés: ${datos.interes}\n\n${datos.mensaje || ""}`;
+        location.href = `mailto:${f.dataset.correo}?subject=${encodeURIComponent("Solicitud de demo · " + datos.interes)}&body=${encodeURIComponent(cuerpo)}`;
+        estado.className = "estado ok"; estado.textContent = "Se abrió tu correo con la solicitud lista: solo pulsa «Enviar».";
+      }
+      f.classList.add("enviado");
+    } catch (err) {
+      estado.className = "estado mal"; estado.textContent = "No pudimos enviar tu solicitud. Inténtalo de nuevo en un momento.";
+    }
+  });
 })();

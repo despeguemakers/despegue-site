@@ -249,19 +249,41 @@
     </div>
   </section>
 
-  <!-- CTA FINAL -->
+  <!-- CTA FINAL + CAPTACIÓN -->
   <section class="seccion final" id="contacto">
     <div class="cont">
       <div class="plataforma foco">
         <div class="humo" aria-hidden="true"></div>
-        <span class="etiqueta-sec">Plataforma de lanzamiento</span>
-        <h2 class="h2 grande-h">¿Listo para<br><span class="degradado">despegar?</span></h2>
-        <p class="lead">Cuéntanos de tu empresa y te mostramos cómo nuestro software y nuestro equipo de marketing pueden ayudarte a vender más.</p>
-        <div class="ctas centro">
-          <button class="btn primario enorme iman" id="lanzar" type="button"><span>Iniciar despegue</span><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-          <a class="btn cristal grande iman" href="/inmobiliaria/app/"><span>Probar la demo</span></a>
+        <div class="plataforma-in">
+          <div class="plataforma-txt">
+            <span class="etiqueta-sec">Plataforma de lanzamiento</span>
+            <h2 class="h2 grande-h">¿Listo para<br><span class="degradado">despegar?</span></h2>
+            <p class="lead">Cuéntanos de tu empresa y en menos de 24 horas hábiles te mostramos cómo nuestro software y nuestro equipo de marketing pueden ayudarte a vender más.</p>
+            <div class="ctas">
+              <button class="btn primario enorme iman" id="lanzar" type="button"><span>Iniciar despegue</span><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+              <a class="btn cristal grande iman" href="/inmobiliaria/app/"><span>Probar la demo</span></a>
+            </div>
+            <div class="cuenta-final" aria-live="polite"></div>
+          </div>
+          <form class="form-lead" id="form-lead" data-endpoint="" data-correo="admin@despegue.global" novalidate>
+            <h3>Solicita tu demo</h3>
+            <p class="sub">Sin compromiso. Te responde una persona de nuestro equipo.</p>
+            <div class="campos">
+              <label class="campo"><input name="nombre" required autocomplete="name" placeholder=" "><span>Nombre y apellido</span></label>
+              <label class="campo"><input name="empresa" autocomplete="organization" placeholder=" "><span>Empresa</span></label>
+              <label class="campo"><input name="correo" type="email" required autocomplete="email" placeholder=" "><span>Correo electrónico</span></label>
+              <label class="campo"><input name="telefono" type="tel" autocomplete="tel" placeholder=" "><span>WhatsApp (opcional)</span></label>
+              <label class="campo ancho"><select name="interes" required>
+                <option value="" disabled selected hidden></option>
+                <option>Software inmobiliario</option><option>Marketing y Google Ads</option><option>Ventas y CRM</option>
+                <option>Cobranza</option><option>Importadoras</option><option>Otro</option></select><span>¿Qué te interesa?</span></label>
+              <label class="campo ancho"><textarea name="mensaje" rows="2" placeholder=" "></textarea><span>Cuéntanos brevemente (opcional)</span></label>
+            </div>
+            <label class="consent"><input type="checkbox" name="acepto" required><span>Acepto que Despegue Labs me contacte y trate mis datos según su <a href="/politicas-de-privacidad.html">política de privacidad</a>.</span></label>
+            <button class="btn primario grande iman enviar" type="submit"><span>Quiero despegar</span><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            <p class="estado" role="status" aria-live="polite"></p>
+          </form>
         </div>
-        <div class="cuenta-final" aria-live="polite"></div>
       </div>
     </div>
   </section>
@@ -273,13 +295,15 @@
       <div class="pie-marca">
         <a class="logo" href="/"><img src="/assets/home/logo-96.png" alt="" width="38" height="38"><span>DESPEGUE<b>LABS</b></span></a>
         <p>Software especializado por industria, inteligencia artificial y marketing de crecimiento.</p>
+        <address class="direccion"><svg class="ico" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+          <span><b>Despegue Labs</b><br>Calle de Manuel Tovar, 42<br>28043 Madrid, España</span></address>
       </div>
       <div><h4>Software</h4><a href="/inmobiliaria/">Inmobiliario</a><a href="#lineas">Ventas y CRM</a><a href="#lineas">Cobranza</a><a href="#lineas">Importadoras</a></div>
       <div><h4>Servicios</h4><a href="/marketing/">Google Ads y crecimiento</a><a href="/marketing/">Auditoría gratuita</a></div>
       <div><h4>Empresa</h4><a href="#mision">Nosotros</a><a href="#contacto">Contacto</a><a href="/inmobiliaria/app/">Iniciar sesión</a></div>
     </div>
     <div class="pie-gigante" aria-hidden="true">DESPEGUE</div>
-    <div class="legal"><span>© <span id="anio">2026</span> Despegue Labs. Todos los derechos reservados.</span><span>despegue.io</span></div>
+    <div class="legal"><span>© <span id="anio">2026</span> Despegue Labs. Todos los derechos reservados.</span><span>Calle de Manuel Tovar, 42 · 28043 Madrid, España · despegue.io</span></div>
   </div>
 </footer>
 
