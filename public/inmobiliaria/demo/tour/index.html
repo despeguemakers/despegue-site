@@ -1,0 +1,22 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Recorrido 360 — Penthouse con terraza y vista al Ávila</title>
+<link rel="stylesheet" href="/inmobiliaria/app/vendor/pannellum/pannellum.css">
+<style>html,body,#pano{margin:0;height:100%;width:100%;background:#000}
+#volver{position:fixed;z-index:9;top:12px;left:12px;padding:10px 14px;border-radius:10px;background:rgba(0,0,0,.55);
+color:#fff;font:600 14px system-ui;text-decoration:none}
+#giro{position:fixed;z-index:9;bottom:16px;right:12px;padding:10px 14px;border:0;border-radius:10px;
+background:rgba(0,0,0,.55);color:#fff;font:600 14px system-ui}</style></head>
+<body><div id="pano"></div><a id="volver" href="../">← Ficha</a>
+<button id="giro" hidden>Usar giroscopio</button>
+<script src="/inmobiliaria/app/vendor/pannellum/pannellum.js"></script>
+<script>
+fetch("config.json").then(r=>r.json()).then(cfg=>{
+  cfg.default.basePath="files/";
+  const v=pannellum.viewer("pano",cfg);
+  const b=document.getElementById("giro");
+  if(window.DeviceOrientationEvent){b.hidden=false;b.onclick=async()=>{
+    try{if(DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission();}catch(e){}
+    v.isOrientationActive()?v.stopOrientation():v.startOrientation();};}
+});
+</script></body></html>
