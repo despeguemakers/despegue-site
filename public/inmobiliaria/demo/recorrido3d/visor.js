@@ -1,232 +1,308 @@
-/* Despegue · Recorrido 3D desde fotos normales.
- * Cada foto se convierte en una superficie 3D con su mapa de profundidad (Depth Anything V2, calculado en local).
- * El ratón mueve la cámara con paralaje real; W/A/S/D y las flechas caminan entre las tomas del inmueble.
- * Sin librerías: WebGL 1 puro. Si el equipo no tiene WebGL, se usa un modo con paralaje 2D.
+/* Despegue · Recorrido inmersivo.
+ * Cada ambiente es una habitación 3D envolvente: la vista de 360° colocada a su distancia real
+ * (profundidad con IA local, en metros). El ratón guía la mirada con paralaje; W/S o la rueda avanzan
+ * dentro del ambiente y cruzan al siguiente con una transición de cámara. WebGL 1 sin librerías.
  */
 (() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
-  const lerp = (a, b, t) => a + (b - a) * t;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
   const suave = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const angDif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  const RAD = Math.PI / 180;
   const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tactil = matchMedia("(pointer: coarse)").matches;
+  const movil = tactil || Math.min(screen.width, screen.height) < 760;
   const BASE = "media/";
-  let M, T = {}, actual, cv, gl, prog, plano2d = false;
-  const malla = new Map();          // id -> {buf, ibuf, n, tex, listo}
-  const raton = { x: 0, y: 0, sx: 0, sy: 0 }, ocioso = { t: 0 };
-  let anim = null, auto = null;
+  const NX = movil ? 192 : 288, NY = NX / 2;
 
-  /* ---------- Matemática mínima de matrices ---------- */
-  const persp = (fovy, asp, n, f) => { const t = 1 / Math.tan(fovy / 2); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; };
-  const mul = (a, b) => { const o = new Array(16).fill(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return o; };
-  const rotY = (r) => [Math.cos(r), 0, -Math.sin(r), 0, 0, 1, 0, 0, Math.sin(r), 0, Math.cos(r), 0, 0, 0, 0, 1];
-  const rotX = (r) => [1, 0, 0, 0, 0, Math.cos(r), Math.sin(r), 0, 0, -Math.sin(r), Math.cos(r), 0, 0, 0, 0, 1];
-  const tras = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
-  // Vista de una cámara en (x,y,z) que gira yaw (izq +) y pitch (arriba +): V = Rx(-p)·Ry(-y)·T(-pos)
-  const vista = (c) => mul(rotX(-c.pitch), mul(rotY(-c.yaw), tras(-c.x, -c.y, -c.z)));
+  let M, A = {}, orden = [], actual, gl, prog, cv, sinGL = false;
+  const cache = new Map();
+  const cam = { yaw: 0, pitch: 0, x: 0, y: 0, z: 0, vy: 0, vp: 0 };   // mirada base y posición (m)
+  const hov = { x: 0, y: 0, sx: 0, sy: 0, activo: false };              // ratón normalizado −1..1
+  const teclas = new Set();
+  let trans = null, auto = null, empujeW = 0, ultimoT = performance.now(), ayudaVista = false;
 
-  /* ---------- WebGL ---------- */
+  /* ---------------- matrices ---------------- */
+  const persp = (fovy, asp, n, f) => { const t = 1 / Math.tan(fovy / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]); };
+  function vistaM(c) {
+    const fx = Math.sin(c.yaw) * Math.cos(c.pitch), fy = Math.sin(c.pitch), fz = -Math.cos(c.yaw) * Math.cos(c.pitch);
+    let rx = -fz, rz = fx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;          // derecha = adelante × arriba
+    const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;                                  // arriba = derecha × adelante
+    return new Float32Array([rx, ux, -fx, 0, 0, uy, -fy, 0, rz, uz, -fz, 0,
+      -(rx * c.x + rz * c.z), -(ux * c.x + uy * c.y + uz * c.z), fx * c.x + fy * c.y + fz * c.z, 1]);
+  }
+  const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + i] * b[j * 4 + k]; o[j * 4 + i] = s; } return o; };
+
+  /* ---------------- WebGL ---------------- */
   const VS = `attribute vec3 p;attribute vec2 uv;uniform mat4 mvp;varying vec2 v;void main(){v=uv;gl_Position=mvp*vec4(p,1.);}`;
-  const FS = `precision mediump float;varying vec2 v;uniform sampler2D tex;uniform float a;uniform float luz;
-    void main(){vec4 c=texture2D(tex,v);vec2 q=v-.5;float vig=1.-dot(q,q)*.35;gl_FragColor=vec4(c.rgb*vig*luz,a);}`;
+  const FS = `precision mediump float;varying vec2 v;uniform sampler2D tex;uniform float a;uniform float expo;
+    void main(){vec3 c=texture2D(tex,v).rgb*expo;gl_FragColor=vec4(c,a);}`;
   function iniciarGL() {
     cv = $("#lienzo");
-    gl = cv.getContext("webgl", { antialias: true, alpha: false, premultipliedAlpha: false });
+    try { gl = cv.getContext("webgl", { antialias: true, alpha: false, powerPreference: "high-performance" }); } catch { gl = null; }
     if (!gl) return false;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
     gl.useProgram(prog);
     prog.p = gl.getAttribLocation(prog, "p"); prog.uv = gl.getAttribLocation(prog, "uv");
-    prog.mvp = gl.getUniformLocation(prog, "mvp"); prog.a = gl.getUniformLocation(prog, "a"); prog.luz = gl.getUniformLocation(prog, "luz");
+    prog.mvp = gl.getUniformLocation(prog, "mvp"); prog.a = gl.getUniformLocation(prog, "a"); prog.expo = gl.getUniformLocation(prog, "expo");
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.getExtension("OES_element_index_uint");
+    prog.aniso = gl.getExtension("EXT_texture_filter_anisotropic") || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
     return true;
   }
-  const cargarImg = (src) => new Promise((ok, mal) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = mal; i.src = src; });
+  const cargarImg = (src) => new Promise((ok, mal) => { const i = new Image(); i.decoding = "async"; i.onload = () => ok(i); i.onerror = mal; i.src = src; });
 
-  // Superficie 3D: cada píxel de la foto se coloca a la distancia que indica su profundidad.
-  async function preparar(id) {
-    if (malla.has(id)) return malla.get(id);
+  // Malla esférica: cada vértice se coloca a la distancia (m) que la IA estimó en esa dirección.
+  function preparar(id) {
+    if (cache.has(id)) return cache.get(id);
     const pr = (async () => {
-      const t = T[id];
-      const [foto, prof] = await Promise.all([cargarImg(BASE + id + ".jpg"), cargarImg(BASE + id + "_d.png")]);
-      if (plano2d) return { foto };
+      const [foto, prof] = await Promise.all([cargarImg(BASE + id + (movil ? "_m.jpg" : ".jpg")), cargarImg(BASE + id + "_d.png")]);
+      if (sinGL) return { foto };
       const c = document.createElement("canvas"); c.width = prof.width; c.height = prof.height;
-      const cx = c.getContext("2d"); cx.drawImage(prof, 0, 0); const D = cx.getImageData(0, 0, c.width, c.height).data;
-      const asp = foto.width / foto.height, tx = Math.tan((t.fov || 70) * Math.PI / 360), ty = tx / asp;
-      const NX = 200, NY = Math.round(200 / asp);
-      const pos = new Float32Array((NX + 1) * (NY + 1) * 5);
-      let k = 0;
+      const cx = c.getContext("2d", { willReadFrequently: true }); cx.drawImage(prof, 0, 0);
+      const D = cx.getImageData(0, 0, c.width, c.height).data, W = c.width, H = c.height;
+      const { d_min, d_max } = M.codificacion, L = Math.log(d_max / d_min);
+      const dist = (u, v) => { const x = Math.min(W - 1, Math.round(u * (W - 1))), y = Math.min(H - 1, Math.round(v * (H - 1))), k = (y * W + x) * 4;
+        return d_min * Math.exp(((D[k] << 8) | D[k + 1]) / 65535 * L); };
+      const buf = new Float32Array((NX + 1) * (NY + 1) * 5); let k = 0;
+      const prof3 = new Float32Array((NX + 1) * (NY + 1));
       for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
-        const u = i / NX, v = j / NY;
-        const d = D[(Math.min(c.height - 1, Math.round(v * (c.height - 1))) * c.width + Math.min(c.width - 1, Math.round(u * (c.width - 1)))) * 4] / 255;
-        const dist = 1 / lerp(.13, .62, Math.pow(d, 1.15));            // profundidad relativa -> distancia (1,6 m a 7,7 m)
-        pos[k++] = (u * 2 - 1) * tx * dist; pos[k++] = (1 - v * 2) * ty * dist; pos[k++] = -dist; pos[k++] = u; pos[k++] = v;
+        const u = i / NX, v = j / NY, lon = (u - .5) * 2 * Math.PI, lat = (.5 - v) * Math.PI;
+        const d = dist(u % 1, v); prof3[j * (NX + 1) + i] = d;
+        buf[k++] = Math.sin(lon) * Math.cos(lat) * d; buf[k++] = Math.sin(lat) * d; buf[k++] = -Math.cos(lon) * Math.cos(lat) * d; buf[k++] = u; buf[k++] = v;
       }
       const idx = new Uint32Array(NX * NY * 6); k = 0;
       for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
         const a = j * (NX + 1) + i, b = a + 1, c2 = a + NX + 1, d2 = c2 + 1;
         idx[k++] = a; idx[k++] = c2; idx[k++] = b; idx[k++] = b; idx[k++] = c2; idx[k++] = d2;
       }
-      const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
-      const ibuf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
+      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
       const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, foto);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      return { buf, ibuf, n: idx.length, tex, fov: t.fov || 70, asp, foto };
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (prog.aniso) gl.texParameterf(gl.TEXTURE_2D, prog.aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(prog.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      // distancia hacia una dirección (para no atravesar paredes)
+      const hacia = (yaw) => { const u = ((yaw / (2 * Math.PI) + .5) % 1 + 1) % 1; let m = 1e9; for (const v of [.5, .56, .62]) m = Math.min(m, prof3[Math.round(v * NY) * (NX + 1) + Math.round(u * NX)]); return m; };
+      return { vb, ib, n: idx.length, tex, foto, hacia };
     })();
-    malla.set(id, pr); return pr;
+    cache.set(id, pr); return pr;
   }
 
-  function dibujar(m, cam, alfa) {
+  function dibujar(m, c, alfa) {
     const asp = cv.width / cv.height;
-    // El campo de visión de la cámara es algo menor que el de la foto para no ver los bordes al moverse.
-    const fovH = (m.fov * Math.PI / 180) * .8 * cam.zoom, fovV = 2 * Math.atan(Math.tan(fovH / 2) / Math.max(asp, m.asp * .82));
-    gl.uniformMatrix4fv(prog.mvp, false, new Float32Array(mul(persp(fovV, asp, .05, 60), vista(cam))));
-    gl.uniform1f(prog.a, alfa); gl.uniform1f(prog.luz, 1);
-    gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibuf);
+    const fov = (movil && asp < 1 ? 84 : 72) * RAD * (c.zoom || 1);
+    gl.uniformMatrix4fv(prog.mvp, false, mul(persp(fov, asp, .03, 80), vistaM(c)));
+    gl.uniform1f(prog.a, alfa); gl.uniform1f(prog.expo, c.expo || 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib);
     gl.enableVertexAttribArray(prog.p); gl.vertexAttribPointer(prog.p, 3, gl.FLOAT, false, 20, 0);
     gl.enableVertexAttribArray(prog.uv); gl.vertexAttribPointer(prog.uv, 2, gl.FLOAT, false, 20, 12);
     gl.bindTexture(gl.TEXTURE_2D, m.tex);
     gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
   }
 
-  /* ---------- Cámara: mirada del ratón + deriva cinematográfica + transiciones ---------- */
-  const base = () => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, zoom: 1 });
-  function camaraRaton(c, f = 1) {
-    const t = performance.now() / 1000, deriva = reducido ? 0 : 1;
-    c.yaw += (-raton.sx * .2 + Math.sin(t * .23) * .018 * deriva) * f;
-    c.pitch += (-raton.sy * .12 + Math.sin(t * .17) * .01 * deriva) * f;
-    c.x += (raton.sx * .22 + Math.sin(t * .19) * .05 * deriva) * f;
-    c.y += (-raton.sy * .14) * f + (raton.sy < -.35 ? (-raton.sy - .35) * .3 : 0) * f;   // apuntar arriba: la cámara sube
-    c.z += (-.06 - Math.sin(t * .11) * .05 * deriva) * f;
-    return c;
+  /* ---------------- cámara ---------------- */
+  // Mirada final = mirada base + desplazamiento por el ratón; posición = paso del usuario + paralaje del ratón.
+  function camaraFinal(base, conRaton = true) {
+    const t = performance.now() / 1000, f = conRaton ? 1 : 0, deriva = reducido ? 0 : 1;
+    const yaw = base.yaw + (hov.sx * .32 + Math.sin(t * .21) * .012 * deriva) * f;
+    const pitch = clamp(base.pitch - (hov.sy * .2 - Math.sin(t * .17) * .008 * deriva) * f, -1.35, 1.35);
+    const rx = Math.cos(base.yaw), rz = Math.sin(base.yaw);           // eje derecho de la mirada base
+    const lado = hov.sx * .16 * f, alto = -hov.sy * .12 * f + Math.max(0, -hov.sy - .4) * .18 * f;
+    return { yaw, pitch, x: base.x + rx * lado, y: base.y + alto, z: base.z + rz * lado, zoom: base.zoom, expo: base.expo };
   }
-  const MOV = { // cámara de salida (A) y de llegada (B) para cada dirección
-    w: { a: (e) => ({ z: -1.3 * e, zoom: 1 - .12 * e }), b: (e) => ({ z: 1.0 * (1 - e), zoom: 1 + .08 * (1 - e) }) },
-    s: { a: (e) => ({ z: 1.0 * e }), b: (e) => ({ z: -1.2 * (1 - e) }) },
-    a: { a: (e) => ({ yaw: .55 * e, x: -.35 * e }), b: (e) => ({ yaw: -.5 * (1 - e), x: .35 * (1 - e) }) },
-    d: { a: (e) => ({ yaw: -.55 * e, x: .35 * e }), b: (e) => ({ yaw: .5 * (1 - e), x: -.35 * (1 - e) }) },
-    arriba: { a: (e) => ({ pitch: .55 * e, y: .3 * e }), b: (e) => ({ pitch: -.5 * (1 - e), y: -.3 * (1 - e) }) },
-    abajo: { a: (e) => ({ pitch: -.55 * e, y: -.3 * e }), b: (e) => ({ pitch: .5 * (1 - e), y: .3 * (1 - e) }) },
-  };
-  const sumar = (c, d) => { for (const k in d) c[k] = k === "zoom" ? c[k] * d[k] : c[k] + d[k]; return c; };
 
-  function cuadro() {
-    raton.sx = lerp(raton.sx, raton.x, .06); raton.sy = lerp(raton.sy, raton.y, .06);
-    if (!plano2d) {
-      const w = cv.clientWidth * Math.min(devicePixelRatio, 2), h = cv.clientHeight * Math.min(devicePixelRatio, 2);
+  function mover(dt) {
+    const m = cache.get(actual)?.__v; if (!m) return;
+    let avance = 0, giro = 0;
+    if (teclas.has("w")) avance += 1; if (teclas.has("s")) avance -= 1;
+    if (teclas.has("a")) giro -= 1; if (teclas.has("d")) giro += 1;
+    cam.vy = lerp(cam.vy, giro * 1.05, .12); cam.yaw += cam.vy * dt;
+    if (hov.activo && !arrastre && !tactil && Math.abs(hov.x) > .78 && !auto) cam.yaw += Math.sign(hov.x) * (Math.abs(hov.x) - .78) * 2.2 * dt; // giro continuo al acercarse al borde
+    if (!arrastre) { cam.yaw += cam.vp * dt; cam.vp *= Math.pow(.04, dt); }                                          // inercia del arrastre
+    if (avance) intentarAvanzar(avance * 1.1 * dt, m);
+    else empujeW = Math.max(0, empujeW - dt * 2);
+  }
+  function intentarAvanzar(paso, m) {
+    const fx = Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+    const nx = cam.x + fx * paso, nz = cam.z + fz * paso, r = Math.hypot(nx, nz);
+    const limite = Math.min(1.1, m.hacia(Math.atan2(nx, -nz)) * .5);
+    if (r <= limite || paso < 0 && r < Math.hypot(cam.x, cam.z)) { cam.x = nx; cam.z = nz; empujeW = 0; return; }
+    if (paso > 0) { empujeW += Math.abs(paso) * 3; if (empujeW > .45) { empujeW = 0; const s = salidaEnVista(); s ? irA(s.a, s) : aviso("Gira hacia una puerta o usa ‹ › para cambiar de ambiente"); } }
+  }
+  function salidaEnVista(margen = 34) {
+    const yaw = camaraFinal(cam).yaw;
+    let mejor = null, md = margen * RAD;
+    for (const s of A[actual].salidas || []) { const d = Math.abs(angDif(yaw, s.yaw * RAD)); if (d < md) { md = d; mejor = s; } }
+    return mejor;
+  }
+
+  /* ---------------- bucle ---------------- */
+  let arrastre = null;
+  function cuadro(now) {
+    const dt = Math.min(.05, (now - ultimoT) / 1000); ultimoT = now;
+    hov.sx = lerp(hov.sx, hov.x, 1 - Math.pow(.0009, dt)); hov.sy = lerp(hov.sy, hov.y, 1 - Math.pow(.0009, dt));
+    if (!trans) mover(dt);
+    if (auto && !trans) { cam.yaw += .32 * dt; cam.pitch = lerp(cam.pitch, Math.sin(now / 5200) * .1, .02); }
+    if (!sinGL) {
+      const pr = Math.min(devicePixelRatio || 1, movil ? 2 : 1.75);
+      const w = Math.round(cv.clientWidth * pr), h = Math.round(cv.clientHeight * pr);
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(.04, .06, .12, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const mA = malla.get(actual)?.__v;
-      if (anim) {
-        const p = clamp((performance.now() - anim.t0) / anim.dur, 0, 1), e = suave(p), mov = MOV[anim.dir];
-        const fade = clamp((p - .38) / .42, 0, 1);
-        if (anim.mA) dibujar(anim.mA, sumar(camaraRaton(base()), mov.a(e)), 1);
-        gl.clear(gl.DEPTH_BUFFER_BIT);
-        if (anim.mB && fade > 0) dibujar(anim.mB, sumar(camaraRaton(base()), mov.b(e)), fade);
-        if (p >= 1) { const fin = anim.fin; anim = null; fin(); }
-      } else if (mA) dibujar(mA, camaraRaton(base()), 1);
-    } else plano2dPintar();
+      gl.viewport(0, 0, w, h); gl.clearColor(.03, .035, .045, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (trans) pintarTransicion(now);
+      else { const m = cache.get(actual)?.__v; if (m) dibujar(m, camaraFinal(cam), 1); }
+    } else pintar2d();
+    pista();
     requestAnimationFrame(cuadro);
   }
 
-  /* ---------- Navegación ---------- */
-  async function ir(dir, destino) {
-    destino ||= T[actual].enlaces?.[dir];
-    if (!destino || anim) { if (!destino && !anim) aviso(dir === "w" ? "No hay paso hacia adelante desde aquí" : "No hay más tomas en esa dirección"); return false; }
-    const mB = await usar(destino);
-    const mA = malla.get(actual)?.__v;
-    if (plano2d) { plano2dIr(destino, dir); return true; }
-    await new Promise((fin) => { anim = { t0: performance.now(), dur: reducido ? 250 : (dir === "w" || dir === "s" ? 1500 : 1150), dir, mA, mB, fin }; });
-    actual = destino; pintarUI();
-    precargar(destino);
-    return true;
+  /* ---------------- transición entre ambientes ---------------- */
+  async function irA(id, salida) {
+    if (trans || id === actual || !A[id]) return;
+    const mB = await usar(id), mA = cache.get(actual)?.__v;
+    const destino = A[id];
+    const yawSalida = salida ? salida.yaw * RAD : cam.yaw;
+    const entrada = (salida?.entrada ?? destino.yaw_inicial ?? 0) * RAD;
+    if (sinGL) { actual = id; cam.yaw = entrada; pintarUI(); return; }
+    const desde = { ...cam };
+    trans = { t0: performance.now(), dur: reducido ? 300 : 1500, mA, mB, desde, yawSalida, entrada, id };
+    $("#escena").classList.add("viajando");
   }
-  async function usar(id) { const m = await preparar(id); malla.get(id).__v = m; return m; }
-  const precargar = (id) => Object.values(T[id].enlaces || {}).forEach((e) => usar(e).catch(() => {}));
+  function pintarTransicion(now) {
+    const T = trans, p = clamp((now - T.t0) / T.dur, 0, 1), e = suave(p);
+    // ambiente actual: gira hacia la puerta y avanza 1,4 m
+    const g = suave(clamp(p / .45, 0, 1)), yawA = T.desde.yaw + angDif(T.yawSalida, T.desde.yaw) * g;
+    const av = 1.4 * suave(clamp((p - .1) / .7, 0, 1));
+    const cA = { ...T.desde, yaw: yawA, pitch: T.desde.pitch * (1 - g), x: T.desde.x + Math.sin(yawA) * av, z: T.desde.z - Math.cos(yawA) * av, zoom: 1 - .1 * e, expo: 1 + .25 * e };
+    // nuevo ambiente: llega desde 1 m atrás
+    const q = clamp((p - .35) / .65, 0, 1), eq = suave(q), atras = 1 - eq;
+    const cB = { yaw: T.entrada, pitch: 0, x: -Math.sin(T.entrada) * atras, y: 0, z: Math.cos(T.entrada) * atras, zoom: 1 + .08 * atras, expo: 1 + .25 * atras };
+    const fade = clamp((p - .35) / .45, 0, 1);
+    if (T.mA) dibujar(T.mA, camaraFinal(cA, false), 1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    if (fade > 0) dibujar(T.mB, camaraFinal(cB, false), fade);
+    if (p >= 1) {
+      Object.assign(cam, { yaw: T.entrada, pitch: 0, x: 0, y: 0, z: 0, vy: 0, vp: 0 });
+      actual = T.id; trans = null; $("#escena").classList.remove("viajando");
+      pintarUI(); precargar(actual);
+    }
+  }
+  async function usar(id) { const m = await preparar(id); cache.get(id).__v = m; return m; }
+  const precargar = (id) => { const v = new Set((A[id].salidas || []).map((s) => s.a)); const i = orden.indexOf(id); v.add(orden[(i + 1) % orden.length]); v.add(orden[(i - 1 + orden.length) % orden.length]); v.forEach((x) => usar(x).catch(() => {})); };
 
+  /* ---------------- interfaz ---------------- */
+  const fmt = (n) => String(n).replace(".", ",");
   function pintarUI() {
-    const t = T[actual], en = t.enlaces || {};
-    $("#ambiente").textContent = t.ambiente; $("#vista").textContent = t.vista;
-    const nombre = (id) => id ? (T[id].ambiente === t.ambiente ? T[id].vista : T[id].ambiente) : "";
-    for (const k of ["w", "s", "a", "d", "arriba", "abajo"]) {
-      const b = $(`[data-ir="${k}"]`); if (!b) continue;
-      b.hidden = !en[k]; b.querySelector("span").textContent = nombre(en[k]);
-    }
-    document.querySelectorAll("#ambientes button").forEach((b) => b.classList.toggle("on", b.dataset.amb === t.ambiente));
+    const a = A[actual], md = a.medidas || {};
+    $("#nombre").textContent = a.nombre;
+    $("#medidas").textContent = md.ancho ? `≈ ${fmt(md.ancho)} × ${fmt(md.largo)} m${md.alto ? ` · ${fmt(md.alto)} m de altura` : ""}` : "";
+    $("#indice").textContent = `${String(orden.indexOf(actual) + 1).padStart(2, "0")} / ${String(orden.length).padStart(2, "0")}`;
+    document.querySelectorAll("#ambientes button").forEach((b) => { const on = b.dataset.id === actual; b.classList.toggle("on", on); if (on) b.scrollIntoView({ block: "nearest", inline: "center", behavior: reducido ? "auto" : "smooth" }); });
+    $("#titulo-escena").classList.remove("entra"); void $("#titulo-escena").offsetWidth; $("#titulo-escena").classList.add("entra");
   }
-  function aviso(txt) { const a = $("#aviso"); a.textContent = txt; a.classList.add("ver"); clearTimeout(aviso.t); aviso.t = setTimeout(() => a.classList.remove("ver"), 1700); }
+  let pistaPrev = "";
+  function pista() {
+    const s = trans ? null : salidaEnVista(24), el = $("#puerta");
+    const txt = s ? A[s.a].nombre : "";
+    if (txt === pistaPrev) return; pistaPrev = txt;
+    el.hidden = !s; if (s) { el.querySelector("b").textContent = txt; el.onclick = () => irA(s.a, s); }
+  }
+  function aviso(t) { const a = $("#aviso"); a.textContent = t; a.classList.add("ver"); clearTimeout(aviso.t); aviso.t = setTimeout(() => a.classList.remove("ver"), 2200); }
+  const paso = (d) => irA(orden[(orden.indexOf(actual) + d + orden.length) % orden.length]);
 
-  // Recorrido automático (modo video): sigue la ruta del inmueble con movimientos de cámara.
   async function automatico() {
-    if (auto) { auto = null; $("#auto").classList.remove("on"); $("#auto").innerHTML = "▶ Recorrido automático"; return; }
-    auto = {}; $("#auto").classList.add("on"); $("#auto").innerHTML = "❚❚ Pausar";
-    const ruta = M.ruta || M.tomas.map((t) => t.id);
-    let i = Math.max(0, ruta.indexOf(actual));
+    const b = $("#auto");
+    if (auto) { auto = null; b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); return; }
+    auto = {}; b.classList.add("on"); b.setAttribute("aria-pressed", "true"); cerrarAyuda();
     while (auto) {
-      await new Promise((r) => setTimeout(r, 2600));
+      const inicio = cam.yaw;
+      while (auto && Math.abs(cam.yaw - inicio) < Math.PI * 1.15) await new Promise((r) => setTimeout(r, 120));
       if (!auto) break;
-      i = (i + 1) % ruta.length;
-      const sig = ruta[i], dir = Object.entries(T[actual].enlaces || {}).find(([, v]) => v === sig)?.[0] || "w";
-      await ir(dir, sig);
+      paso(1);
+      await new Promise((r) => setTimeout(r, 1800));
     }
   }
+  function cerrarAyuda() { if (ayudaVista) return; ayudaVista = true; $("#ayuda").classList.add("fuera"); try { localStorage.setItem("dsp-r3d-ayuda", "1"); } catch {} }
 
-  /* ---------- Modo sin WebGL: paralaje 2D ---------- */
-  let capa2d = null;
-  function plano2dPintar() {
-    if (!capa2d) return;
-    const x = -raton.sx * 30, y = -raton.sy * 18, t = performance.now() / 1000;
-    capa2d.style.transform = `translate(${x + Math.sin(t * .2) * 6}px,${y}px) scale(1.12)`;
-  }
-  async function plano2dIr(id, dir) {
-    const m = await preparar(id);
-    const nueva = document.createElement("img"); nueva.className = "foto2d"; nueva.src = m.foto.src; nueva.style.opacity = 0;
-    $("#escena2d").append(nueva);
-    const sale = { w: "scale(1.5)", s: "scale(.9)", a: "translateX(12%) scale(1.15)", d: "translateX(-12%) scale(1.15)", arriba: "translateY(12%) scale(1.15)", abajo: "translateY(-12%) scale(1.15)" }[dir];
-    if (capa2d) { capa2d.style.transition = "transform .8s ease-in, opacity .8s"; capa2d.style.transform = sale; capa2d.style.opacity = 0; }
-    await new Promise((r) => setTimeout(r, 380));
-    nueva.style.transition = "opacity .7s"; nueva.style.opacity = 1;
-    const vieja = capa2d; capa2d = nueva; setTimeout(() => vieja?.remove(), 900);
-    actual = id; pintarUI();
+  /* ---------------- modo compatible (sin WebGL) ---------------- */
+  function pintar2d() {
+    const el = $("#escena2d"); const m = cache.get(actual)?.__v; if (!m) return;
+    if (el.dataset.id !== actual) { el.style.backgroundImage = `url(${m.foto.src})`; el.dataset.id = actual; }
+    const y = camaraFinal(cam).yaw / (2 * Math.PI);
+    el.style.backgroundPosition = `${(-y * 100 + 50) % 100}% 50%`;
   }
 
-  /* ---------- Arranque ---------- */
-  async function iniciar() {
-    M = await (await fetch(BASE + "manifiesto.json")).json();
-    M.tomas.forEach((t) => (T[t.id] = t)); actual = M.inicio;
-    plano2d = !iniciarGL();
-    if (plano2d) { $("#lienzo").remove(); aviso("Modo compatible: activa la aceleración por hardware para la vista 3D."); }
-    const amb = [...new Set(M.tomas.map((t) => t.ambiente))];
-    $("#ambientes").innerHTML = amb.map((a) => `<button data-amb="${a}">${a}</button>`).join("");
-    $("#ambientes").onclick = (e) => { const b = e.target.closest("button"); if (!b || T[actual].ambiente === b.dataset.amb) return;
-      ir("w", M.tomas.find((t) => t.ambiente === b.dataset.amb && /centro/i.test(t.vista))?.id || M.tomas.find((t) => t.ambiente === b.dataset.amb).id); };
-    $("#cargaTxt").textContent = `${amb.length} ambientes · ${M.tomas.length} tomas`;
-    document.title = `Recorrido 3D — ${M.titulo}`;
-    const m0 = await usar(actual);
-    if (plano2d) { capa2d = document.createElement("img"); capa2d.className = "foto2d"; capa2d.src = m0.foto.src; $("#escena2d").append(capa2d); }
-    pintarUI(); precargar(actual);
-    $("#cargando").classList.add("fuera");
-    requestAnimationFrame(cuadro);
-    // Entrada al ratón: la posición del puntero (o el arrastre en pantallas táctiles) mueve la cámara.
-    addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { raton.x = e.clientX / innerWidth * 2 - 1; raton.y = e.clientY / innerHeight * 2 - 1; } });
-    let toque = null;
-    addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" && !e.target.closest("button,a")) toque = [e.clientX, e.clientY, raton.x, raton.y]; });
-    addEventListener("pointermove", (e) => { if (toque && e.pointerType !== "mouse") { raton.x = clamp(toque[2] - (e.clientX - toque[0]) / innerWidth * 2.4, -1, 1); raton.y = clamp(toque[3] - (e.clientY - toque[1]) / innerHeight * 2.4, -1, 1); } });
-    addEventListener("pointerup", () => (toque = null));
-    document.addEventListener("mouseleave", () => { raton.x = 0; raton.y = 0; });
-    addEventListener("keydown", (e) => {
-      const k = { w: "w", arrowup: "w", s: "s", arrowdown: "s", a: "a", arrowleft: "a", d: "d", arrowright: "d", q: "arriba", e: "abajo", pageup: "arriba", pagedown: "abajo" }[e.key.toLowerCase()];
-      if (!k || e.repeat) return; e.preventDefault();
-      if (k === "w" && !T[actual].enlaces?.w && T[actual].enlaces?.arriba && raton.y < -.4) return ir("arriba");
-      ir(k);
+  /* ---------------- entrada ---------------- */
+  function entradas() {
+    const esc = $("#escena");
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse") { hov.x = clamp(e.clientX / innerWidth * 2 - 1, -1, 1); hov.y = clamp(e.clientY / innerHeight * 2 - 1, -1, 1); hov.activo = !e.target.closest(".barra"); if (!hov.activo) { hov.x *= .4; hov.y *= .4; } }
+      if (arrastre) {
+        const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y; arrastre.x = e.clientX; arrastre.y = e.clientY;
+        const k = (tactil ? 1.25 : .9) * (72 * RAD) / innerHeight;
+        cam.yaw -= dx * k; cam.pitch = clamp(cam.pitch + dy * k, -1.2, 1.2); cam.vp = -dx * k / Math.max(.008, (performance.now() - arrastre.t) / 1000) * .35; arrastre.t = performance.now();
+      }
     });
-    document.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => ir(b.dataset.ir)));
-    $("#auto").onclick = automatico;
-    $("#pantalla").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+    esc.addEventListener("pointerdown", (e) => { if (e.button > 0) return; arrastre = { x: e.clientX, y: e.clientY, t: performance.now() }; esc.setPointerCapture?.(e.pointerId); esc.classList.add("arrastrando"); cerrarAyuda(); if (auto) automatico(); });
+    addEventListener("pointerup", () => { arrastre = null; esc.classList.remove("arrastrando"); });
+    document.addEventListener("mouseleave", () => { hov.x = 0; hov.y = 0; hov.activo = false; });
+    esc.addEventListener("wheel", (e) => { e.preventDefault(); cerrarAyuda(); const m = cache.get(actual)?.__v; if (m && !trans) intentarAvanzar(-e.deltaY * .0016, m); }, { passive: false });
+    // pellizco en móvil = avanzar / retroceder
+    let pinza = null;
+    esc.addEventListener("touchstart", (e) => { if (e.touches.length === 2) { pinza = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); arrastre = null; } }, { passive: true });
+    esc.addEventListener("touchmove", (e) => { if (pinza && e.touches.length === 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); const m = cache.get(actual)?.__v; if (m) intentarAvanzar((d - pinza) * .006, m); pinza = d; } }, { passive: true });
+    esc.addEventListener("touchend", () => (pinza = null), { passive: true });
+    const MAPA = { w: "w", arrowup: "w", s: "s", arrowdown: "s", a: "a", arrowleft: "a", d: "d", arrowright: "d" };
+    addEventListener("keydown", (e) => {
+      if (e.target.closest("input,textarea")) return;
+      const k = MAPA[e.key.toLowerCase()];
+      if (k) { e.preventDefault(); teclas.add(k); cerrarAyuda(); if (auto) automatico(); return; }
+      if (e.key === "Enter" && !$("#puerta").hidden) $("#puerta").click();
+      if (e.key === "PageDown" || e.key === "]") paso(1);
+      if (e.key === "PageUp" || e.key === "[") paso(-1);
+      if (e.key.toLowerCase() === "f") pantalla();
+    });
+    addEventListener("keyup", (e) => { const k = MAPA[e.key.toLowerCase()]; if (k) teclas.delete(k); });
+    addEventListener("blur", () => teclas.clear());
+    $("#ambientes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { if (auto) automatico(); irA(b.dataset.id); } });
+    $("#ant").onclick = () => paso(-1); $("#sig").onclick = () => paso(1);
+    $("#auto").onclick = automatico; $("#pant").onclick = pantalla;
+    $("#btnAyuda").onclick = () => { ayudaVista = false; $("#ayuda").classList.remove("fuera"); };
+    $("#ayuda").onclick = cerrarAyuda;
+  }
+  const pantalla = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}));
+
+  /* ---------------- arranque ---------------- */
+  async function iniciar() {
+    M = await (await fetch(BASE + "manifiesto.json", { cache: "no-cache" })).json();
+    M.ambientes.forEach((a) => { A[a.id] = a; orden.push(a.id); });
+    actual = M.inicio && A[M.inicio] ? M.inicio : orden[0];
+    sinGL = !iniciarGL();
+    if (sinGL) { $("#lienzo").remove(); document.body.classList.add("sin-gl"); }
+    $("#propiedad").textContent = M.titulo; $("#zona").textContent = M.subtitulo || "";
+    document.title = `${M.titulo} · Recorrido inmersivo`;
+    $("#ambientes").innerHTML = orden.map((id, i) => `<button type="button" data-id="${id}"><i>${String(i + 1).padStart(2, "0")}</i>${A[id].nombre}</button>`).join("");
+    if (tactil) {
+      document.body.classList.add("tactil");
+      const li = document.querySelectorAll(".ayuda li");
+      const t = ["Arrastra con un dedo para mirar alrededor", "Pellizca para avanzar o retroceder", "Desliza la barra inferior para cambiar de ambiente", "Mira hacia una puerta y toca «Entrar a…»"];
+      li.forEach((el, i) => { el.lastChild.textContent = t[i]; });
+      li[1].querySelector(".g").innerHTML = "<kbd>⇱</kbd>"; li[2].querySelector(".g").innerHTML = "<kbd>‹ ›</kbd>";
+    }
+    entradas();
+    await usar(actual);
+    cam.yaw = (A[actual].yaw_inicial || 0) * RAD;
+    pintarUI(); precargar(actual);
+    try { if (localStorage.getItem("dsp-r3d-ayuda")) { ayudaVista = true; $("#ayuda").classList.add("fuera"); } } catch {}
+    $("#cargando").classList.add("fuera");
+    requestAnimationFrame((t) => { ultimoT = t; cuadro(t); });
+    if (new URLSearchParams(location.search).has("auto")) automatico();
   }
   iniciar().catch((e) => { console.error(e); $("#cargando p").textContent = "No se pudo cargar el recorrido."; });
 })();

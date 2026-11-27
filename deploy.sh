@@ -26,7 +26,8 @@ R3D=public/inmobiliaria/demo/recorrido3d
 if [ -f "$R3D/tomas.json" ] && [ "${SIN_3D:-0}" != "1" ]; then
   echo "→ Preparando el recorrido 3D (profundidad con IA local)…"
   VENV="$HOME/.venv-recorrido3d"
-  [ -x "$VENV/bin/python" ] || { python3 -m venv "$VENV" && "$VENV/bin/pip" install -q onnxruntime numpy pillow; }
+  [ -x "$VENV/bin/python" ] || python3 -m venv "$VENV"
+  "$VENV/bin/pip" install -q --disable-pip-version-check onnxruntime numpy pillow opencv-python-headless
   rm -rf "$R3D/media"
   "$VENV/bin/python" herramientas/recorrido3d/preparar.py "$R3D/tomas.json" "$R3D/media" --cache "$HOME/.cache/despegue-recorrido3d"
 fi
