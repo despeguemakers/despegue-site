@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Recorrido 3D — Despegue</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1020">
+<link rel="stylesheet" href="visor.css">
+</head>
+<body>
+<canvas id="lienzo" aria-label="Recorrido 3D del inmueble"></canvas>
+<div id="escena2d" aria-hidden="true"></div>
+<div class="vineta" aria-hidden="true"></div>
+<div class="cargando" id="cargando"><div><p>Preparando el recorrido 3D…</p><i></i><small id="cargaTxt"></small></div></div>
+
+<header class="sup">
+  <a class="bt" href="../">← Ficha</a>
+  <div class="tit"><small id="ambiente">Recorrido 3D</small><b id="vista">—</b></div>
+  <div class="sup-d"><button class="bt" id="auto" type="button">▶ Recorrido automático</button><button class="bt" id="pantalla" type="button" title="Pantalla completa" aria-label="Pantalla completa">⛶</button></div>
+</header>
+
+<button class="dir izq" data-ir="a" type="button" hidden><b>A</b><em>◀</em><span></span></button>
+<button class="dir der" data-ir="d" type="button" hidden><span></span><em>▶</em><b>D</b></button>
+<button class="dir arr" data-ir="arriba" type="button" hidden><em>▲</em><span></span><b>Q</b></button>
+<button class="dir aba" data-ir="abajo" type="button" hidden><b>E</b><span></span><em>▼</em></button>
+<div class="adelante">
+  <button class="dir avz" data-ir="w" type="button" hidden><b>W</b><span></span><em>▲</em></button>
+  <button class="dir atr" data-ir="s" type="button" hidden><b>S</b><span></span><em>▼</em></button>
+</div>
+
+<div class="aviso" id="aviso" role="status"></div>
+<nav class="ambientes" id="ambientes" aria-label="Ambientes"></nav>
+<div class="leyenda"><span><kbd>W</kbd> Adelante</span><span><kbd>S</kbd> Atrás</span><span><kbd>A</kbd> Izquierda</span><span><kbd>D</kbd> Derecha</span><span><kbd>Q</kbd>/<kbd>E</kbd> Techo / volver</span><span class="sep">·</span><span>Mueve el ratón para mirar</span></div>
+<span class="credito">Escenas de ejemplo a partir de Poly Haven (CC0) · profundidad: Depth Anything V2</span>
+<script src="visor.js"></script>
+</body></html>
