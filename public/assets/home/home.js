@@ -40,6 +40,8 @@
       c: r < .08 ? "252,207,0" : r < .14 ? "143,168,240" : r < .17 ? "224,33,63" : "238,241,250",
     };
   }
+  let claro = document.documentElement.dataset.tema === "claro";
+  addEventListener("tema", (e) => { claro = e.detail === "claro"; if (reducido) dibujar(); });
   function dibujar() {
     const vel = 0.0009 + velExtra;
     velExtra *= 0.92;
@@ -53,7 +55,7 @@
       if (x < -50 || x > W + 50 || y < -50 || y > H + 50) { Object.assign(s, nueva(false)); s.pz = s.z; continue; }
       const px = cx + (s.x / s.pz) * f, py = cy + (s.y / s.pz) * f;
       const a = clamp(1.15 - s.z), t = (1 - s.z) * 1.8 + .25;
-      ctx.strokeStyle = `rgba(${s.c},${a})`; ctx.lineWidth = t; ctx.lineCap = "round";
+      ctx.strokeStyle = `rgba(${claro && s.c === "238,241,250" ? "30,48,94" : s.c},${claro ? a * .55 : a})`; ctx.lineWidth = t; ctx.lineCap = "round";
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x + .01, y + .01); ctx.stroke();
     }
     if (!document.hidden) requestAnimationFrame(dibujar);
@@ -220,7 +222,6 @@
         d.textContent = "";
         caja.appendChild(d);
         let c = 0; const iv = setInterval(() => { d.textContent = txt.slice(0, (c += 2)); if (c >= txt.length) clearInterval(iv); }, 14);
-        if (tipo && tipo !== "yo") blip(tipo === "am" ? 1320 : 990, .04);
       }
       while (caja.children.length > max) caja.firstChild.remove();
       setTimeout(linea, (espera || 0) + 520 + txt.length * 7);
@@ -273,60 +274,20 @@
   addEventListener("resize", alDesplazar);
   alDesplazar();
 
-  /* ---------- Sonido ambiental generado (Web Audio, sin archivos) ---------- */
+  /* ---------- Música de piano al entrar (el visitante puede apagarla) ---------- */
   let audio = null, sonidoOn = false;
   const btnSon = $(".sonido");
+  // Piano original (muestras de piano de cola, licencia MIT). Elige pieza con ?piano=1..5 para probar.
+  const PIEZAS = ["01-marmol", "02-atico", "03-horizonte", "04-nocturno", "05-brisa"];
+  const PIEZA_WEB = 1;
+  const elegida = Math.min(5, Math.max(1, parseInt(new URLSearchParams(location.search).get("piano"), 10) || PIEZA_WEB));
   function crearAudio() {
-    // Canción generativa original: Am – F – C – G a 92 BPM (pad, arpegio, bajo y percusión suave).
     const A = new (window.AudioContext || window.webkitAudioContext)();
+    const el = new Audio(`/assets/home/musica/${PIEZAS[elegida - 1]}.mp3`);
+    el.loop = true; el.preload = "auto"; el.crossOrigin = "anonymous";
     const master = A.createGain(); master.gain.value = 0;
-    const comp = A.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3;
-    master.connect(comp); comp.connect(A.destination);
-    // Reverberación sintética
-    const rev = A.createConvolver(), largo = A.sampleRate * 3, ir = A.createBuffer(2, largo, A.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < largo; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / largo, 2.6); }
-    rev.buffer = ir; const revG = A.createGain(); revG.gain.value = .45; rev.connect(revG); revG.connect(master);
-    const eco = A.createDelay(1); eco.delayTime.value = 60 / 92 * .75; const ecoG = A.createGain(); ecoG.gain.value = .32;
-    eco.connect(ecoG); ecoG.connect(eco); ecoG.connect(master); ecoG.connect(rev);
-    const ruido = A.createBuffer(1, A.sampleRate, A.sampleRate); { const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
-    const acordes = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // Am F C G
-    const raices = [45, 41, 48, 43];
-    const paso = 60 / 92 / 4;
-    const nota = (f, t, dur, tipo, vol, destino, ataque = .01, corte = 2400) => {
-      const o = A.createOscillator(), g = A.createGain(), lp = A.createBiquadFilter();
-      o.type = tipo; o.frequency.value = f; lp.type = "lowpass"; lp.frequency.value = corte;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + ataque); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-      o.connect(lp); lp.connect(g); destino.forEach((d) => g.connect(d)); o.start(t); o.stop(t + dur + .05);
-    };
-    const bombo = (t) => {
-      const o = A.createOscillator(), g = A.createGain();
-      o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + .18);
-      g.gain.setValueAtTime(.55, t); g.gain.exponentialRampToValueAtTime(.001, t + .35);
-      o.connect(g); g.connect(master); o.start(t); o.stop(t + .4);
-    };
-    const plato = (t, v) => {
-      const s = A.createBufferSource(), hp = A.createBiquadFilter(), g = A.createGain();
-      s.buffer = ruido; hp.type = "highpass"; hp.frequency.value = 7500;
-      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .06);
-      s.connect(hp); hp.connect(g); g.connect(master); s.start(t, Math.random() * .5, .08);
-    };
-    let n = 0, siguiente = A.currentTime + .1;
-    const arp = [0, 1, 2, 1, 0, 2, 1, 2];
-    function programar(i, t) {
-      const compas = Math.floor(i / 16), c = compas % 4, s = i % 16, ciclo = Math.floor(compas / 4);
-      const ac = acordes[c];
-      if (s === 0) ac.forEach((m) => nota(hz(m), t, paso * 17, "sawtooth", .035, [master, rev], .9, 1100));
-      if (s === 0 || s === 6 || s === 10) nota(hz(raices[c]), t, paso * 5, "sine", .26, [master], .02, 600);
-      if (ciclo >= 1 && s % 2 === 0) nota(hz(ac[arp[(s / 2) % 8]] + 12 + (ciclo % 2 ? 12 : 0)), t, paso * 3, "triangle", .07, [master, eco], .005, 3200);
-      if (ciclo >= 2) { if (s === 0 || s === 8) bombo(t); if (s % 4 === 2) plato(t, .05); }
-      if (ciclo >= 2 && c === 3 && s === 12) nota(hz(ac[2] + 24), t, paso * 6, "sine", .05, [eco, rev], .01, 5000);
-    }
-    const reloj = setInterval(() => {
-      if (A.state !== "running") return;
-      while (siguiente < A.currentTime + .15) { programar(n++, siguiente); siguiente += paso; }
-    }, 25);
-    return { A, master, reloj };
+    A.createMediaElementSource(el).connect(master); master.connect(A.destination);
+    return { A, el, master };
   }
   function blip(f = 880, vol = .05) {
     if (!sonidoOn || !audio) return;
@@ -357,41 +318,48 @@
   try { apagadaPorUsuario = localStorage.getItem("dl-musica") === "off"; } catch (e) {}
   function fijarSonido(on, manual) {
     if (on && !audio) audio = crearAudio();
-    if (!audio) return;
+    if (!audio) return Promise.resolve(false);
     sonidoOn = on;
-    if (on) audio.A.resume();
-    const t = audio.A.currentTime;
-    audio.master.gain.cancelScheduledValues(t);
-    audio.master.gain.setValueAtTime(audio.master.gain.value, t);
-    audio.master.gain.linearRampToValueAtTime(on ? .5 : 0, t + (on ? 2.5 : .6));
+    const { A, el, master } = audio, t = A.currentTime;
+    master.gain.cancelScheduledValues(t);
+    master.gain.setValueAtTime(master.gain.value, t);
     btnSon.setAttribute("aria-pressed", on);
     btnSon.setAttribute("aria-label", on ? "Apagar música" : "Encender música");
     btnAviso.textContent = on ? "Apagar música" : "Encender música";
-    txtAviso.textContent = on ? "Estás escuchando el ambiente de Despegue." : "Música apagada.";
     aviso.classList.toggle("sonando", on);
     if (manual) { try { localStorage.setItem("dl-musica", on ? "on" : "off"); } catch (e) {} }
+    if (!on) {
+      txtAviso.textContent = "Música apagada.";
+      master.gain.linearRampToValueAtTime(0, t + .6);
+      setTimeout(() => { if (!sonidoOn) el.pause(); }, 700);
+      return Promise.resolve(false);
+    }
+    master.gain.linearRampToValueAtTime(.9, t + 2.5);
+    return Promise.all([A.resume(), el.play()]).then(() => {
+      txtAviso.textContent = "Suena el piano de Despegue.";
+      return true;
+    }).catch(() => false);
   }
   btnSon.addEventListener("click", () => fijarSonido(!sonidoOn, true));
   btnAviso.addEventListener("click", (e) => { e.stopPropagation(); fijarSonido(!sonidoOn, true); });
   $(".x", aviso).addEventListener("click", (e) => { e.stopPropagation(); aviso.classList.remove("visible"); });
-  // Arranque automático: el navegador solo permite sonar tras la primera interacción del visitante.
+  // Arranque al entrar. Si el navegador bloquea el sonido sin interacción, empieza con el primer clic, toque o tecla.
   if (!apagadaPorUsuario && !reducido) {
     setTimeout(() => {
-      fijarSonido(true, false);
-      aviso.classList.add("visible");
-      if (audio.A.state !== "running") {
-        txtAviso.textContent = "La música empieza con tu primer toque.";
+      fijarSonido(true, false).then((ok) => {
+        aviso.classList.add("visible");
+        if (ok) return;
+        txtAviso.textContent = "El piano empieza con tu primer toque.";
         const empezar = (e) => {
           if (e && aviso.contains(e.target)) return;
-          if (sonidoOn) audio.A.resume().then(() => { if (sonidoOn) txtAviso.textContent = "Estás escuchando el ambiente de Despegue."; });
           ["pointerdown", "keydown", "touchend"].forEach((ev) => removeEventListener(ev, empezar, true));
+          if (sonidoOn) fijarSonido(true, false);
         };
         ["pointerdown", "keydown", "touchend"].forEach((ev) => addEventListener(ev, empezar, true));
-      }
+      });
       setTimeout(() => aviso.classList.add("compacto"), 9000);
     }, vista ? 300 : 1500);
   }
-  $$(".btn, .tarjeta, .menu a, .desplegable > button").forEach((el) => el.addEventListener("pointerenter", () => blip(1046, .025)));
 
   /* ---------- Botón "Iniciar despegue" ---------- */
   const lanzar = $("#lanzar"), cuenta = $(".cuenta-final");
