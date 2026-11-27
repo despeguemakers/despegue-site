@@ -149,12 +149,12 @@ def mejorar(img: np.ndarray, intensidad: float = 1.0) -> np.ndarray:
     lum = x @ np.array([.2126, .7152, .0722], np.float32)
     sel = (lum > np.percentile(lum, 20)) & (lum < np.percentile(lum, 92))
     medias = x[sel].mean(0)
-    gan = (medias.mean() / np.maximum(medias, 1e-4)) ** (0.55 * intensidad)
-    x = x * gan
+    gan = (medias.mean() / np.maximum(medias, 1e-4)) ** (0.35 * intensidad)
+    x = x * gan * np.array([1.025, 1.0, 0.965], np.float32) ** intensidad  # ligera calidez: el inmueble se siente acogedor
     # exposición: lleva la mediana de luminancia a ~0,46 sin quemar luces
     lum = x @ np.array([.2126, .7152, .0722], np.float32)
     med = float(np.median(lum))
-    g = math.log(0.46) / math.log(min(max(med, 0.05), 0.9))
+    g = math.log(0.43) / math.log(min(max(med, 0.05), 0.9))
     g = 1 + (min(max(g, 0.55), 1.35) - 1) * intensidad
     x = np.clip(x, 0, None) ** g
     # recuperación de sombras y compresión suave de luces (curva en S invertida en los extremos)
@@ -163,9 +163,9 @@ def mejorar(img: np.ndarray, intensidad: float = 1.0) -> np.ndarray:
     x = x * (np.clip(curva, 0, 1.2) / lum)[..., None]
     # claridad (contraste local a gran escala) y nitidez fina
     base = cv2.GaussianBlur(x, (0, 0), max(x.shape[1] / 160, 2))
-    x = x + 0.22 * intensidad * (x - base)
+    x = x + 0.12 * intensidad * (x - base)
     fino = cv2.GaussianBlur(x, (0, 0), 1.1)
-    x = x + 0.35 * intensidad * (x - fino)
+    x = x + 0.28 * intensidad * (x - fino)
     # saturación medida
     gris = (x @ np.array([.2126, .7152, .0722], np.float32))[..., None]
     x = gris + (x - gris) * (1 + 0.10 * intensidad)
