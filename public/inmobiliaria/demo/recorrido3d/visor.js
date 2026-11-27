@@ -169,7 +169,7 @@
     const destino = A[id];
     const yawSalida = salida ? salida.yaw * RAD : cam.yaw;
     const entrada = (salida?.entrada ?? destino.yaw_inicial ?? 0) * RAD;
-    if (sinGL) { actual = id; cam.yaw = entrada; pintarUI(); return; }
+    if (sinGL) { $("#escena").classList.add("fundido"); await new Promise((r) => setTimeout(r, 380)); actual = id; Object.assign(cam, { yaw: entrada, pitch: 0, x: 0, y: 0, z: 0 }); pintarUI(); requestAnimationFrame(() => $("#escena").classList.remove("fundido")); return; }
     const desde = { ...cam };
     trans = { t0: performance.now(), dur: reducido ? 300 : 1500, mA, mB, desde, yawSalida, entrada, id };
     $("#escena").classList.add("viajando");
@@ -201,7 +201,7 @@
   function pintarUI() {
     const a = A[actual], md = a.medidas || {};
     $("#nombre").textContent = a.nombre;
-    $("#medidas").textContent = md.ancho ? `≈ ${fmt(md.ancho)} × ${fmt(md.largo)} m${md.alto ? ` · ${fmt(md.alto)} m de altura` : ""}` : "";
+    $("#medidas").textContent = M.mostrar_medidas && md.ancho ? `≈ ${fmt(md.ancho)} × ${fmt(md.largo)} m${md.alto ? ` · ${fmt(md.alto)} m de altura` : ""}` : "";
     $("#indice").textContent = `${String(orden.indexOf(actual) + 1).padStart(2, "0")} / ${String(orden.length).padStart(2, "0")}`;
     document.querySelectorAll("#ambientes button").forEach((b) => { const on = b.dataset.id === actual; b.classList.toggle("on", on); if (on) b.scrollIntoView({ block: "nearest", inline: "center", behavior: reducido ? "auto" : "smooth" }); });
     $("#titulo-escena").classList.remove("entra"); void $("#titulo-escena").offsetWidth; $("#titulo-escena").classList.add("entra");
@@ -230,12 +230,36 @@
   }
   function cerrarAyuda() { if (ayudaVista) return; ayudaVista = true; $("#ayuda").classList.add("fuera"); try { localStorage.setItem("dsp-r3d-ayuda", "1"); } catch {} }
 
-  /* ---------------- modo compatible (sin WebGL) ---------------- */
+  /* ---------------- modo compatible (sin WebGL): perspectiva real calculada en la CPU ---------------- */
+  const r2 = { c: null, cx: null, src: null, id: null, w: 0, h: 0, dirs: null, img: null, ultimo: "" };
+  function fuente2d(foto) {
+    const c = document.createElement("canvas"); c.width = 2048; c.height = 1024;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(foto, 0, 0, 2048, 1024);
+    return x.getImageData(0, 0, 2048, 1024).data;
+  }
   function pintar2d() {
-    const el = $("#escena2d"); const m = cache.get(actual)?.__v; if (!m) return;
-    if (el.dataset.id !== actual) { el.style.backgroundImage = `url(${m.foto.src})`; el.dataset.id = actual; }
-    const y = camaraFinal(cam).yaw / (2 * Math.PI);
-    el.style.backgroundPosition = `${(-y * 100 + 50) % 100}% 50%`;
+    const m = cache.get(actual)?.__v; if (!m) return;
+    if (!r2.c) { r2.c = document.createElement("canvas"); r2.c.className = "lienzo2d"; $("#escena2d").appendChild(r2.c); r2.cx = r2.c.getContext("2d"); }
+    if (r2.id !== actual) { r2.src = fuente2d(m.foto); r2.id = actual; r2.ultimo = ""; }
+    const asp = innerWidth / innerHeight, h = Math.round(Math.min(540, 300 + 240 / Math.max(asp, 1))), w = Math.round(h * asp);
+    if (r2.w !== w || r2.h !== h) {
+      r2.w = r2.c.width = w; r2.h = r2.c.height = h; r2.img = r2.cx.createImageData(w, h); r2.ultimo = "";
+      const f = (h / 2) / Math.tan((asp < 1 ? 84 : 72) * RAD / 2); r2.dirs = new Float32Array(w * h * 3);
+      for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = x - w / 2 + .5, dy = -(y - h / 2 + .5), n = Math.hypot(dx, dy, f); r2.dirs[k++] = dx / n; r2.dirs[k++] = dy / n; r2.dirs[k++] = f / n; }
+    }
+    const c = camaraFinal(cam), clave = c.yaw.toFixed(4) + c.pitch.toFixed(4) + actual;
+    if (clave === r2.ultimo) return; r2.ultimo = clave;
+    const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+    const D = r2.dirs, S = r2.src, O = r2.img.data, n = w * h, TW = 2048, TH = 1024, I2P = 1 / (2 * Math.PI);
+    for (let i = 0, k = 0, o = 0; i < n; i++, k += 3, o += 4) {
+      const x = D[k], y0 = D[k + 1], z0 = D[k + 2];
+      const y = y0 * cp + z0 * sp, z = -y0 * sp + z0 * cp;          // inclinar
+      const X = x * cy + z * sy, Z = -x * sy + z * cy;              // girar
+      const u = Math.atan2(X, Z) * I2P + .5, v = .5 - Math.asin(y < -1 ? -1 : y > 1 ? 1 : y) / Math.PI;
+      const s = ((v * TH | 0) * TW + ((u * TW | 0) % TW)) * 4;
+      O[o] = S[s]; O[o + 1] = S[s + 1]; O[o + 2] = S[s + 2]; O[o + 3] = 255;
+    }
+    r2.cx.putImageData(r2.img, 0, 0);
   }
 
   /* ---------------- entrada ---------------- */
