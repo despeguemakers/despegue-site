@@ -421,7 +421,12 @@
     datos.origen = "despegue.io"; datos.fecha = new Date().toISOString();
     const endpoint = f.dataset.endpoint;
     try {
-      if (endpoint) {
+      if (endpoint && endpoint.includes("script.google.com")) {
+        // Piloto de correo (Apps Script): petición simple sin preflight.
+        await fetch(endpoint, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ accion: "contacto", datos }) });
+        estado.className = "estado ok"; estado.textContent = "¡Listo! Te enviamos un correo de confirmación y te contactaremos en menos de 24 horas hábiles.";
+      } else if (endpoint) {
         const r = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) });
         if (!r.ok) throw new Error(r.status);
         estado.className = "estado ok"; estado.textContent = "¡Listo! Te contactaremos en menos de 24 horas hábiles.";

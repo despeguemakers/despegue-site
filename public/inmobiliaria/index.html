@@ -12,8 +12,8 @@
   <meta name="theme-color" content="#070D1F">
   <link rel="icon" href="/assets/home/favicon-48.png" type="image/png">
   <link rel="preconnect" href="https://images.unsplash.com">
-  <link rel="preload" href="/assets/fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <script>try{if(localStorage.getItem("dl-tema")==="claro")document.documentElement.dataset.tema="claro"}catch(e){}</script>
   <link rel="stylesheet" href="/assets/tema.css">
   <link rel="stylesheet" href="/inmobiliaria/assets/inmo.css">
@@ -41,6 +41,7 @@
       <a href="#faq">Preguntas</a>
     </nav>
     <div class="acciones">
+      <button class="musica" id="musica" type="button" aria-pressed="false" aria-label="Encender música" title="Piano"><span class="ondas"><i></i><i></i><i></i><i></i></span></button>
       <a class="btn fantasma" href="/inmobiliaria/app/">Iniciar sesión</a>
       <a class="btn oro" href="/inmobiliaria/app/">Probar la demo</a>
     </div>
@@ -321,6 +322,7 @@
   <div class="cont legal"><span>© <span id="anio">2026</span> Despegue Labs. Fotografías de ejemplo: Unsplash.</span><span>despegue.io</span></div>
 </footer>
 
+<div class="aviso-m" id="avisoM" role="status"><span class="ondas"><i></i><i></i><i></i><i></i></span><span class="tx">El piano empieza con tu primer toque.</span><button type="button">Apagar música</button></div>
 <script src="/inmobiliaria/assets/inmo.js" defer></script>
 <script src="/assets/tema.js" defer></script>
 </body>

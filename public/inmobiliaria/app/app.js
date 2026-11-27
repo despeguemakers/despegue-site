@@ -115,6 +115,8 @@ const ENLACES = (c) => ({ landing: `${location.origin}/inmobiliaria/demo/`, tour
   video: `${location.origin}/inmobiliaria/demo/video.mp4` });
 const ESTADO_PIEZA = { pendiente: "Por grabar", grabado: "Grabado", en_edicion: "En edición", listo: "Listo", publicado: "Publicado" };
 const ORDEN_PIEZA = Object.keys(ESTADO_PIEZA);
+const AMBIENTES = { fachada: "Fachada", sala: "Sala", comedor: "Comedor", cocina: "Cocina", habitacion: "Habitación", bano: "Baño",
+  estudio: "Estudio", terraza: "Terraza", vista: "Vista", piscina: "Piscina", jardin: "Jardín", areas: "Áreas comunes", otro: "Otro" };
 const precio = (c) => c.precio == null ? "Precio a consultar" :
   `${SIMB[c.moneda] || ""}${FMT.format(Math.round(c.precio))} ${c.moneda}${c.operacion === "alquiler" ? " / mes" : ""}`;
 const ubic = (c) => [c.zona, c.ciudad].filter(Boolean).join(", ");
@@ -450,6 +452,7 @@ function formCaptacion(c = {}) {
   <section class="card"><fieldset><legend>Propietario <span class="privado">${I("candado")} Privado</span></legend><div class="campos">
     <div><label>Nombre</label><input name="propietario_nombre" value="${val("propietario_nombre")}"></div>
     <div><label>Teléfono</label><input name="propietario_telefono" type="tel" value="${val("propietario_telefono")}"></div>
+    <div><label>Correo (para enviarle informes)</label><input name="propietario_email" type="email" value="${val("propietario_email")}"></div>
     <div class="todo ayuda">${I("candado", "s")} Solo tú (asesor captador) y el administrador ven estos datos. Nunca aparecen en la landing ni en la red.</div>
   </div></fieldset></section>
   <section class="card"><fieldset><legend>Origen de la captación</legend><div class="campos">
@@ -494,7 +497,7 @@ vistas.editar = async (id) => {
     e.preventDefault();
     const datos = limpiarNumeros(form(e.target));
     for (const k of ["zona", "ciudad", "direccion", "propietario_nombre", "propietario_telefono", "descripcion", "precio", "m2",
-      "habitaciones", "banos", "estacionamientos", "referido_por", "referido_comision_pct"]) if (!(k in datos) || datos[k] === "") datos[k] = null;
+      "habitaciones", "banos", "estacionamientos", "referido_por", "referido_comision_pct", "propietario_email"]) if (!(k in datos) || datos[k] === "") datos[k] = null;
     try { await api(`/api/captaciones/${id}`, { method: "PATCH", body: datos }); toast("Cambios guardados"); location.hash = `#/c/${id}`; }
     catch (err) { toast(err.message, true); }
   };
@@ -536,9 +539,11 @@ vistas.detalle = async (id) => {
       <div class="plan-prog" id="planProg"></div></div>
       <div id="piezas"><div class="esqueleto"></div><div class="esqueleto"></div></div></section>
 
-    <section class="card" id="secFotos"><div class="card-tit"><div><h2>Fotografías</h2><div class="sutil">${fotos.length} fotos · <span class="solo-pc">arrastra para ordenar; </span>el orden es el del video</div></div></div>
+    <section class="card" id="secFotos"><div class="card-tit"><div><h2>Fotografías</h2><div class="sutil">${fotos.length} fotos · <span class="solo-pc">arrastra para ordenar; </span>el orden es el de la landing y el video</div></div></div>
       ${fotos.length ? `<div class="galeria" id="gfotos">${fotos.map((m, i) => `<figure draggable="true" data-id="${m.id}"><img data-src="/api/media/${m.id}" alt="Foto ${i + 1}">
-        <span class="n">${i + 1}</span><button data-borrar="${m.id}" aria-label="Borrar foto">${I("x", "s")}</button></figure>`).join("")}</div>` : ""}
+        <span class="n">${i + 1}</span><button data-borrar="${m.id}" aria-label="Borrar foto">${I("x", "s")}</button>
+        <select class="amb" data-amb="${m.id}" aria-label="Ambiente de la foto ${i + 1}"><option value="">Ambiente…</option>${Object.entries(AMBIENTES).map(([k, v]) => `<option value="${k}" ${m.ambiente === k ? "selected" : ""}>${v}</option>`).join("")}</select></figure>`).join("")}</div>
+        <p class="ayuda">${I("rayo", "s")} Indica el ambiente de cada foto: la landing la mostrará con su propio título y movimiento de cámara (la sala se recorre de lado a lado, la cocina con acercamiento, las habitaciones con revelado).</p>` : ""}
       <label class="subir" id="zonaFotos">${I("subir")} <span>${fotos.length ? "Añadir más fotos" : "Sube las fotos del inmueble"}<span class="solo-pc"> · o arrástralas aquí</span></span>
         <input id="inFotos" type="file" accept="image/*" multiple hidden></label>
       <div class="progreso" id="pf" hidden><div></div></div></section>
@@ -561,7 +566,10 @@ vistas.detalle = async (id) => {
       <label class="subir" id="zona360">${I("globo")} <span>Añadir fotos 360°<span class="solo-pc"> · o arrástralas aquí</span></span>
         <input id="in360" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
       <div class="progreso" id="p360" hidden><div></div></div>
-      <div class="acciones" style="margin-top:14px"><button class="btn laton" id="genTour" ${!f360.length || enCurso ? "disabled" : ""}>${I("globo", "s")} ${c.tour_path ? "Regenerar recorrido" : "Generar recorrido"}</button></div></section>
+      <div class="acciones" style="margin-top:14px"><button class="btn laton" id="genTour" ${!f360.length || enCurso ? "disabled" : ""}>${I("globo", "s")} ${c.tour_path ? "Regenerar recorrido" : "Generar recorrido"}</button></div>
+      <div class="tour-ext"><label>¿Ya tienes un recorrido en Matterport, Kuula, CloudPano u otro? Pega el enlace</label>
+        <div class="acciones"><input id="tourExt" type="url" placeholder="https://…" value="${h(c.tour_externo_url || "")}" style="flex:1"><button class="btn sec" id="guardarTourExt">Guardar</button></div>
+        <div class="ayuda">La landing mostrará ese recorrido. Fotos 360° de cualquier cámara (formato 2:1) también funcionan con nuestro visor.</div></div></section>
   </div>
 
   <aside>
@@ -575,6 +583,10 @@ vistas.detalle = async (id) => {
         : `<p class="muted" style="margin:0 0 12px">Cambia el estado a <b>Publicada</b> para activar la landing y su enlace.</p>`}
       <a class="btn sec bloque" style="margin-top:10px" href="#/agenda?c=${id}">${I("agenda", "s")} Agendar visita</a>
       <a class="btn sec bloque" style="margin-top:10px" href="#/email?c=${id}">${I("sobre", "s")} Enviar a mis contactos</a></section>
+    ${c.puede_editar !== false ? `<section class="card informe"><h3 style="margin-bottom:6px">Informe al propietario</h3>
+      <p class="sutil" style="margin:0 0 12px">Cuéntale al dueño cuántas visitas, interesados y ofertas va teniendo su inmueble.</p>
+      <div class="mini-kpis" id="miniKpis"></div>
+      <button class="btn laton bloque" id="abrirInforme">${I("sobre", "s")} Enviar informe por email</button></section>` : ""}
     <section class="card"><h3 style="margin-bottom:10px">Código y red</h3>
       <div class="ficha-datos" style="grid-template-columns:1fr"><div><small>Código ${MARCA.nombre}</small><b class="num">${h(c.codigo)}</b></div></div>
       <label>Código externo (Flex, MLS…)</label><input id="codExt" value="${h(c.codigo_externo || "")}" placeholder="Ej.: Flex 23-3879">
@@ -679,6 +691,34 @@ vistas.detalle = async (id) => {
   $("#btnCompartir") && ($("#btnCompartir").onclick = (e) => abrirCompartir(c, e.currentTarget));
   app.querySelectorAll("[data-salto]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); $(a.getAttribute("href")).scrollIntoView({ behavior: "smooth", block: "start" }); }));
   pintarPlan(c);
+  app.querySelectorAll("[data-amb]").forEach((sel) => (sel.onchange = () =>
+    api(`/api/media/${sel.dataset.amb}`, { method: "PATCH", body: { ambiente: sel.value || null } }).then(() => toast(`Ambiente: ${AMBIENTES[sel.value] || "sin definir"}`)).catch((e) => toast(e.message, true))));
+  $("#guardarTourExt") && ($("#guardarTourExt").onclick = async () => {
+    try { await api(`/api/captaciones/${id}`, { method: "PATCH", body: { tour_externo_url: $("#tourExt").value.trim() || null } }); toast("Recorrido externo guardado"); }
+    catch (err) { toast(err.message.includes("https") || err.message.includes("pattern") ? "El enlace debe empezar por https://" : err.message, true); }
+  });
+  if ($("#abrirInforme")) {
+    api(`/api/captaciones/${id}/reporte`).then((m) => {
+      $("#miniKpis").innerHTML = [["Vistas", m.vistas], ["Interesados", m.interesados], ["Visitas", m.visitas], ["Ofertas", m.ofertas]]
+        .map(([k, v]) => `<div><b class="num">${v}</b><small>${k}</small></div>`).join("");
+    }).catch(() => {});
+    $("#abrirInforme").onclick = () => {
+      const caja = document.createElement("div"); caja.className = "modal-fondo";
+      caja.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="Informe al propietario"><h2>Informe al propietario</h2>
+        <p class="sutil">Se envía un correo con las visitas a la landing, interesados, visitas agendadas, ofertas y las acciones de marketing realizadas.</p>
+        <form id="fInf"><label>Nombre del propietario</label><input name="propietario" value="${h(c.propietario_nombre || "")}">
+        <label>Correo del propietario</label><input name="para" type="email" required value="${h(c.propietario_email || "")}">
+        <div class="pie-form"><button type="button" class="btn sec" id="cerrarInf">Cancelar</button><button class="btn laton">Enviar informe</button></div></form></div>`;
+      document.body.appendChild(caja);
+      const cerrar = () => caja.remove();
+      $("#cerrarInf").onclick = cerrar; caja.onclick = (e) => { if (e.target === caja) cerrar(); };
+      $("#fInf").onsubmit = async (e) => {
+        e.preventDefault();
+        try { await api(`/api/captaciones/${id}/reporte`, { method: "POST", body: form(e.target) }); toast("Informe enviado al propietario"); cerrar(); }
+        catch (err) { toast(err.message, true); }
+      };
+    };
+  }
   if (location.hash.includes("?plan")) setTimeout(() => $("#secPlan")?.scrollIntoView({ behavior: "smooth" }), 300);
   const verificar = async () => {
     const v = $("#codExt").value.trim();

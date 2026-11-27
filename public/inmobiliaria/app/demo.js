@@ -3,6 +3,8 @@
 const BASE = new URL("./data/", import.meta.url).href;
 const realFetch = window.fetch.bind(window);
 const EXPORTADO = Date.parse("2026-11-26T17:30:00Z");
+// Piloto de correo real (Google Apps Script). Vacío = el envío se simula.
+const CORREO_PILOTO = "";
 let D = null;
 const blobs = new Map();
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
@@ -115,6 +117,26 @@ async function manejar(path, metodo, body, params) {
     const det = D.detalles[id];
     return det ? json({ puede_editar: true, origen: "propia", ...det, ...D.captaciones.find((c) => c.id === id) }) : error("Captación no encontrada", 404);
   }
+  if ((m = p.match(/^\/captaciones\/([^/]+)\/reporte$/))) {
+    const id = m[1], cap = { ...D.detalles[id], ...D.captaciones.find((c) => c.id === id) };
+    const ofs = D.ofertas.filter((o) => o.captacion_id === id);
+    const met = { vistas: cap.vistas_landing || 0, interesados: D.contactos.filter((c) => c.captacion_titulo === cap.titulo).length + ofs.length,
+      visitas: D.visitas.filter((v) => v.captacion_id === id && v.estado !== "cancelada").length, ofertas: ofs.length,
+      mejor_oferta: ofs.length ? Math.max(...ofs.map((o) => o.monto)) : null, moneda: cap.moneda,
+      piezas_publicadas: (D.piezas?.[id] || []).filter((x) => x.estado === "publicado").length };
+    if (metodo === "GET") return json(met);
+    if (!body?.para) return error("Indica el correo del propietario");
+    const acciones = ["Landing del inmueble publicada con recorrido por ambientes", cap.tiene_video && "Video vertical para redes sociales",
+      cap.tiene_tour && "Recorrido virtual 360°", met.piezas_publicadas && `${met.piezas_publicadas} videos publicados en redes`].filter(Boolean);
+    if (CORREO_PILOTO) await realFetch(CORREO_PILOTO, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ accion: "reporte", datos: { para: body.para, nombre_propietario: body.propietario, periodo: "esta semana" },
+        ficha: { titulo: cap.titulo, codigo: cap.codigo, precio: `$${Number(cap.precio).toLocaleString("es", { useGrouping: "always" })} ${cap.moneda}`,
+          ubicacion: [cap.zona, cap.ciudad].filter(Boolean).join(", "), asesor: D.me.nombre, inmobiliaria: D.me.inmobiliaria,
+          foto: "https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=1200&q=75",
+          url: location.origin + "/inmobiliaria/demo/" },
+        metricas: { ...met, mejor_oferta: met.mejor_oferta ? `$${Number(met.mejor_oferta).toLocaleString("es", { useGrouping: "always" })} ${cap.moneda}` : null }, acciones }) });
+    return json({ ok: true, metricas: met }, 202);
+  }
   if ((m = p.match(/^\/captaciones\/([^/]+)\/piezas$/))) return json(piezasDe(m[1]));
   if ((m = p.match(/^\/captaciones\/([^/]+)\/piezas\/regenerar$/))) return json(piezasDe(m[1]));
   if ((m = p.match(/^\/piezas\/([^/]+)$/))) {
@@ -141,7 +163,7 @@ async function manejar(path, metodo, body, params) {
   if ((m = p.match(/^\/media\/([^/]+)$/))) {
     const id = m[1];
     if (metodo === "DELETE") { Object.values(D.detalles).forEach((d) => (d.media = d.media.filter((x) => x.id !== id))); return vacio(); }
-    if (metodo === "PATCH") { Object.values(D.detalles).forEach((d) => d.media.forEach((x) => { if (x.id === id) x.nombre_escena = body.nombre_escena; })); return json({ ok: true }); }
+    if (metodo === "PATCH") { Object.values(D.detalles).forEach((d) => d.media.forEach((x) => { if (x.id === id) Object.assign(x, body); })); return json({ ok: true }); }
     if (blobs.has(id)) return new Response(blobs.get(id));
     return archivo(`media/${id}.jpg`);
   }

@@ -135,5 +135,38 @@
   addEventListener("load", () => { medirGaleria(); cuadro(); });
 
   if (reducido) { chips.classList.add("on"); }
+  /* Piano al entrar (el navegador lo permite tras el primer toque; el visitante puede apagarlo) */
+  (() => {
+    const b = $("#musica"), aviso = $("#avisoM");
+    if (!b || reducido) { if (b) b.hidden = true; return; }
+    const pieza = Math.min(5, Math.max(1, parseInt(new URLSearchParams(location.search).get("piano"), 10) || 1));
+    const src = `/assets/home/musica/${["01-marmol", "02-atico", "03-horizonte", "04-nocturno", "05-brisa"][pieza - 1]}.mp3`;
+    let audio = null, on = false, apagada = false;
+    try { apagada = localStorage.getItem("dl-musica-inmo") === "off"; } catch (e) {}
+    const crear = () => { const A = new (window.AudioContext || window.webkitAudioContext)(), el = new Audio(src); el.loop = true;
+      const g = A.createGain(); g.gain.value = 0; A.createMediaElementSource(el).connect(g); g.connect(A.destination); return { A, el, g }; };
+    const fijar = (v, manual) => {
+      audio ||= crear(); on = v;
+      const { A, el, g } = audio, t = A.currentTime;
+      g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
+      b.setAttribute("aria-pressed", v); b.setAttribute("aria-label", v ? "Apagar música" : "Encender música");
+      $("button", aviso).textContent = v ? "Apagar música" : "Encender música"; aviso.classList.toggle("sonando", v);
+      if (manual) try { localStorage.setItem("dl-musica-inmo", v ? "on" : "off"); } catch (e) {}
+      if (!v) { g.gain.linearRampToValueAtTime(0, t + .6); setTimeout(() => !on && el.pause(), 700); return Promise.resolve(false); }
+      g.gain.linearRampToValueAtTime(.85, t + 2.5);
+      return Promise.all([A.resume(), el.play()]).then(() => { $(".tx", aviso).textContent = "Suena el piano de Despegue."; return true; }).catch(() => false);
+    };
+    b.onclick = () => fijar(!on, true);
+    $("button", aviso).onclick = (e) => { e.stopPropagation(); fijar(!on, true); };
+    if (apagada) return;
+    setTimeout(() => fijar(true).then((ok) => {
+      aviso.classList.add("ver"); setTimeout(() => aviso.classList.remove("ver"), 10000);
+      if (ok) return;
+      const ir = (e) => { if (aviso.contains(e.target) || b.contains(e.target)) return;
+        ["pointerdown", "keydown", "touchend"].forEach((v) => removeEventListener(v, ir, true)); if (on) fijar(true); };
+      ["pointerdown", "keydown", "touchend"].forEach((v) => addEventListener(v, ir, true));
+    }), 1200);
+  })();
+
   const anio = $("#anio"); if (anio) anio.textContent = new Date().getFullYear();
 })();
