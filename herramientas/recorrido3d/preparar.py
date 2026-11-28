@@ -248,14 +248,14 @@ def kabsch(a, b):
     return u @ np.diag([1, 1, d]) @ vt
 
 
-def rotacion_relativa(ra, rb, Ka, Kb, rng):
+def rotacion_relativa(ra, rb, Ka, Kb, rng, razon=0.75, minimo=15):
     """R_ab tal que rayo_a ≈ R_ab · rayo_b, con RANSAC. Devuelve (R, inliers)."""
     import cv2
     if ra[1] is None or rb[1] is None or len(ra[0]) < 20 or len(rb[0]) < 20:
         return None, 0
     m = cv2.BFMatcher(cv2.NORM_L2).knnMatch(ra[1], rb[1], k=2)
-    buenos = [x[0] for x in m if len(x) == 2 and x[0].distance < 0.75 * x[1].distance]
-    if len(buenos) < 15:
+    buenos = [x[0] for x in m if len(x) == 2 and x[0].distance < razon * x[1].distance]
+    if len(buenos) < minimo:
         return None, len(buenos)
     pa = ra[0][[x.queryIdx for x in buenos]]; pb = rb[0][[x.trainIdx for x in buenos]]
 
@@ -271,7 +271,7 @@ def rotacion_relativa(ra, rb, Ka, Kb, rng):
         inl = np.einsum("ij,ij->i", a, b @ R.T) > umbral
         if inl.sum() > mejor_in.sum():
             mejor, mejor_in = R, inl
-    if mejor is None or mejor_in.sum() < 15:
+    if mejor is None or mejor_in.sum() < minimo:
         return None, int(mejor_in.sum())
     for _ in range(2):
         mejor = kabsch(a[mejor_in], b[mejor_in])
@@ -300,16 +300,16 @@ def registrar(fotos, Ks, informe):
         else:
             pendientes.append(i)
     # fotos que no encajan con la anterior (p. ej. el techo): se buscan contra todas las ya colocadas
-    for _ in range(2):
+    for razon, minimo in ((0.75, 25), (0.8, 25), (0.85, 14)):
         for i in list(pendientes):
             mejor = (None, 0, -1)
             for j in range(n):
                 if Rs[j] is None or j == i:
                     continue
-                R, inl = rotacion_relativa(R_[j], R_[i], Ks[j], Ks[i], rng)
+                R, inl = rotacion_relativa(R_[j], R_[i], Ks[j], Ks[i], rng, razon, minimo)
                 if R is not None and inl > mejor[1]:
                     mejor = (R, inl, j)
-            if mejor[0] is not None and mejor[1] >= 25:
+            if mejor[0] is not None and mejor[1] >= minimo:
                 Rs[i] = Rs[mejor[2]] @ mejor[0]
                 pendientes.remove(i)
     # nivelación: las tomas horizontales giran alrededor del eje vertical
@@ -330,12 +330,13 @@ def registrar(fotos, Ks, informe):
             giros.append(np.sign(np.cross(a, b) @ up))
     sentido = -1.0 if (giros and np.mean(giros) < 0) else 1.0
     for i in list(pendientes):
-        if Rs[i - 1] is not None:
+        if i < 6 and Rs[i - 1] is not None and abs(Rs[i - 1][:, 2] @ up) < .5:
             Rs[i] = rot_eje(-up, sentido * math.radians(60)) @ Rs[i - 1]
             informe["avisos"].append(f"{informe['fotos'][i]['archivo']} no encajó con ninguna: se colocó según el protocolo (60°). Revisa el solape.")
             pendientes.remove(i)
     for i in pendientes:
-        informe["avisos"].append(f"{informe['fotos'][i]['archivo']} no encajó y se descartó.")
+        informe["avisos"].append(f"{informe['fotos'][i]['archivo']} no encajó y se descartó"
+                                 + (" (si es la del techo, incluye el borde superior de las paredes: molduras, cortinas o lámparas)." if i >= 6 else "."))
     # cierre del giro: si la última toma horizontal ve la primera, se reparte el error acumulado
     anillo = [i for i in range(n) if Rs[i] is not None and abs(Rs[i][:, 2] @ up) < .5]
     if len(anillo) >= 4:
@@ -357,6 +358,9 @@ def registrar(fotos, Ks, informe):
     x = np.cross(y, z)
     Rw = np.stack([x, y, z])                                      # mundo viejo -> nivelado
     informe["encajes"] = calidad
+    for i, R in enumerate(Rs):
+        if R is not None:
+            informe["fotos"][i]["inclinacion"] = round(math.degrees(math.asin(float(np.clip(-(Rw @ R)[1, 2], -1, 1)))), 1)
     return [None if R is None else Rw @ R for R in Rs]
 
 
@@ -699,7 +703,9 @@ def procesar_ambiente(amb, cache, prof, h_cam, sal):
         q = informe.get("fotos", [])
         if len(q) > 1:
             med = float(np.median([y["nitidez"] for y in q]))
-            borrosas = [x["archivo"] for x in q if x["nitidez"] < 0.35 * med]
+            anillo = [x for x in q if abs(x.get("inclinacion", 0)) < 35]      # techos lisos no cuentan
+            med = float(np.median([y["nitidez"] for y in anillo])) if anillo else med
+            borrosas = [x["archivo"] for x in anillo if x["nitidez"] < 0.35 * med]
             if borrosas:
                 informe["avisos"].append(f"Fotos movidas o desenfocadas: {', '.join(borrosas)}. Apoya los codos o usa un trípode.")
         oscuras = [x["archivo"] for x in q if x["brillo"] < .16]
