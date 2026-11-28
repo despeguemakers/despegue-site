@@ -1,0 +1,49 @@
+# Publicación automática: cada push a main publica despegue.io e inmobiliaria.despegue.io en Firebase Hosting.
+# Sin claves guardadas: GitHub se identifica ante Google con Workload Identity Federation
+# (configurado con herramientas/configurar-publicacion.sh). Solo este repositorio y la rama main pueden publicar.
+name: Publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Caché del recorrido 3D (modelo y mapas de profundidad)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/despegue-recorrido3d
+            ~/.venv-recorrido3d
+          key: r3d-${{ hashFiles('public/inmobiliaria/demo/recorrido3d/tomas.json', 'herramientas/recorrido3d/*.py') }}
+          restore-keys: r3d-
+      - name: Identidad en Google Cloud (sin claves)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/353573775302/locations/global/workloadIdentityPools/github/providers/despegue-site
+          service_account: github-publicar@despegue-labs.iam.gserviceaccount.com
+      - name: Publicar
+        run: |
+          npm i -g firebase-tools@13 >/dev/null
+          FIREBASE_PROJECT=despegue-labs ./deploy.sh
+      - name: Comprobar en vivo
+        run: |
+          sleep 10
+          for u in https://despegue.io/ https://inmobiliaria.despegue.io/ https://inmobiliaria.despegue.io/app/ https://inmobiliaria.despegue.io/prueba/; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -L "$u"); echo "$c $u"; [ "$c" = 200 ] || exit 1
+          done
