@@ -11,7 +11,11 @@ if [ ! -f "$RESPALDO/index.html" ]; then
   echo "→ Guardando copia de la landing actual de despegue.io…"
   mkdir -p "$RESPALDO"
   curl -fsSL "https://despegue.io/?v=$(date +%s)" -o "$RESPALDO/index.html"
-  grep -q "sibforms" "$RESPALDO/index.html" || { echo "La raíz ya no es la landing de marketing; no se sobrescribe el respaldo."; rm "$RESPALDO/index.html"; exit 1; }
+  if ! grep -q "sibforms" "$RESPALDO/index.html"; then
+    # La raíz ya es el holding: la copia publicada vive en /marketing/ (así funciona también en GitHub Actions).
+    curl -fsSL "https://despegue.io/marketing/?v=$(date +%s)" -o "$RESPALDO/index.html"
+    grep -q "sibforms" "$RESPALDO/index.html" || { echo "No encontré la landing de marketing; no se publica."; rm "$RESPALDO/index.html"; exit 1; }
+  fi
 fi
 for f in $ARCHIVOS; do
   [ -f "$RESPALDO/$f" ] || curl -fsSL "https://despegue.io/$f" -o "$RESPALDO/$f" || echo "  (aviso) no se encontró $f"
