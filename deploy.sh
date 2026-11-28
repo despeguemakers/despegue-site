@@ -40,6 +40,20 @@ if [ -z "$PROYECTO" ]; then
   done
 fi
 [ -n "$PROYECTO" ] || { echo "No encontré el proyecto. Ejecuta: FIREBASE_PROJECT=<id> ./deploy.sh"; exit 1; }
-echo "→ Publicando en el proyecto $PROYECTO…"
-firebase deploy --only hosting:despegue-labs --project "$PROYECTO" --message "despegue.io: home + inmobiliaria"
-echo "✔ Listo: https://despegue.io  ·  https://despegue.io/inmobiliaria/  ·  https://despegue.io/marketing/"
+# Sitio del producto (inmobiliaria.despegue.io): misma web, con la página inmobiliaria en la raíz.
+# Regla R1: despegue.io es el holding; cada producto vive en su propio sitio.
+SITIO_INMO="despegue-inmobiliaria"
+rm -rf build-inmobiliaria && cp -a public build-inmobiliaria
+cp public/inmobiliaria/index.html build-inmobiliaria/index.html
+DESTINOS="hosting:despegue-labs"
+if firebase hosting:sites:list --project "$PROYECTO" --json 2>/dev/null | grep -q "$SITIO_INMO"; then
+  DESTINOS="$DESTINOS,hosting:$SITIO_INMO"
+elif firebase hosting:sites:create "$SITIO_INMO" --project "$PROYECTO" >/dev/null 2>&1; then
+  echo "→ Sitio $SITIO_INMO creado"; DESTINOS="$DESTINOS,hosting:$SITIO_INMO"
+else
+  echo "  (aviso) no se pudo crear el sitio $SITIO_INMO; se publica solo despegue.io"
+fi
+
+echo "→ Publicando en el proyecto $PROYECTO ($DESTINOS)…"
+firebase deploy --only "$DESTINOS" --project "$PROYECTO" --message "despegue.io + inmobiliaria"
+echo "✔ Listo: https://despegue.io  ·  https://despegue.io/inmobiliaria/  ·  https://$SITIO_INMO.web.app"
