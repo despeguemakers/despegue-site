@@ -177,9 +177,82 @@ const dinero = (v, mon = "USD") => `${SIMB[mon] || ""}${FMT.format(Math.round(v 
 function comisionCartera(caps, inmo, pctVenta, mesesAlq, reparto, avance = 1) {
   pctVenta ??= Number(inmo.comision_venta_pct); mesesAlq ??= Number(inmo.comision_alquiler_meses); reparto ??= Number(inmo.reparto_asesor_pct);
   const activas = caps.filter((c) => !["cerrada", "descartada"].includes(c.estado) && c.precio);
-  const filas = activas.map((c) => ({ c, com: c.operacion === "venta" ? (Number(c.precio) * pctVenta) / 100 : Number(c.precio) * mesesAlq }));
+  const filas = activas.map((c) => ({ c, com: c.operacion === "venta" ? (Number(c.precio) * Number(c.comision_pct ?? pctVenta)) / 100 : Number(c.precio) * mesesAlq }));
   const total = filas.reduce((a, f) => a + f.com, 0) * avance;
   return { filas, total, asesor: (total * reparto) / 100 };
+}
+
+// ---------- Contratos de servicio (paso 1 de toda captación) ----------
+// Plantillas orientativas: la inmobiliaria las adapta en Ajustes y las revisa con su abogado.
+const TEXTO_CONTRATO = `CONTRATO DE PRESTACIÓN DE SERVICIOS DE CORRETAJE INMOBILIARIO
+
+En {{ciudad}}, a {{fecha}}.
+
+REUNIDOS: de una parte, {{propietario}}, en adelante EL PROPIETARIO; y de otra, {{asesor}}, asesor de {{inmobiliaria}}, en adelante EL ASESOR.
+
+PRIMERA · Objeto. EL PROPIETARIO encarga a EL ASESOR la promoción y comercialización en {{operacion}} del inmueble «{{inmueble}}», ubicado en {{direccion}}, por un precio de referencia de {{precio}}.
+
+SEGUNDA · Modalidad. {{modalidad}}
+
+TERCERA · Honorarios. Al perfeccionarse la operación, EL PROPIETARIO pagará a EL ASESOR unos honorarios del {{porcentaje}} % sobre el precio final de venta (o el equivalente pactado en alquiler), más los impuestos aplicables.
+
+CUARTA · Duración. El presente encargo tiene una vigencia de {{dias}} días desde su firma, prorrogable por acuerdo de las partes.
+
+QUINTA · Servicios incluidos. Fotografía y video profesional, recorrido inmersivo 3D, página web propia del inmueble, difusión en redes y portales, gestión de visitas y ofertas, e informes periódicos de actividad al propietario.
+
+SEXTA · Datos personales. Los datos del propietario solo los verán el asesor captador y el administrador de la inmobiliaria, y nunca se publicarán.
+
+Y en prueba de conformidad, las partes firman el presente documento.
+
+EL PROPIETARIO                         EL ASESOR`;
+const MODALIDAD = {
+  true: "Encargo EN EXCLUSIVA: durante la vigencia del contrato EL PROPIETARIO no encargará la comercialización del inmueble a otros intermediarios. Si la operación se cierra en ese plazo, se devengarán los honorarios aunque el comprador lo aporte un tercero.",
+  false: "Encargo SIN EXCLUSIVA: EL PROPIETARIO puede encargar la comercialización a otros intermediarios. Los honorarios solo se devengan si la operación se cierra con un cliente aportado por EL ASESOR.",
+};
+const CONTRATOS_BASE = [
+  { id: "exc-5", nombre: "Exclusiva · 5 %", exclusiva: true, pct: 5, dias: 180, texto: TEXTO_CONTRATO },
+  { id: "exc-6", nombre: "Exclusiva · 6 %", exclusiva: true, pct: 6, dias: 180, texto: TEXTO_CONTRATO },
+  { id: "nex-5", nombre: "Sin exclusiva · 5 %", exclusiva: false, pct: 5, dias: 90, texto: TEXTO_CONTRATO },
+  { id: "nex-6", nombre: "Sin exclusiva · 6 %", exclusiva: false, pct: 6, dias: 90, texto: TEXTO_CONTRATO },
+];
+const ENVIO = { firma: "Firma digital", correo: "Correo electrónico", papel: "En papel (lo imprimo)" };
+const EST_CONTRATO = { borrador: "Sin enviar", enviado: "Enviado", firmado: "Firmado" };
+const contratosDe = (inmo) => (Array.isArray(inmo?.contratos) && inmo.contratos.length ? inmo.contratos : CONTRATOS_BASE);
+function rellenarContrato(t, d) {
+  const v = { ciudad: d.ciudad || "____", fecha: new Date().toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" }),
+    propietario: d.propietario_nombre || "____", asesor: yo?.nombre || "____", inmobiliaria: yo?.inmobiliaria || "____",
+    operacion: d.operacion === "alquiler" ? "alquiler" : "venta", inmueble: d.titulo || "____", direccion: d.direccion || "____",
+    precio: d.precio ? dinero(d.precio, d.moneda) : "a convenir", modalidad: MODALIDAD[String(!!t.exclusiva)],
+    porcentaje: String(d.comision_pct ?? t.pct), dias: String(d.contrato_dias ?? t.dias) };
+  return (t.texto || TEXTO_CONTRATO).replace(/\{\{(\w+)\}\}/g, (_, k) => v[k] ?? "");
+}
+// Comisión de una captación: usa el % de SU contrato; si no hay, el de la inmobiliaria.
+function comisionDe(c, inmo) {
+  const pct = Number(c.comision_pct ?? inmo.comision_venta_pct), reparto = Number(inmo.reparto_asesor_pct);
+  const total = !c.precio ? 0 : c.operacion === "alquiler" ? Number(c.precio) * Number(inmo.comision_alquiler_meses) : (Number(c.precio) * pct) / 100;
+  return { total, asesor: (total * reparto) / 100, pct };
+}
+function abrirModal(html, etiqueta = "Ventana") {
+  const caja = document.createElement("div"); caja.className = "modal-fondo";
+  caja.innerHTML = `<div class="modal ancho" role="dialog" aria-modal="true" aria-label="${h(etiqueta)}"><button class="modal-x" aria-label="Cerrar">${I("x")}</button>${html}</div>`;
+  const cerrar = () => caja.remove();
+  caja.onclick = (e) => { if (e.target === caja) cerrar(); };
+  caja.querySelector(".modal-x").onclick = cerrar;
+  document.body.append(caja); addEventListener("hashchange", cerrar, { once: true });
+  return { caja, cerrar };
+}
+function verContrato(texto, titulo = "Contrato de servicio") {
+  abrirModal(`<h2>${h(titulo)}</h2><p class="sutil">Vista previa con los datos de la captación. Plantilla orientativa: revísala con tu abogado.</p>
+    <pre class="contrato">${h(texto)}</pre>`, titulo);
+}
+// Envía el contrato: firma digital (proveedor de firma, fase S2), correo (abre el cliente de correo) o papel.
+function enviarContrato(c, texto) {
+  if (c.contrato_envio === "correo" && c.propietario_email) {
+    const asunto = `Contrato de servicio · ${c.titulo}`;
+    const cuerpo = `Hola ${c.propietario_nombre || ""},\n\nTe envío el contrato de servicio para la comercialización de tu inmueble. Si estás de acuerdo, respóndeme con tu conformidad o devuélvemelo firmado.\n\n${texto}`;
+    location.href = `mailto:${encodeURIComponent(c.propietario_email)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo.slice(0, 1800))}`;
+  }
+  return c.contrato_envio === "papel" ? "borrador" : "enviado";
 }
 
 // Asistente de marketing: 5 videos con ángulo, guion y copy a partir de los datos del inmueble (cero tokens).
@@ -325,6 +398,27 @@ vistas.registro = () => {
   };
 };
 
+// Guía de inicio (patrón «Setup guide» de Stripe): pasos que llevan al asesor de cero a su primera venta.
+function guiaInicio(caps, inmo) {
+  const pasos = [
+    ["Configura tus contratos de servicio", "Exclusiva o no, 5 % o 6 %: tu comisión por defecto.", Array.isArray(inmo.contratos) && inmo.contratos.length > 0, "#/ajustes?sec=contratos"],
+    ["Registra tu primera captación", "Con su contrato, en tres pasos.", caps.length > 0, "#/nueva"],
+    ["Envía un contrato al propietario", "Firma digital o correo, desde la ficha.", caps.some((c) => ["enviado", "firmado"].includes(c.contrato_estado)), caps[0] ? `#/c/${caps[0].id}` : "#/nueva"],
+    ["Genera tu primer video", "Sube las fotos y lo editamos por ti.", caps.some((c) => c.tiene_video), caps[0] ? `#/c/${caps[0].id}` : "#/nueva"],
+    ["Publica una landing", "Tu página del inmueble con visitas y ofertas.", caps.some((c) => c.estado === "publicada"), "#/captaciones"],
+    ["Conecta Google Calendar", "Visitas sin choques de horario.", !!yo.google_conectado, "#/ajustes"],
+  ];
+  const hechos = pasos.filter((p) => p[2]).length;
+  if (hechos === pasos.length || localStorage.getItem("guia-oculta")) return "";
+  const sig = pasos.findIndex((p) => !p[2]);
+  return `<section class="card guia"><div class="guia-cab"><div><h2>Guía de inicio</h2><div class="sutil">${hechos} de ${pasos.length} completados · cada paso te acerca a tu próxima comisión</div></div>
+    <button class="btn-txt" id="guiaOcultar">Ocultar</button></div>
+    <div class="guia-barra"><div style="width:${Math.round((hechos / pasos.length) * 100)}%"></div></div>
+    <ol class="guia-pasos">${pasos.map(([t, d, ok, href], k) => `<li class="${ok ? "ok" : k === sig ? "sig" : ""}"><a href="${href}">
+      <span class="gp-n">${ok ? I("check", "s") : k + 1}</span><span class="gp-tx"><b>${h(t)}</b><small>${h(d)}</small></span>
+      ${k === sig ? `<span class="gp-ir">Empezar ${I("atras", "s gira")}</span>` : ""}</a></li>`).join("")}</ol></section>`;
+}
+
 vistas.panel = async () => {
   const [caps, visitas, ofertas, contactos, inmo, tareas] = await Promise.all([api("/api/captaciones"), api("/api/visitas"),
     api("/api/ofertas"), api("/api/contactos"), api("/api/inmobiliaria"), api("/api/tareas").catch(() => [])]);
@@ -344,6 +438,7 @@ vistas.panel = async () => {
   app.innerHTML = `<div class="cabecera"><div><div class="eyebrow">${h(fecha)}</div><h1>${saludo}, ${h(yo.nombre.split(" ")[0])}</h1>
     <p class="muted">Este es el estado de tu cartera hoy.</p></div>
     <a class="btn laton" href="#/nueva">${I("mas")} Nueva captación</a></div>
+  ${guiaInicio(caps, inmo)}
   <a class="card banda" href="#/cartera"><div><div class="sutil">Comisión potencial de tu cartera activa</div>
     <div class="precio-grande num">${h(dinero(pot.asesor))}</div><div class="sutil">Tu parte si liquidas toda la cartera · ${h(dinero(pot.total))} para la inmobiliaria</div></div>
     <span class="btn laton">${I("dinero", "s")} Ver mi cartera</span></a>
@@ -386,6 +481,7 @@ vistas.panel = async () => {
         : `<div class="vacio" style="padding:32px 10px">${I("agenda")}<p>No hay visitas programadas.</p><a class="btn sec" href="#/agenda">Agendar visita</a></div>`}
     </section>
   </div>`;
+  $("#guiaOcultar") && ($("#guiaOcultar").onclick = () => { localStorage.setItem("guia-oculta", "1"); $(".guia").remove(); });
   cargarImagenes();
 };
 
@@ -424,10 +520,10 @@ vistas.captaciones = async () => {
   await pintar();
 };
 
-function formCaptacion(c = {}) {
+function formCaptacion(c = {}, op = {}) {
   const sel = (n, ops, v) => `<select name="${n}">${Object.entries(ops).map(([k, t]) => `<option value="${k}" ${k === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
   const val = (k) => h(c[k] ?? "");
-  return `<form id="f" class="form-ancho">
+  return `<form id="f" class="form-ancho">${op.antes || ""}
   <section class="card"><fieldset><legend>Inmueble</legend><div class="campos">
     <div class="todo"><label>Título del anuncio</label><input name="titulo" required minlength="3" maxlength="140" value="${val("titulo")}" placeholder="Ej.: Apartamento con vista al Ávila"></div>
     <div><label>Operación</label>${sel("operacion", { venta: "Venta", alquiler: "Alquiler" }, c.operacion)}</div>
@@ -449,19 +545,19 @@ function formCaptacion(c = {}) {
     <div><label>Puestos de estacionamiento</label><input name="estacionamientos" type="number" inputmode="numeric" min="0" value="${val("estacionamientos")}"></div>
     ${c.id ? `<div class="todo"><label>Descripción</label><textarea name="descripcion">${val("descripcion")}</textarea></div>` : `<div class="todo ayuda">La descripción comercial se redacta automáticamente; podrás editarla después.</div>`}
   </div></fieldset></section>
-  <section class="card"><fieldset><legend>Propietario <span class="privado">${I("candado")} Privado</span></legend><div class="campos">
+  ${op.sinPropietario ? "" : `<section class="card"><fieldset><legend>Propietario <span class="privado">${I("candado")} Privado</span></legend><div class="campos">
     <div><label>Nombre</label><input name="propietario_nombre" value="${val("propietario_nombre")}"></div>
     <div><label>Teléfono</label><input name="propietario_telefono" type="tel" value="${val("propietario_telefono")}"></div>
     <div><label>Correo (para enviarle informes)</label><input name="propietario_email" type="email" value="${val("propietario_email")}"></div>
     <div class="todo ayuda">${I("candado", "s")} Solo tú (asesor captador) y el administrador ven estos datos. Nunca aparecen en la landing ni en la red.</div>
-  </div></fieldset></section>
+  </div></fieldset></section>`}
   <section class="card"><fieldset><legend>Origen de la captación</legend><div class="campos">
     <div><label>¿Cómo llegó?</label>${sel("origen", { propia: "Captación propia", referida: "Referida por alguien" }, c.origen || "propia")}</div>
     <div data-ref ${c.origen === "referida" ? "" : "hidden"}><label>Referida por</label><input name="referido_por" maxlength="120" value="${val("referido_por")}" placeholder="Nombre del asesor, aliado o cliente"></div>
     <div data-ref ${c.origen === "referida" ? "" : "hidden"}><label>Comisión del referidor (%)</label><input name="referido_comision_pct" type="number" min="0" max="100" step="0.5" value="${val("referido_comision_pct")}" placeholder="Ej.: 20"></div>
   </div></fieldset></section>
   <div class="pie-form">${c.id ? `<button type="button" class="btn peligro" id="borrar">Eliminar</button><span style="flex:1"></span><a class="btn sec" href="#/c/${c.id}">Cancelar</a>` : `<a class="btn sec" href="#/captaciones">Cancelar</a>`}
-    <button class="btn laton">${c.id ? "Guardar cambios" : "Crear y añadir fotos"}</button></div></form>`;
+    <button class="btn laton">${c.id ? "Guardar cambios" : op.textoBoton || "Crear y añadir fotos"}</button></div></form>`;
 }
 
 function activarOrigen() {
@@ -476,15 +572,61 @@ function limpiarNumeros(o) {
   return o;
 }
 
-vistas.nueva = () => {
+vistas.nueva = async () => {
+  const inmo = await api("/api/inmobiliaria");
+  const plantillas = contratosDe(inmo), envioDef = inmo.contrato_envio || "firma";
+  const opcion = (t) => `<option value="${h(t.id)}">${h(t.nombre)} · ${t.dias} días</option>`;
+  const contrato = `<section class="card paso-contrato"><div class="paso-n">1</div><fieldset><legend>Contrato de servicio con el propietario</legend>
+    <p class="sutil" style="margin:2px 0 6px">Es el primer paso: fija tu comisión y protege tu trabajo. Lo preparamos con los datos de abajo.</p>
+    <div class="campos">
+      <div class="todo"><label>Plantilla</label><select name="contrato_plantilla" id="cPlant">${plantillas.map(opcion).join("")}</select>
+        <div class="ayuda">Crea o edita plantillas en <a href="#/ajustes?sec=contratos">Ajustes › Contratos</a>.</div></div>
+      <div><label>Comisión pactada (%)</label><input name="comision_pct" id="cPct" type="number" step="0.5" min="0" max="20" required></div>
+      <div><label>Vigencia (días)</label><input name="contrato_dias" id="cDias" type="number" step="15" min="15" max="730" required></div>
+      <div><label>Nombre del propietario</label><input name="propietario_nombre" required autocomplete="off"></div>
+      <div><label>Correo del propietario</label><input name="propietario_email" type="email" autocomplete="off"></div>
+      <div><label>Teléfono del propietario</label><input name="propietario_telefono" type="tel" autocomplete="off"></div>
+      <div><label>¿Cómo lo enviamos?</label><select name="contrato_envio" id="cEnvio">${Object.entries(ENVIO).map(([k, t]) => `<option value="${k}" ${k === envioDef ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="todo ayuda">${I("candado", "s")} Los datos del propietario solo los ven tú y el administrador.</div>
+    </div>
+    <div class="acciones" style="margin-top:14px"><button type="button" class="btn sec" id="cVer">${I("ojo", "s")} Ver contrato</button></div>
+  </fieldset></section><div class="paso-sep"><div class="paso-n">2</div><b>Datos del inmueble</b></div>`;
   app.innerHTML = `<a class="migas" href="#/captaciones">${I("atras", "s")} Captaciones</a>
     <div class="cabecera"><div><div class="eyebrow">Nueva captación</div><h1>Registrar inmueble</h1>
-    <p class="muted">Completa lo esencial; en el siguiente paso subirás las fotos y recibirás tu plan de contenido.</p></div></div>${formCaptacion()}`;
+    <p class="muted">Tres pasos: contrato, datos y fotos. Al terminar recibes tu video, tu landing y tu plan de contenido.</p></div></div>
+    <ol class="pasos-top"><li class="activo"><span>1</span>Contrato</li><li class="activo"><span>2</span>Inmueble</li><li><span>3</span>Fotos y contenido</li></ol>
+    <div class="nueva-grid"><div>${formCaptacion({}, { sinPropietario: true, antes: contrato, textoBoton: "Crear y enviar contrato" })}</div>
+    <aside class="ganancia" id="ganancia"></aside></div>`;
   activarOrigen();
-  $("#f").onsubmit = async (e) => {
+  const f = $("#f"), plantilla = () => plantillas.find((t) => t.id === $("#cPlant").value) || plantillas[0];
+  const fijar = () => { const t = plantilla(); $("#cPct").value = t.pct; $("#cDias").value = t.dias; };
+  const datos = () => limpiarNumeros({ ...form(f) });
+  const pintar = () => {
+    const d = datos(), t = plantilla(), pct = Number(d.comision_pct || t.pct);
+    const com = comisionDe({ ...d, comision_pct: pct }, inmo);
+    $("#ganancia").innerHTML = `<div class="g-tit">${I("dinero", "s")} Tu comisión estimada</div>
+      <div class="g-monto num">${d.precio ? h(dinero(com.asesor, d.moneda)) : "—"}</div>
+      <div class="sutil">${d.precio ? `${d.operacion === "alquiler" ? `${num(inmo.comision_alquiler_meses)} mes de alquiler` : `${num(pct)} % de ${h(dinero(d.precio, d.moneda))}`} = ${h(dinero(com.total, d.moneda))} · tu parte ${num(inmo.reparto_asesor_pct)} %` : "Escribe el precio para calcularla."}</div>
+      <ul class="g-lista"><li class="${d.propietario_nombre ? "ok" : ""}">${I("check", "s")} Contrato ${t.exclusiva ? "en exclusiva" : "sin exclusiva"} · ${num(pct)} %</li>
+        <li class="${d.titulo ? "ok" : ""}">${I("check", "s")} Datos del inmueble</li><li>${I("check", "s")} Fotos → video, landing y recorrido 3D</li></ul>
+      <p class="g-pie">${t.exclusiva ? "La exclusiva te garantiza la comisión durante la vigencia." : "Sin exclusiva: muévete rápido, otro agente puede venderlo antes."}</p>`;
+  };
+  $("#cPlant").onchange = () => { fijar(); pintar(); };
+  f.addEventListener("input", pintar);
+  $("#cVer").onclick = () => verContrato(rellenarContrato(plantilla(), datos()));
+  fijar(); pintar();
+  f.onsubmit = async (e) => {
     e.preventDefault();
-    try { const c = await api("/api/captaciones", { method: "POST", body: limpiarNumeros(form(e.target)) }); toast("Captación creada. Ahora añade las fotos."); location.hash = `#/c/${c.id}`; }
-    catch (err) { toast(err.message, true); }
+    const d = datos(), t = plantilla();
+    d.contrato_exclusiva = !!t.exclusiva; d.contrato_nombre = t.nombre;
+    for (const k of ["comision_pct", "contrato_dias"]) d[k] = Number(d[k]);
+    const texto = rellenarContrato(t, d);
+    d.contrato_estado = enviarContrato(d, texto); if (d.contrato_estado === "enviado") d.contrato_enviado = new Date().toISOString();
+    try {
+      const c = await api("/api/captaciones", { method: "POST", body: d });
+      toast(d.contrato_envio === "firma" ? "Captación creada y contrato enviado a firma digital" : d.contrato_envio === "correo" ? "Captación creada · revisa el correo y pulsa Enviar" : "Captación creada · imprime el contrato desde la ficha");
+      location.hash = `#/c/${c.id}`;
+    } catch (err) { toast(err.message, true); }
   };
 };
 
@@ -508,9 +650,53 @@ vistas.editar = async (id) => {
 };
 
 let sondeo = null;
+// Tarjeta de contrato + acelerador de motivación en la ficha de la captación.
+function tarjetaContrato(c, inmo) {
+  const com = comisionDe(c, inmo), est = c.contrato_estado;
+  const pasoActual = !est ? 0 : est === "firmado" ? 2 : 1;
+  const pend = [!c.tiene_video && "video", !c.tiene_tour && "recorrido 3D", c.estado !== "publicada" && "landing publicada"].filter(Boolean);
+  if (!est) return `<section class="card contrato-card falta"><div class="cc-izq"><span class="cc-ic">${I("alerta")}</span><div>
+      <b>Falta el contrato de servicio</b><div class="sutil">Sin contrato no hay comisión asegurada. Prepáralo en un minuto con tu plantilla.</div></div></div>
+      ${c.puede_editar !== false ? `<button class="btn laton" id="cPreparar">${I("editar", "s")} Preparar contrato</button>` : ""}</section>`;
+  return `<section class="card contrato-card"><div class="cc-grid">
+    <div><div class="cc-et">Contrato de servicio</div><div class="cc-tit">${h(c.contrato_nombre || (c.contrato_exclusiva ? "Exclusiva" : "Sin exclusiva"))}</div>
+      <ol class="cc-linea">${["Preparado", "Enviado", "Firmado"].map((t, k) => `<li class="${k <= pasoActual ? "ok" : ""}">${t}</li>`).join("")}</ol>
+      <div class="sutil">${num(c.comision_pct ?? inmo.comision_venta_pct)} % · ${c.contrato_dias || "—"} días · ${h(ENVIO[c.contrato_envio] || "")}${c.contrato_enviado ? ` · enviado el ${new Date(c.contrato_enviado).toLocaleDateString("es")}` : ""}</div>
+      <div class="acciones" style="margin-top:12px"><button class="btn sec" id="cVerC">${I("ojo", "s")} Ver contrato</button>
+        ${est !== "firmado" && c.puede_editar !== false ? `<button class="btn sec" id="cReenviar">${I("sobre", "s")} ${est === "enviado" ? "Reenviar" : "Enviar"}</button>
+        <button class="btn" id="cFirmado">${I("check", "s")} Marcar como firmado</button>` : ""}</div></div>
+    <div class="cc-motiva"><div class="cc-et">Si vendes este inmueble ganas</div><div class="cc-monto num">${c.precio ? h(dinero(com.asesor, c.moneda)) : "—"}</div>
+      <div class="sutil">${pend.length ? `Te falta: ${h(pend.join(", "))}. Cada pieza acerca la venta.` : "Todo listo: ahora a mover el contenido y agendar visitas."}</div>
+      ${pend.length ? `<a class="btn laton" href="#secPlan" data-salto>${I("rayo", "s")} Hacer la siguiente tarea</a>` : ""}</div></div></section>`;
+}
+function activarContrato(c, inmo) {
+  const plantillas = contratosDe(inmo);
+  const plantillaDe = () => plantillas.find((t) => t.id === c.contrato_plantilla) || plantillas.find((t) => !!t.exclusiva === !!c.contrato_exclusiva) || plantillas[0];
+  const guardar = async (cambios, msg) => { await api(`/api/captaciones/${c.id}`, { method: "PATCH", body: cambios }); toast(msg); vistas.detalle(c.id); };
+  $("#cVerC") && ($("#cVerC").onclick = () => verContrato(rellenarContrato(plantillaDe(), c), c.contrato_nombre));
+  $("#cReenviar") && ($("#cReenviar").onclick = () => { const e = enviarContrato({ ...c, contrato_envio: c.contrato_envio === "papel" ? "correo" : c.contrato_envio }, rellenarContrato(plantillaDe(), c));
+    guardar({ contrato_estado: e, contrato_enviado: new Date().toISOString() }, "Contrato enviado al propietario"); });
+  $("#cFirmado") && ($("#cFirmado").onclick = () => guardar({ contrato_estado: "firmado", contrato_firmado: new Date().toISOString() }, "Contrato firmado · comisión asegurada"));
+  $("#cPreparar") && ($("#cPreparar").onclick = () => {
+    const { caja, cerrar } = abrirModal(`<h2>Preparar contrato</h2><form id="fcPrep"><div class="campos">
+      <div class="todo"><label>Plantilla</label><select name="contrato_plantilla">${plantillas.map((t) => `<option value="${h(t.id)}">${h(t.nombre)}</option>`).join("")}</select></div>
+      <div><label>Nombre del propietario</label><input name="propietario_nombre" required value="${h(c.propietario_nombre || "")}"></div>
+      <div><label>Correo</label><input name="propietario_email" type="email" value="${h(c.propietario_email || "")}"></div>
+      <div class="todo"><label>¿Cómo lo enviamos?</label><select name="contrato_envio">${Object.entries(ENVIO).map(([k, t]) => `<option value="${k}" ${k === (inmo.contrato_envio || "firma") ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      </div><div class="pie-form"><button class="btn laton">Crear y enviar</button></div></form>`, "Preparar contrato");
+    caja.querySelector("#fcPrep").onsubmit = async (e) => {
+      e.preventDefault(); const d = form(e.target), t = plantillas.find((x) => x.id === d.contrato_plantilla) || plantillas[0];
+      Object.assign(d, { comision_pct: t.pct, contrato_dias: t.dias, contrato_exclusiva: !!t.exclusiva, contrato_nombre: t.nombre });
+      d.contrato_estado = enviarContrato({ ...c, ...d }, rellenarContrato(t, { ...c, ...d }));
+      if (d.contrato_estado === "enviado") d.contrato_enviado = new Date().toISOString();
+      cerrar(); guardar(d, "Contrato preparado");
+    };
+  });
+}
+
 vistas.detalle = async (id) => {
   clearTimeout(sondeo);
-  const c = await api(`/api/captaciones/${id}`);
+  const [c, inmo] = await Promise.all([api(`/api/captaciones/${id}`), api("/api/inmobiliaria")]);
   const fotos = c.media.filter((m) => m.tipo === "foto");
   const f360 = c.media.filter((m) => m.tipo === "foto360");
   const ultimo = (t) => c.jobs.find((j) => j.tipo === t);
@@ -530,6 +716,7 @@ vistas.detalle = async (id) => {
       <a class="btn sec" href="#/c/${id}/editar">${I("editar", "s")} Editar</a>` : `<span class="privado">${I("candado")} Captación de otro asesor</span>`}
       <button class="btn sec" id="preview">${I("ojo", "s")} Vista previa</button>
       ${publica ? `<button class="btn laton" id="btnCompartir">${I("compartir", "s")} Compartir</button>` : ""}</div></div>
+  ${tarjetaContrato(c, inmo)}
   <nav class="saltos"><a href="#secPlan" data-salto>${I("lista", "s")} Plan de contenido</a><a href="#secFotos" data-salto>${I("imagen", "s")} Fotos</a>
     <a href="#secVideo" data-salto>${I("video", "s")} Video automático</a><a href="#sec360" data-salto>${I("globo", "s")} 360°</a></nav>
 
@@ -686,6 +873,7 @@ vistas.detalle = async (id) => {
     else window.open(`https://wa.me/?text=${encodeURIComponent(texto + " " + urlLanding)}`, "_blank");
   });
   $("#copiar") && ($("#copiar").onclick = () => navigator.clipboard.writeText(urlLanding).then(() => toast("Enlace copiado")));
+  activarContrato(c, inmo);
   $("#preview").onclick = async () => { const r = await api(`/api/captaciones/${id}/preview`, { method: "POST" }); window.open("/inmobiliaria/demo/", "_blank"); };
   const urlLanding = ENLACES(c).landing;
   $("#btnCompartir") && ($("#btnCompartir").onclick = (e) => abrirCompartir(c, e.currentTarget));
@@ -879,6 +1067,49 @@ vistas.agenda = async (params) => {
   }));
 };
 
+// Ajustes › Contratos de servicio: plantillas de la inmobiliaria (exclusiva / sin exclusiva, %, vigencia, texto).
+function seccionContratos(inmo, editable) {
+  const lista = contratosDe(inmo), dis = editable ? "" : "disabled";
+  const fila = (t, k) => `<details class="plantilla" data-k="${k}"><summary><span class="pl-nom">${h(t.nombre)}</span>
+      <span class="pill ${t.exclusiva ? "publicada" : "reservada"}">${t.exclusiva ? "Exclusiva" : "Sin exclusiva"}</span>
+      <span class="num pl-pct">${num(t.pct)} %</span><span class="sutil">${t.dias} días</span></summary>
+    <div class="campos"><div class="todo"><label>Nombre</label><input data-c="nombre" value="${h(t.nombre)}" ${dis}></div>
+      <div><label>Modalidad</label><select data-c="exclusiva" ${dis}><option value="true" ${t.exclusiva ? "selected" : ""}>En exclusiva</option><option value="false" ${t.exclusiva ? "" : "selected"}>Sin exclusiva</option></select></div>
+      <div><label>Comisión (%)</label><input data-c="pct" type="number" step="0.5" min="0" max="20" value="${t.pct}" ${dis}></div>
+      <div><label>Vigencia (días)</label><input data-c="dias" type="number" step="15" min="15" max="730" value="${t.dias}" ${dis}></div>
+      <div class="todo"><label>Texto del contrato</label><textarea data-c="texto" rows="10" ${dis}>${h(t.texto || TEXTO_CONTRATO)}</textarea>
+        <div class="ayuda">Variables: {{propietario}} {{inmueble}} {{direccion}} {{precio}} {{porcentaje}} {{dias}} {{modalidad}} {{asesor}} {{inmobiliaria}} {{ciudad}} {{fecha}} {{operacion}}</div></div>
+      ${editable ? `<div class="todo"><button type="button" class="btn peligro" data-quitar="${k}">Eliminar plantilla</button></div>` : ""}</div></details>`;
+  return `<section class="card" id="secContratos"><div class="card-tit"><div><h2>Contratos de servicio</h2>
+    <div class="sutil">El primer paso de cada captación. Tu % pactado alimenta el cálculo de comisión de cada inmueble.</div></div>
+    ${editable ? `<button class="btn sec" id="plNueva">${I("mas", "s")} Nueva plantilla</button>` : ""}</div>
+    <div id="plLista">${lista.map(fila).join("")}</div>
+    <div class="campos" style="margin-top:6px"><div><label>Envío por defecto</label><select id="plEnvio" ${dis}>${Object.entries(ENVIO).map(([k, t]) => `<option value="${k}" ${k === (inmo.contrato_envio || "firma") ? "selected" : ""}>${t}</option>`).join("")}</select>
+      <div class="ayuda">Firma digital: el propietario firma desde el móvil, con registro de fecha e IP. Correo: se abre tu correo con el contrato listo.</div></div></div>
+    <p class="ayuda">${I("alerta", "s")} Plantillas orientativas. Revísalas con tu abogado; el contrato de arrendamiento lo sigue redactando el abogado.</p>
+    ${editable ? `<div class="pie-form"><button class="btn laton" id="plGuardar">Guardar contratos</button></div>` : ""}</section>`;
+}
+function activarContratos(inmo) {
+  if (!$("#plGuardar")) return;
+  const lista = contratosDe(inmo).map((t) => ({ ...t }));
+  const leer = () => document.querySelectorAll("#plLista .plantilla").forEach((el) => {
+    const t = lista[+el.dataset.k]; if (!t) return;
+    el.querySelectorAll("[data-c]").forEach((i) => { const k = i.dataset.c; t[k] = k === "exclusiva" ? i.value === "true" : ["pct", "dias"].includes(k) ? Number(i.value) : i.value; });
+  });
+  const enlazar = () => document.querySelectorAll("[data-quitar]").forEach((b) => (b.onclick = () => { leer(); lista.splice(+b.dataset.quitar, 1); repintar(); }));
+  const repintar = () => { const tmp = document.createElement("div"); tmp.innerHTML = seccionContratos({ ...inmo, contratos: lista }, true);
+    $("#plLista").replaceWith(tmp.querySelector("#plLista")); enlazar(); };
+  enlazar();
+  $("#plNueva").onclick = () => { leer(); lista.push({ id: "pl-" + Date.now(), nombre: "Nueva plantilla", exclusiva: true, pct: 5, dias: 180, texto: TEXTO_CONTRATO }); repintar();
+    const ult = [...document.querySelectorAll("#plLista .plantilla")].pop(); ult.open = true; ult.scrollIntoView({ block: "center" }); };
+  $("#plGuardar").onclick = async () => {
+    leer();
+    if (!lista.length || lista.some((t) => !t.nombre || !(t.pct >= 0))) return toast("Revisa nombre y % de cada plantilla", true);
+    try { await api("/api/inmobiliaria", { method: "PATCH", body: { contratos: lista, contrato_envio: $("#plEnvio").value } }); inmo.contratos = lista; toast("Contratos guardados"); }
+    catch (err) { toast(err.message, true); }
+  };
+}
+
 vistas.ajustes = async (params) => {
   yo = await api("/api/me");
   const inmo = await api("/api/inmobiliaria");
@@ -890,6 +1121,7 @@ vistas.ajustes = async (params) => {
   <section class="card"><div class="integra"><span class="avatar" style="width:52px;height:52px;font-size:1.05rem">${h(iniciales(yo.nombre))}</span>
     <div class="info"><h2>${h(yo.nombre)}</h2><div class="sutil">${h(yo.email)} · ${yo.rol === "owner" ? "Administrador" : "Agente"} · ${h(yo.inmobiliaria)}</div></div>
     <button class="btn sec" id="salir2">${I("salir", "s")} Cerrar sesión</button></div></section>
+  ${seccionContratos(inmo, yo.rol === "owner")}
   <section class="card"><div class="card-tit"><h2>Integraciones</h2></div>
     <div class="integra"><span class="logo-int">${I("calendario_ok")}</span>
     <div class="info"><b>Google Calendar</b><div class="sutil">${yo.google_conectado ? "Conectado. Las visitas se crean, actualizan y cancelan en tu calendario." : "Sincroniza automáticamente tus visitas con tu calendario."}</div></div>
@@ -911,6 +1143,8 @@ vistas.ajustes = async (params) => {
     <div><label>Correo</label><input name="email" type="email" required></div><div><label>Contraseña inicial</label><input name="password" type="password" minlength="8" required></div>
     </div><div class="pie-form"><button class="btn laton">Crear agente</button></div></form></section>` : ""}
   </div>`;
+  activarContratos(inmo);
+  if (params.get("sec") === "contratos") $("#secContratos")?.scrollIntoView({ block: "start" });
   $("#salir2").onclick = salir;
   $("#gOn") && ($("#gOn").onclick = async () => {
     try { location.href = (await api("/api/google/connect")).url; } catch (err) { toast(err.message, true); }
