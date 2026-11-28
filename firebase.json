@@ -57,6 +57,24 @@
               "value": "strict-origin-when-cross-origin"
             }
           ]
+        },
+        {
+          "source": "/l/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/inmobiliaria/l/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
         }
       ],
       "rewrites": [
@@ -121,6 +139,24 @@
             {
               "key": "Referrer-Policy",
               "value": "strict-origin-when-cross-origin"
+            }
+          ]
+        },
+        {
+          "source": "/l/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/inmobiliaria/l/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
             }
           ]
         }

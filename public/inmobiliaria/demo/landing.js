@@ -267,4 +267,6 @@
   addEventListener("resize", () => { medir(); pedir(); });
   cuadro();
   requestAnimationFrame(() => document.body.classList.add("listo"));
+  /* Enlaces del menú a secciones ocultas (sin video o sin recorrido): se quitan para no llevar a ninguna parte. */
+  $$('a[href^="#"]').forEach((a) => { const t = document.querySelector(a.getAttribute("href")); if (t && t.hidden) a.remove(); });
 })();
