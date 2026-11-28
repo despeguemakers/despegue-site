@@ -206,4 +206,4 @@ export const procesarVideo = onCall({ timeoutSeconds: 540, memory: '4GiB', cpu: 
 export const stripeWebhook = onRequest({ timeoutSeconds: 30 }, N.webhookStripe);
 export const alNuevoInteresado = onDocumentCreated({ document: 'inmobiliarias/{tid}/inmuebles/{iid}/interesados/{id}' }, N.alNuevoInteresado);
 export const alNuevaVisita = onDocumentCreated({ document: 'inmobiliarias/{tid}/visitas/{id}' }, N.alNuevaVisita);
-export const informeSemanal = onSchedule({ schedule: 'every monday 09:30', timeZone: 'Europe/Madrid', timeoutSeconds: 540 }, N.informesSemanales);
+export const informeSemanal = onSchedule({ region: 'europe-west1', schedule: 'every monday 09:30', timeZone: 'Europe/Madrid', timeoutSeconds: 540 }, N.informesSemanales);
