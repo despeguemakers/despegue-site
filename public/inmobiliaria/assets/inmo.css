@@ -275,6 +275,8 @@ em{font-style:italic;color:var(--champan)}
 .plan.destacado{background:linear-gradient(170deg,rgba(201,164,92,.16),rgba(30,48,94,.4));border-color:rgba(227,197,143,.45);transform:translateY(-12px)}
 .planes-grid.dos{grid-template-columns:repeat(2,minmax(0,1fr));max-width:920px;margin-inline:auto}
 .plan .btn.grande{width:100%}
+.p-precio small{font:500 13px var(--sans);color:var(--suave);letter-spacing:.02em;margin-left:4px;vertical-align:middle}
+.p-precio .p-alt{display:block;margin-top:8px;font:400 13.5px var(--sans);color:var(--suave)}
 .plan li strong{color:var(--texto,#fff);font-weight:600}
 .planes-nota{text-align:center;margin-top:34px;color:var(--suave);font-size:14px}
 .planes-nota a{color:var(--champan);text-decoration:underline;text-underline-offset:3px}

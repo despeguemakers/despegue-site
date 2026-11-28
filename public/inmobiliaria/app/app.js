@@ -899,7 +899,7 @@ vistas.ajustes = async (params) => {
     <div><label>Comisión de alquiler (meses)</label><input name="comision_alquiler_meses" type="number" step="0.5" min="0" value="${Number(inmo.comision_alquiler_meses)}"></div>
     <div><label>Parte del asesor (%)</label><input name="reparto_asesor_pct" type="number" step="5" min="0" max="100" value="${Number(inmo.reparto_asesor_pct)}"></div>
     <div><label>Prefijo de códigos</label><input name="prefijo" maxlength="3" pattern="[A-Z]{3}" value="${h(inmo.prefijo || "")}" style="text-transform:uppercase"></div>
-    <div class="dos"><label>Email marketing (US$30/mes)</label><select name="plan_email"><option value="true" ${inmo.plan_email ? "selected" : ""}>Activo</option>
+    <div class="dos"><label>Email marketing (complemento)</label><select name="plan_email"><option value="true" ${inmo.plan_email ? "selected" : ""}>Activo</option>
       <option value="false" ${inmo.plan_email ? "" : "selected"}>Inactivo</option></select></div>
     </div><div class="ayuda">El prefijo solo afecta a los inmuebles nuevos. Ej.: ${h(inmo.prefijo || "ABC")}-${String(new Date().getFullYear()).slice(2)}-00001</div>
     <div class="pie-form"><button class="btn laton">Guardar</button></div></form></section>
@@ -1018,7 +1018,7 @@ vistas.email = async (params) => {
   const ESTADO_E = { pendiente: "Programado", enviando: "Enviando", enviado: "Enviado", error: "Error", cancelado: "Cancelado" };
   app.innerHTML = `<div class="cabecera"><div><div class="eyebrow">Crecimiento</div><h1>Email marketing</h1>
     <p class="muted">Correos ya redactados para cada momento de la venta. Tú solo eliges, ajustas y envías.</p></div></div>
-  ${inmo.plan_email ? "" : `<section class="card upsell"><div><span class="eyebrow">Plan Email marketing · US$30/mes</span><h2>Haz seguimiento automático a cada cliente</h2>
+  ${inmo.plan_email ? "" : `<section class="card upsell"><div><span class="eyebrow">Complemento · Email marketing</span><h2>Haz seguimiento automático a cada cliente</h2>
     <ul class="lista-check"><li>${I("check")} Plantillas redactadas para captar, presentar inmuebles y reactivar indecisos</li>
     <li>${I("check")} Recordatorio 24 h antes de cada visita y seguimiento automático después</li>
     <li>${I("check")} El cliente envía su oferta desde el correo; llega a ti y a gerencia para aprobar</li>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Bienvenido a Despegue Inmobiliario · Suscripción confirmada</title>
+<title>Bienvenido a Despegue Inmobiliario · Prueba activada</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#070D1F">
 <link rel="icon" href="/assets/home/favicon-48.png" type="image/png">
@@ -30,9 +30,9 @@
 <main class="bv">
   <div class="bv-caja">
     <a class="logo" href="/inmobiliaria/"><img src="/assets/home/logo-96.png" alt="" width="36" height="36"><span><b>Despegue</b><small>Inmobiliario</small></span></a>
-    <span class="etiqueta">Suscripción confirmada</span>
+    <span class="etiqueta">Prueba de 14 días activada</span>
     <h1>Bienvenido a bordo. <em>Tu próxima venta empieza hoy.</em></h1>
-    <p>Gracias por confiar en Despegue Inmobiliario. Stripe te ha enviado el recibo al correo de la compra.</p>
+    <p>Gracias por confiar en Despegue Inmobiliario. Tu prueba gratuita ya está en marcha: no se cobra nada durante 14 días y puedes cancelar cuando quieras. Stripe te envía la confirmación al correo de la compra.</p>
     <div class="bv-plan" id="plan">Suscripción activa</div>
     <ol>
       <li><b>Activamos tu cuenta</b> y te escribimos al correo de la compra con tu acceso en menos de 24 horas.</li>
@@ -48,7 +48,7 @@
 <script>
   // Stripe devuelve aquí al cliente: ?plan=asesor|agencia&sesion=cs_...
   var q = new URLSearchParams(location.search), plan = q.get("plan");
-  var nombres = { asesor: "Plan Asesor · 80 € / mes", agencia: "Plan Agencia · 500 € / mes" };
+  var nombres = { asesor: "Plan Asesor · 80 € / mes + IVA", agencia: "Plan Agencia · 500 € / mes + IVA" };
   if (nombres[plan]) document.getElementById("plan").textContent = nombres[plan];
   if (plan === "agencia") document.getElementById("paso-marca").innerHTML = "<b>Prepara tu marca</b>: logo, el dominio que quieres usar (p. ej. propiedades.tuagencia.com) y la lista de asesores a invitar.";
 </script>
