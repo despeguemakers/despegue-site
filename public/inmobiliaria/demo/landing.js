@@ -143,7 +143,14 @@
   if (D.tour) {
     $("#tour").hidden = false;
     $("#cubre360").style.backgroundImage = `url("${(E[1] || E[0] || {}).foto || ""}")`;
-    $("#abrir360").onclick = () => { $("#iframe360").src = D.tour; $("#cubre360").remove(); };
+    // En móvil el recorrido se abre a pantalla completa (incrustado bloquearía el desplazamiento de la página).
+    // En escritorio se incrusta en modo «embed»: no captura la rueda hasta que el usuario interactúa.
+    const propio = D.tour.startsWith("/") || D.tour.includes(location.host);
+    $("#abrir360").onclick = () => {
+      if (matchMedia("(pointer: coarse)").matches || innerWidth < 820) { location.href = D.tour; return; }
+      $("#iframe360").src = propio ? D.tour + (D.tour.includes("?") ? "&" : "?") + "embed=1" : D.tour;
+      $("#cubre360").remove();
+    };
     $("#tourCompleto").href = D.tour;
   } else $('[data-si="tour"]').hidden = true;
 

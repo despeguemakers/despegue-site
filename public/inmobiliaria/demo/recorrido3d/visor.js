@@ -16,6 +16,10 @@
   const movil = tactil || Math.min(screen.width, screen.height) < 760;
   const BASE = "media/";
   const NX = movil ? 192 : 288, NY = NX / 2;
+  const params = new URLSearchParams(location.search);
+  const embebido = params.has("embed") || window.top !== window;   // dentro de la landing
+  let activo = !embebido, perdido = false;
+  const MAX_CACHE = movil ? 3 : 4;                                // ambientes en memoria de la GPU
 
   let M, A = {}, orden = [], actual, gl, prog, cv, sinGL = false;
   const cache = new Map();
@@ -51,6 +55,11 @@
     prog.mvp = gl.getUniformLocation(prog, "mvp"); prog.a = gl.getUniformLocation(prog, "a"); prog.expo = gl.getUniformLocation(prog, "expo");
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.getExtension("OES_element_index_uint");
+    if (!cv.__escucha) {
+      cv.__escucha = true;
+      cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); perdido = true; trans = null; });
+      cv.addEventListener("webglcontextrestored", async () => { cache.clear(); iniciarGL(); await usar(actual); perdido = false; precargar(actual); });
+    }
     prog.aniso = gl.getExtension("EXT_texture_filter_anisotropic") || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
     return true;
   }
@@ -109,13 +118,27 @@
 
   /* ---------------- cámara ---------------- */
   // Mirada final = mirada base + desplazamiento por el ratón; posición = paso del usuario + paralaje del ratón.
+  function limitar(c, id = actual) {
+    const L = A[id]?.limites; if (!L) return c;
+    const asp = innerWidth / innerHeight, medV = ((movil && asp < 1 ? 84 : 72) / 2) * RAD, medH = Math.atan(Math.tan(medV) * asp);
+    if (L.yaw) {
+      const a = L.yaw[0] * RAD, b = L.yaw[1] * RAD, centro = (a + b) / 2, holgura = Math.max(0, (b - a) / 2 - medH * .75);
+      const d = angDif(c.yaw, centro); if (Math.abs(d) > holgura) c.yaw = centro + Math.sign(d) * holgura;
+    }
+    if (L.pitch) {
+      let lo = L.pitch[0] * RAD + medV * .7, hi = L.pitch[1] * RAD - medV * .7;
+      if (lo > hi) lo = hi = (lo + hi) / 2;
+      c.pitch = clamp(c.pitch, lo, hi);
+    }
+    return c;
+  }
   function camaraFinal(base, conRaton = true) {
     const t = performance.now() / 1000, f = conRaton ? 1 : 0, deriva = reducido ? 0 : 1;
     const yaw = base.yaw + (hov.sx * .32 + Math.sin(t * .21) * .012 * deriva) * f;
     const pitch = clamp(base.pitch - (hov.sy * .2 - Math.sin(t * .17) * .008 * deriva) * f, -1.35, 1.35);
     const rx = Math.cos(base.yaw), rz = Math.sin(base.yaw);           // eje derecho de la mirada base
     const lado = hov.sx * .16 * f, alto = -hov.sy * .12 * f + Math.max(0, -hov.sy - .4) * .18 * f;
-    return { yaw, pitch, x: base.x + rx * lado, y: base.y + alto, z: base.z + rz * lado, zoom: base.zoom, expo: base.expo };
+    return limitar({ yaw, pitch, x: base.x + rx * lado, y: base.y + alto, z: base.z + rz * lado, zoom: base.zoom, expo: base.expo });
   }
 
   function mover(dt) {
@@ -126,6 +149,7 @@
     cam.vy = lerp(cam.vy, giro * 1.05, .12); cam.yaw += cam.vy * dt;
     if (hov.activo && !arrastre && !tactil && Math.abs(hov.x) > .78 && !auto) cam.yaw += Math.sign(hov.x) * (Math.abs(hov.x) - .78) * 2.2 * dt; // giro continuo al acercarse al borde
     if (!arrastre) { cam.yaw += cam.vp * dt; cam.vp *= Math.pow(.04, dt); }                                          // inercia del arrastre
+    limitar(cam);
     if (avance) intentarAvanzar(avance * 1.1 * dt, m);
     else empujeW = Math.max(0, empujeW - dt * 2);
   }
@@ -134,7 +158,7 @@
     const nx = cam.x + fx * paso, nz = cam.z + fz * paso, r = Math.hypot(nx, nz);
     const limite = Math.min(1.1, m.hacia(Math.atan2(nx, -nz)) * .5);
     if (r <= limite || paso < 0 && r < Math.hypot(cam.x, cam.z)) { cam.x = nx; cam.z = nz; empujeW = 0; return; }
-    if (paso > 0) { empujeW += Math.abs(paso) * 3; if (empujeW > .45) { empujeW = 0; const s = salidaEnVista(); s ? irA(s.a, s) : aviso("Gira hacia una puerta o usa ‹ › para cambiar de ambiente"); } }
+    if (paso > 0) { empujeW += Math.abs(paso) * 3; if (empujeW > .45) { empujeW = 0; const s = salidaEnVista(); if (s) irA(s.a, s); else if (!(A[actual].salidas || []).length) irA(orden[(orden.indexOf(actual) + 1) % orden.length]); else aviso("Gira hacia una puerta o usa ‹ › para cambiar de ambiente"); } }
   }
   function salidaEnVista(margen = 34) {
     const yaw = camaraFinal(cam).yaw;
@@ -150,14 +174,14 @@
     hov.sx = lerp(hov.sx, hov.x, 1 - Math.pow(.0009, dt)); hov.sy = lerp(hov.sy, hov.y, 1 - Math.pow(.0009, dt));
     if (!trans) mover(dt);
     if (auto && !trans) { cam.yaw += .32 * dt; cam.pitch = lerp(cam.pitch, Math.sin(now / 5200) * .1, .02); }
-    if (!sinGL) {
+    if (!sinGL && !perdido) {
       const pr = Math.min(devicePixelRatio || 1, movil ? 2 : 1.75);
       const w = Math.round(cv.clientWidth * pr), h = Math.round(cv.clientHeight * pr);
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       gl.viewport(0, 0, w, h); gl.clearColor(.03, .035, .045, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       if (trans) pintarTransicion(now);
       else { const m = cache.get(actual)?.__v; if (m) dibujar(m, camaraFinal(cam), 1); }
-    } else pintar2d();
+    } else if (sinGL) pintar2d();
     pista();
     requestAnimationFrame(cuadro);
   }
@@ -189,11 +213,20 @@
     if (fade > 0) dibujar(T.mB, camaraFinal(cB, false), fade);
     if (p >= 1) {
       Object.assign(cam, { yaw: T.entrada, pitch: 0, x: 0, y: 0, z: 0, vy: 0, vp: 0 });
-      actual = T.id; trans = null; $("#escena").classList.remove("viajando");
-      pintarUI(); precargar(actual);
+      actual = T.id; limitar(cam); trans = null; $("#escena").classList.remove("viajando");
+      pintarUI(); precargar(actual); podar();
     }
   }
-  async function usar(id) { const m = await preparar(id); cache.get(id).__v = m; return m; }
+  async function usar(id) { const m = await preparar(id); if (cache.has(id)) { cache.get(id).__v = m; cache.get(id).__t = performance.now(); } return m; }
+  function podar() {
+    if (sinGL || cache.size <= MAX_CACHE) return;
+    const vivos = new Set([actual, ...(A[actual].salidas || []).map((s) => s.a), orden[(orden.indexOf(actual) + 1) % orden.length]]);
+    const resto = [...cache.entries()].filter(([id, p]) => !vivos.has(id) && p.__v).sort((a, b) => a[1].__t - b[1].__t);
+    while (cache.size > MAX_CACHE && resto.length) {
+      const [id, p] = resto.shift(), m = p.__v;
+      gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); gl.deleteTexture(m.tex); cache.delete(id);
+    }
+  }
   const precargar = (id) => { const v = new Set((A[id].salidas || []).map((s) => s.a)); const i = orden.indexOf(id); v.add(orden[(i + 1) % orden.length]); v.add(orden[(i - 1 + orden.length) % orden.length]); v.forEach((x) => usar(x).catch(() => {})); };
 
   /* ---------------- interfaz ---------------- */
@@ -201,6 +234,7 @@
   function pintarUI() {
     const a = A[actual], md = a.medidas || {};
     $("#nombre").textContent = a.nombre;
+    $("#titulo-escena").classList.toggle("largo", a.nombre.length > 18);
     $("#medidas").textContent = M.mostrar_medidas && md.ancho ? `≈ ${fmt(md.ancho)} × ${fmt(md.largo)} m${md.alto ? ` · ${fmt(md.alto)} m de altura` : ""}` : "";
     $("#indice").textContent = `${String(orden.indexOf(actual) + 1).padStart(2, "0")} / ${String(orden.length).padStart(2, "0")}`;
     document.querySelectorAll("#ambientes button").forEach((b) => { const on = b.dataset.id === actual; b.classList.toggle("on", on); if (on) b.scrollIntoView({ block: "nearest", inline: "center", behavior: reducido ? "auto" : "smooth" }); });
@@ -273,10 +307,10 @@
         cam.yaw -= dx * k; cam.pitch = clamp(cam.pitch + dy * k, -1.2, 1.2); cam.vp = -dx * k / Math.max(.008, (performance.now() - arrastre.t) / 1000) * .35; arrastre.t = performance.now();
       }
     });
-    esc.addEventListener("pointerdown", (e) => { if (e.button > 0) return; arrastre = { x: e.clientX, y: e.clientY, t: performance.now() }; esc.setPointerCapture?.(e.pointerId); esc.classList.add("arrastrando"); cerrarAyuda(); if (auto) automatico(); });
+    esc.addEventListener("pointerdown", (e) => { if (e.button > 0) return; activo = true; arrastre = { x: e.clientX, y: e.clientY, t: performance.now() }; esc.setPointerCapture?.(e.pointerId); esc.classList.add("arrastrando"); cerrarAyuda(); if (auto) automatico(); });
     addEventListener("pointerup", () => { arrastre = null; esc.classList.remove("arrastrando"); });
     document.addEventListener("mouseleave", () => { hov.x = 0; hov.y = 0; hov.activo = false; });
-    esc.addEventListener("wheel", (e) => { e.preventDefault(); cerrarAyuda(); const m = cache.get(actual)?.__v; if (m && !trans) intentarAvanzar(-e.deltaY * .0016, m); }, { passive: false });
+    esc.addEventListener("wheel", (e) => { if (!activo) return; e.preventDefault(); cerrarAyuda(); const m = cache.get(actual)?.__v; if (m && !trans) intentarAvanzar(-e.deltaY * .0016, m); }, { passive: false });
     // pellizco en móvil = avanzar / retroceder
     let pinza = null;
     esc.addEventListener("touchstart", (e) => { if (e.touches.length === 2) { pinza = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); arrastre = null; } }, { passive: true });
@@ -300,7 +334,10 @@
     $("#btnAyuda").onclick = () => { ayudaVista = false; $("#ayuda").classList.remove("fuera"); };
     $("#ayuda").onclick = cerrarAyuda;
   }
-  const pantalla = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}));
+  const pantalla = () => {
+    if (embebido) { const u = new URL(location.href); u.searchParams.delete("embed"); window.open(u.href, "_blank", "noopener"); return; }
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
+  };
 
   /* ---------------- arranque ---------------- */
   async function iniciar() {
@@ -312,6 +349,7 @@
     $("#propiedad").textContent = M.titulo; $("#zona").textContent = M.subtitulo || "";
     document.title = `${M.titulo} · Recorrido inmersivo`;
     $("#ambientes").innerHTML = orden.map((id, i) => `<button type="button" data-id="${id}"><i>${String(i + 1).padStart(2, "0")}</i>${A[id].nombre}</button>`).join("");
+    if (embebido) { document.body.classList.add("embebido"); ayudaVista = true; $("#ayuda").classList.add("fuera"); }
     if (tactil) {
       document.body.classList.add("tactil");
       const li = document.querySelectorAll(".ayuda li");
@@ -321,12 +359,12 @@
     }
     entradas();
     await usar(actual);
-    cam.yaw = (A[actual].yaw_inicial || 0) * RAD;
+    cam.yaw = (A[actual].yaw_inicial || 0) * RAD; limitar(cam);
     pintarUI(); precargar(actual);
     try { if (localStorage.getItem("dsp-r3d-ayuda")) { ayudaVista = true; $("#ayuda").classList.add("fuera"); } } catch {}
     $("#cargando").classList.add("fuera");
     requestAnimationFrame((t) => { ultimoT = t; cuadro(t); });
-    if (new URLSearchParams(location.search).has("auto")) automatico();
+    if (params.has("auto")) automatico();
   }
   iniciar().catch((e) => { console.error(e); $("#cargando p").textContent = "No se pudo cargar el recorrido."; });
 })();
