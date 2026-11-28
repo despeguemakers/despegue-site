@@ -432,7 +432,7 @@ VV.inmueble = (q, id) => {
      <p class="sub">${x.exclusiva ? 'Exclusiva' : 'Sin exclusiva'} · ${x.operacion === 'alquiler' ? '1 mes de renta' : x.pct + ' %'} · parte del asesor ${Math.round(reparto() * 100)} %</p>
      <div style="margin-top:16px">${pista(x.etapa, true)}</div>
      <div class="acciones-ficha">${puedeEditar ? `<button class="btn prim mini" id="subirF">${I('foto')} Subir fotos</button>` : ''}${x.landing?.publicada ? `<a class="btn oro mini" href="${urlLanding(x)}" target="_blank" rel="noopener">${I('web')} Ver landing</a>` : puedeEditar ? `<button class="btn oro mini" id="publicarL">${I('web')} Publicar landing</button>` : ''}</div>
-     <div class="mini-kpis">${[['Vistas', x.metricas?.vistas || 0], ['Interesados', ints.length], ['Visitas', x.metricas?.visitas || 0], ['Ofertas', x.metricas?.ofertas || 0]].map(k => `<div><b>${k[1].toLocaleString('es-ES')}</b><small>${k[0]}</small></div>`).join('')}</div></div>
+     <div class="mini-kpis">${[['Vistas', x.metricas?.vistas || 0], ['Interesados', ints.length], ['Visitas', ints.filter(d => /Visita/.test(d.estado)).length], ['Ofertas', ints.filter(d => d.oferta || d.estado === 'Oferta').length]].map(k => `<div><b>${k[1].toLocaleString('es-ES')}</b><small>${k[0]}</small></div>`).join('')}</div></div>
    </div>
    <nav class="pestanas" aria-label="Secciones del inmueble">${PESTANAS.map(p => `<a href="#/inmueble/${id}?t=${p[0]}" class="${tab === p[0] ? 'on' : ''}" ${tab === p[0] ? 'aria-current="page"' : ''}>${p[1]}${p[0] === 'tareas' && pendT ? `<b>${pendT}</b>` : p[0] === 'int' && ints.length ? `<b>${ints.length}</b>` : p[0] === 'videos' ? `<b>${faqHechas}/15</b>` : p[0] === 'fotos' ? `<b>${(S.fotos[id] || []).length}</b>` : ''}</a>`).join('')}</nav>`;
   let c = '';
@@ -466,7 +466,7 @@ VV.inmueble = (q, id) => {
      <div class="biblio">${vids.map(v => tarjetaVideo(v, x)).join('') || '<p class="sub">Todavía no hay videos. Empieza por un recorrido de 30 segundos.</p>'}</div></div>
     <div class="tarjeta como"><h2>Cómo funciona el video</h2>${pasosVideo()}</div></div></div>`; }
   if (tab === 'int') c = `<div class="rejilla dos-col"><div class="tarjeta"><div class="fila entre" style="flex-wrap:wrap;gap:10px"><div><h2>Interesados</h2><small class="tenue">El seguimiento sale por tu WhatsApp, con un toque.</small></div><button class="btn prim mini" id="nuevoInt">${I('mas')} Añadir</button></div>
-    ${ints.length ? ints.map((d, i) => `<div class="lead int"><span class="avatar">${esc(d.nombre.split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div class="tx"><b>${esc(d.nombre)}</b> <span class="chip ${d.estado === 'Nuevo' ? 'mal' : d.estado === 'Oferta' ? 'oro' : ''}">${esc(d.estado)}</span><small>${esc(d.origen || '')}${d.telefono ? ' · ' + esc(d.telefono) : ''}</small>${d.nota ? `<small class="nota">${esc(d.nota)}</small>` : ''}</div><button class="btn prim mini" data-seg="${i}">${I('wa')} Seguimiento</button></div>`).join('')
+    ${ints.length ? ints.map((d, i) => `<div class="lead int"><span class="avatar">${esc(d.nombre.split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div class="tx"><b>${esc(d.nombre)}</b> <span class="chip ${d.estado === 'Nuevo' ? 'mal' : d.estado === 'Oferta' ? 'oro' : ''}">${esc(d.estado)}</span><small>${esc(d.origen || '')}${d.interes ? ' · quiere ' + esc(d.interes === 'info' ? 'más información' : d.interes === 'oferta' ? 'ofertar' : 'visitarlo') : ''}${d.telefono ? ' · ' + esc(d.telefono) : ''}</small>${d.oferta ? `<small class="nota"><b>Oferta: ${eur(d.oferta, x.moneda)}</b></small>` : ''}${d.nota || d.mensaje ? `<small class="nota">${esc(d.nota || d.mensaje)}</small>` : ''}</div><button class="btn prim mini" data-seg="${i}">${I('wa')} Seguimiento</button></div>`).join('')
     : `<p class="sub" style="margin-top:12px">Aún no hay interesados. Añádelos cuando te escriban por portales, redes o la landing, y aquí tendrás su seguimiento.</p>`}</div>
    <div class="tarjeta"><h2>Plantillas de seguimiento</h2><small class="tenue">Cuándo usar cada una.</small><ul class="cola">${SEGUIMIENTO.map(s => `<li><span class="num">${I('wa')}</span><div class="tx"><b>${s[0]}</b><small>${esc(rellenar(s[1], x, '[nombre]')).slice(0, 90)}…</small></div></li>`).join('')}</ul></div></div>`;
   if (tab === 'prop') c = `<div class="rejilla dos-col"><div class="rejilla" style="align-content:start">
@@ -492,7 +492,7 @@ VV.inmueble.activar = (q, id) => {
   const x = inmDe(id); if (!x) return;
   document.querySelectorAll('#check .c').forEach(b => b.onclick = async () => { const pasos = x.pasos.map((p, i) => i === +b.dataset.i ? { ...p, hecho: !p.hecho } : p); b.disabled = true; try { await guardarPasos(x, pasos); } catch (e) { aviso('No se pudo guardar'); b.disabled = false; } });
   document.querySelectorAll('[data-paso]').forEach(b => b.onclick = async () => { b.disabled = true; await marcarPaso(x, b.dataset.paso).catch(() => aviso('No se pudo guardar')); aviso('Tarea hecha'); });
-  document.querySelectorAll('[data-disp]').forEach(b => b.onclick = async () => { await fs.updateDoc(refInm(id), { disponibilidad: b.dataset.disp, actualizado: fs.serverTimestamp() }); aviso(`${x.titulo}: ${b.dataset.disp}`); });
+  document.querySelectorAll('[data-disp]').forEach(b => b.onclick = async () => { const d = b.dataset.disp; await fs.updateDoc(refInm(id), { disponibilidad: d, actualizado: fs.serverTimestamp() }); if (x.landing?.publicada) await fs.updateDoc(fs.doc(db, 'publico', x.landing.slug), { disponibilidad: d, actualizado: fs.serverTimestamp() }).catch(() => {}); aviso(`${x.titulo}: ${d}${x.landing?.publicada ? ' · landing actualizada' : ''}`); });
   document.querySelectorAll('[data-grabar]').forEach(b => b.onclick = () => hojaGrabar(x, +b.dataset.grabar));
   const gs = $('#grabarSig'); if (gs) gs.onclick = () => { const h = new Set((S.videos[id] || []).map(v => v.faq)); const i = FAQ.findIndex((_, k) => !h.has(k)); if (i < 0) aviso('¡Reto completado!'); else hojaGrabar(x, i); };
   const sv = $('#subirV'); if (sv) sv.onclick = () => hojaSubirVideo(id);
@@ -601,8 +601,6 @@ function hojaSeguimiento(x, d) {
   h => { const pl = h.querySelector('#pl'), tx = h.querySelector('#txt'), wa = h.querySelector('#wa'), est = h.querySelector('#est');
     const set = () => { tx.value = rellenar(SEGUIMIENTO[+pl.value][1], x, d.nombre.split(' ')[0]); wa.href = waLink(tx.value, d.telefono); }; set(); pl.onchange = set; tx.oninput = () => wa.href = waLink(tx.value, d.telefono);
     const guardarEstado = async nuevo => { if (nuevo === d.estado) return; const bt = fs.writeBatch(db); bt.update(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'interesados', d.id), { estado: nuevo, ultimo: fs.serverTimestamp() });
-      if (nuevo === 'Visita hecha') bt.update(refInm(x.id), { 'metricas.visitas': fs.increment(1) });
-      if (nuevo === 'Oferta') bt.update(refInm(x.id), { 'metricas.ofertas': fs.increment(1) });
       await bt.commit(); };
     est.onchange = () => guardarEstado(est.value).then(() => aviso('Estado actualizado'));
     wa.onclick = () => { if (d.estado === 'Nuevo' && est.value === 'Nuevo') guardarEstado('Contactado'); setTimeout(cerrarHoja, 300); }; });
