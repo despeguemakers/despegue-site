@@ -1,0 +1,64 @@
+rules_version = '2';
+// Seguridad multiinquilino: cada inmobiliaria solo ve lo suyo.
+// Los datos del propietario viven en /privado y solo los ven el asesor captador y los administradores.
+// El plan de pago no lo puede tocar ningún cliente: lo cambiará el webhook de Stripe con credenciales de servidor.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function autenticado() { return request.auth != null; }
+    function ruta(tid) { return /databases/$(db)/documents/inmobiliarias/$(tid); }
+    function miembroDoc(tid) { return /databases/$(db)/documents/inmobiliarias/$(tid)/miembros/$(request.auth.uid); }
+    function miembro(tid) { return autenticado() && exists(miembroDoc(tid)); }
+    function admin(tid) { return miembro(tid) && get(miembroDoc(tid)).data.rol == 'admin'; }
+
+    match /usuarios/{uid} {
+      allow read: if autenticado() && request.auth.uid == uid;
+      // Alta en la misma escritura por lotes que crea la inmobiliaria (getAfter).
+      allow create: if autenticado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tid', 'nombre', 'email', 'creado', 'meta'])
+        && getAfter(/databases/$(db)/documents/inmobiliarias/$(request.resource.data.tid)).data.propietario == uid;
+      allow update: if autenticado() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['meta', 'nombre']);
+      allow delete: if false;
+    }
+
+    match /inmobiliarias/{tid} {
+      allow read: if miembro(tid);
+      allow create: if autenticado()
+        && request.resource.data.keys().hasOnly(['nombre', 'propietario', 'plan', 'creada', 'reparto', 'tipo'])
+        && request.resource.data.propietario == request.auth.uid
+        && request.resource.data.plan == 'prueba'
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 1 && request.resource.data.nombre.size() < 81
+        && getAfter(/databases/$(db)/documents/inmobiliarias/$(tid)/miembros/$(request.auth.uid)).data.rol == 'admin';
+      allow update: if admin(tid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'reparto', 'contratos', 'contrato_envio', 'marca']);
+      allow delete: if false;
+
+      match /miembros/{uid} {
+        allow read: if miembro(tid);
+        allow create: if autenticado() && uid == request.auth.uid
+          && request.resource.data.rol == 'admin'
+          && request.resource.data.keys().hasOnly(['rol', 'nombre', 'email', 'desde'])
+          && getAfter(ruta(tid)).data.propietario == request.auth.uid;
+        allow update, delete: if admin(tid) && uid != request.auth.uid;
+      }
+
+      match /inmuebles/{iid} {
+        function inmueble() { return get(/databases/$(db)/documents/inmobiliarias/$(tid)/inmuebles/$(iid)); }
+        function esCaptador() { return inmueble().data.asesor == request.auth.uid; }
+
+        allow read: if miembro(tid);
+        allow create: if miembro(tid) && request.resource.data.asesor == request.auth.uid;
+        allow update: if miembro(tid) && (resource.data.asesor == request.auth.uid || admin(tid))
+          && request.resource.data.asesor == resource.data.asesor;
+        allow delete: if admin(tid) || (miembro(tid) && resource.data.asesor == request.auth.uid);
+
+        match /privado/{doc} {
+          allow read, write: if miembro(tid) && (esCaptador() || admin(tid));
+        }
+        match /{sub}/{id} {
+          allow read, write: if miembro(tid) && sub in ['videos', 'fotos', 'interesados', 'tareas', 'actividad'];
+        }
+      }
+    }
+  }
+}

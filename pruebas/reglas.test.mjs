@@ -1,0 +1,71 @@
+// Pruebas de aislamiento multiinquilino. Se ejecutan contra los emuladores de Firestore y Storage:
+//   npx firebase emulators:exec --only firestore,storage --project demo-despegue "node pruebas/reglas.test.mjs"
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { doc, setDoc, getDoc, updateDoc, writeBatch, collection, getDocs } from 'firebase/firestore';
+import { ref, uploadBytes, getBytes } from 'firebase/storage';
+
+const env = await initializeTestEnvironment({
+  projectId: 'demo-despegue',
+  firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+  storage: { rules: readFileSync('storage.rules', 'utf8'), host: '127.0.0.1', port: 9199 },
+});
+let ok = 0;
+const caso = async (nombre, fn) => { try { await fn(); ok++; console.log('  ✓', nombre); } catch (e) { console.error('  ✗', nombre, '\n', e); process.exitCode = 1; } };
+
+// Alta de una inmobiliaria tal como la hace la app: un solo lote atómico.
+async function alta(db, uid, tid, nombre) {
+  const b = writeBatch(db);
+  b.set(doc(db, 'inmobiliarias', tid), { nombre, propietario: uid, plan: 'prueba', creada: 1, reparto: 50, tipo: 'agencia' });
+  b.set(doc(db, 'inmobiliarias', tid, 'miembros', uid), { rol: 'admin', nombre, email: uid + '@x.es', desde: 1 });
+  b.set(doc(db, 'usuarios', uid), { tid, nombre, email: uid + '@x.es', creado: 1, meta: 6000 });
+  await b.commit();
+}
+const A = env.authenticatedContext('ana').firestore();
+const B = env.authenticatedContext('beto').firestore();
+const anon = env.unauthenticatedContext().firestore();
+
+console.log('Firestore');
+await caso('Ana da de alta su inmobiliaria', () => assertSucceeds(alta(A, 'ana', 'tA', 'Inmo Ana')));
+await caso('Beto da de alta la suya', () => assertSucceeds(alta(B, 'beto', 'tB', 'Inmo Beto')));
+await caso('Nadie puede crear una inmobiliaria con plan de pago', () => {
+  const b = writeBatch(B);
+  b.set(doc(B, 'inmobiliarias', 'tX'), { nombre: 'Trampa', propietario: 'beto', plan: 'agencia', creada: 1, reparto: 50 });
+  b.set(doc(B, 'inmobiliarias', 'tX', 'miembros', 'beto'), { rol: 'admin', nombre: 'b', email: 'b', desde: 1 });
+  return assertFails(b.commit());
+});
+await caso('Ana cambia su meta', () => assertSucceeds(updateDoc(doc(A, 'usuarios', 'ana'), { meta: 9000 })));
+await caso('Ana NO se cambia de inmobiliaria', () => assertFails(updateDoc(doc(A, 'usuarios', 'ana'), { tid: 'tB' })));
+await caso('Nadie puede subirse el plan después', () => assertFails(updateDoc(doc(A, 'inmobiliarias', 'tA'), { plan: 'agencia' })));
+await caso('Nadie se cuela como miembro de otra inmobiliaria', () => assertFails(setDoc(doc(B, 'inmobiliarias', 'tA', 'miembros', 'beto'), { rol: 'admin', nombre: 'b', email: 'b', desde: 1 })));
+await caso('Ana crea un inmueble', () => assertSucceeds(setDoc(doc(A, 'inmobiliarias', 'tA', 'inmuebles', 'i1'), { asesor: 'ana', titulo: 'Ático', precio: 485000 })));
+await caso('Ana guarda los datos privados del propietario', () => assertSucceeds(setDoc(doc(A, 'inmobiliarias', 'tA', 'inmuebles', 'i1', 'privado', 'propietario'), { nombre: 'Luis', telefono: '600' })));
+await caso('Beto NO lee la inmobiliaria de Ana', () => assertFails(getDoc(doc(B, 'inmobiliarias', 'tA'))));
+await caso('Beto NO lee los inmuebles de Ana', () => assertFails(getDocs(collection(B, 'inmobiliarias', 'tA', 'inmuebles'))));
+await caso('Beto NO lee los datos del propietario de Ana', () => assertFails(getDoc(doc(B, 'inmobiliarias', 'tA', 'inmuebles', 'i1', 'privado', 'propietario'))));
+await caso('Beto NO escribe en la inmobiliaria de Ana', () => assertFails(setDoc(doc(B, 'inmobiliarias', 'tA', 'inmuebles', 'i2'), { asesor: 'beto' })));
+await caso('Sin sesión no se lee nada', () => assertFails(getDoc(doc(anon, 'inmobiliarias', 'tA'))));
+await caso('Ana no puede quitarse el inmueble cambiando el asesor', () => assertFails(updateDoc(doc(A, 'inmobiliarias', 'tA', 'inmuebles', 'i1'), { asesor: 'otro' })));
+
+// Un asesor del equipo de Ana (lo añade el administrador desde el servidor).
+await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'inmobiliarias', 'tA', 'miembros', 'carla'), { rol: 'asesor', nombre: 'Carla', email: 'c', desde: 1 }));
+const C = env.authenticatedContext('carla').firestore();
+await caso('Carla (asesora de Ana) ve los inmuebles del equipo', () => assertSucceeds(getDoc(doc(C, 'inmobiliarias', 'tA', 'inmuebles', 'i1'))));
+await caso('Carla NO ve el propietario de un inmueble que no captó', () => assertFails(getDoc(doc(C, 'inmobiliarias', 'tA', 'inmuebles', 'i1', 'privado', 'propietario'))));
+await caso('Carla NO cambia la configuración de la agencia', () => assertFails(updateDoc(doc(C, 'inmobiliarias', 'tA'), { reparto: 90 })));
+await caso('Ana (administradora) sí la cambia', () => assertSucceeds(updateDoc(doc(A, 'inmobiliarias', 'tA'), { reparto: 60 })));
+
+console.log('Storage');
+const sA = env.authenticatedContext('ana').storage();
+const sB = env.authenticatedContext('beto').storage();
+const foto = new Uint8Array([1, 2, 3]);
+await caso('Ana sube una foto a su inmueble', () => assertSucceeds(uploadBytes(ref(sA, 'inmobiliarias/tA/inmuebles/i1/fotos/1.jpg'), foto, { contentType: 'image/jpeg' })));
+await caso('Ana sube un video', () => assertSucceeds(uploadBytes(ref(sA, 'inmobiliarias/tA/inmuebles/i1/videos/1.mp4'), foto, { contentType: 'video/mp4' })));
+await caso('Un ejecutable disfrazado no entra', () => assertFails(uploadBytes(ref(sA, 'inmobiliarias/tA/inmuebles/i1/fotos/x.exe'), foto, { contentType: 'application/octet-stream' })));
+await caso('Beto NO descarga las fotos de Ana', () => assertFails(getBytes(ref(sB, 'inmobiliarias/tA/inmuebles/i1/fotos/1.jpg'))));
+await caso('Beto NO sube archivos a la inmobiliaria de Ana', () => assertFails(uploadBytes(ref(sB, 'inmobiliarias/tA/inmuebles/i1/fotos/2.jpg'), foto, { contentType: 'image/jpeg' })));
+
+await env.cleanup();
+console.log(process.exitCode ? 'FALLAN PRUEBAS' : `✔ ${ok} pruebas de seguridad superadas`);
+assert.ok(!process.exitCode);

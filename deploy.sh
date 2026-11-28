@@ -49,7 +49,7 @@ fi
 SITIO_INMO="despegue-inmobiliaria"
 rm -rf build-inmobiliaria && cp -a public build-inmobiliaria
 cp public/inmobiliaria/index.html build-inmobiliaria/index.html
-DESTINOS="hosting:despegue-labs"
+DESTINOS="hosting:despegue-labs,firestore:rules"
 if firebase hosting:sites:list --project "$PROYECTO" --json 2>/dev/null | grep -q "$SITIO_INMO"; then
   DESTINOS="$DESTINOS,hosting:$SITIO_INMO"
 elif firebase hosting:sites:create "$SITIO_INMO" --project "$PROYECTO" >/dev/null 2>&1; then
