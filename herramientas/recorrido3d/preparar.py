@@ -314,15 +314,17 @@ def registrar(fotos, Ks, informe):
                 Rs[i] = Rs[mejor[2]] @ mejor[0]
                 pendientes.remove(i)
     # nivelación: las tomas horizontales giran alrededor del eje vertical
+    # el eje vertical es la normal del plano que forman las direcciones de las fotos de pared
+    # (se excluyen techo y suelo en una segunda pasada, si no inclinarían el horizonte)
     adel = np.array([R[:, 2] for R in Rs if R is not None])
-    up = None
-    if len(adel) >= 3:
-        _, sv, vt = np.linalg.svd(adel - 0 * adel.mean(0))
-        cand = vt[-1]
-        if sv[-1] < .6 * sv[0]:
-            up = cand if cand @ Rs[0][:, 1] < 0 else -cand          # en OpenCV «abajo» es +y
-    if up is None:
-        up = -Rs[0][:, 1]
+    up = -Rs[0][:, 1]
+    for _ in range(2):
+        sel = adel[np.abs(adel @ up) < .5] if len(adel) else adel
+        if len(sel) >= 3:
+            _, sv, vt = np.linalg.svd(sel)
+            if sv[-1] < .6 * sv[0]:
+                cand = vt[-1]
+                up = cand if cand @ Rs[0][:, 1] < 0 else -cand          # en OpenCV «abajo» es +y
     # protocolo: si una foto quedó suelta, se coloca a 60° de la anterior (sentido de giro observado)
     giros = []
     for i in range(1, n):
@@ -366,16 +368,23 @@ def registrar(fotos, Ks, informe):
         for i in list(sueltas):
             mejor = (None, 0)
             for pitch in (70, -70, 45, -45):
-                for yaw in range(0, 360, 60):
+                for yaw in range(0, 360, 45):
                     Rv = matriz_vista(math.radians(yaw), math.radians(pitch))
                     v, vc = render_vista(mos, mcob, Ks[i], fotos[i].shape, Rv)
-                    if vc < .35:
+                    if vc < .3:
                         continue
-                    R, inl = rotacion_relativa(rasgos(v), R_[i], Ks[i], Ks[i], rng, 0.8, 20)
+                    R, inl = rotacion_relativa(rasgos(v), R_[i], Ks[i], Ks[i], rng, 0.85, 8)
                     if R is not None and inl > mejor[1]:
-                        mejor = (Rv @ R, inl)
-            if mejor[0] is not None:
-                Rs[i] = mejor[0]; sueltas.remove(i)
+                        Rc = Rv @ R
+                        inc = abs(math.degrees(math.asin(float(np.clip(-Rc[1, 2], -1, 1)))))
+                        if inl >= 20 or 50 <= inc <= 95:          # pocas coincidencias: solo si la pose es de techo/suelo
+                            mejor = (Rc, inl)
+            if mejor[0] is not None and mejor[1] >= 10:
+                Rs[i] = mejor[0]; sueltas.remove(i); continue
+            Rf, score = encajar_fotometrico(fotos[i], Ks[i], mos, mcob)    # techos lisos: alineación por píxeles
+            if Rf is not None:
+                Rs[i] = Rf; sueltas.remove(i)
+                informe.setdefault("fotometrico", []).append({"foto": informe["fotos"][i]["archivo"], "ncc": round(score, 3)})
     for i in sueltas:
         informe["avisos"].append(f"{informe['fotos'][i]['archivo']} no encajó y se descartó"
                                  + (" (si es la del techo, incluye el borde superior de las paredes: molduras, cortinas o lámparas)." if i >= 6 else "."))
@@ -384,6 +393,61 @@ def registrar(fotos, Ks, informe):
         if R is not None:
             informe["fotos"][i]["inclinacion"] = round(math.degrees(math.asin(float(np.clip(-R[1, 2], -1, 1)))), 1)
     return Rs
+
+
+def encajar_fotometrico(foto, K, mos, mcob, minimo=0.45):
+    """Busca la orientación (rumbo, inclinación, giro) en que la foto coincide con el mosaico, comparando
+    bordes píxel a píxel (no necesita rasgos: sirve para techos lisos con molduras o el borde de las paredes)."""
+    import cv2
+    s = 220 / max(foto.shape[:2])
+    peq = cv2.resize(foto, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    Kp = K.copy(); Kp[:2] *= s
+    def bordes(img):
+        g = cv2.cvtColor((np.clip(img, 0, 1) * 255).astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
+        g = cv2.GaussianBlur(g, (0, 0), 1.2)
+        return np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1))
+    obj = bordes(peq)
+    mos_p = cv2.resize(mos, (1024, 512), interpolation=cv2.INTER_AREA)
+    cob_p = cv2.resize(mcob, (1024, 512), interpolation=cv2.INTER_NEAREST)
+
+    def puntuar(yaw, pitch, roll):
+        R = matriz_vista(math.radians(yaw), math.radians(pitch)) @ rot_eje([0, 0, 1], math.radians(roll))
+        v, _ = render_vista(mos_p, cob_p, Kp, peq.shape, R)
+        m = cv2.erode(cv2.remap(cob_p, *mapa_inv(Kp, peq.shape, R, cob_p.shape), cv2.INTER_NEAREST), np.ones((5, 5), np.uint8)) > .5
+        if m.mean() < .12:
+            return -1.0, R
+        a, b = obj[m], bordes(v)[m]
+        a = a - a.mean(); b = b - b.mean()
+        return float((a * b).sum() / (np.sqrt((a * a).sum() * (b * b).sum()) + 1e-6)), R
+    mejor = (-1.0, None, None)
+    for pitch in (55, 65, 75, 85, -55, -65, -75, -85):
+        for yaw in range(0, 360, 10):
+            sc, R = puntuar(yaw, pitch, 0)
+            if sc > mejor[0]:
+                mejor = (sc, R, (yaw, pitch, 0))
+    if mejor[2] is None:
+        return None, -1.0
+    y0, p0, r0 = mejor[2]
+    for paso in (4, 1.5):                                          # refinamiento local
+        for dy in (-2, -1, 0, 1, 2):
+            for dp in (-2, -1, 0, 1, 2):
+                for dr in (-2, 0, 2):
+                    sc, R = puntuar(y0 + dy * paso, p0 + dp * paso, r0 + dr * paso / 2)
+                    if sc > mejor[0]:
+                        mejor = (sc, R, (y0 + dy * paso, p0 + dp * paso, r0 + dr * paso / 2))
+        y0, p0, r0 = mejor[2]
+    return (mejor[1], mejor[0]) if mejor[0] >= minimo else (None, mejor[0])
+
+
+def mapa_inv(K, forma, R, forma_eq):
+    """Coordenadas en la equirectangular (forma_eq) de cada píxel de una cámara K con rotación R."""
+    h, w = forma[:2]
+    H, W = forma_eq[:2]
+    xs, ys = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    ray = np.stack([(xs - K[0, 2]) / K[0, 0], (ys - K[1, 2]) / K[1, 1], np.ones_like(xs)], -1) @ R.T
+    lon = np.arctan2(ray[..., 0], ray[..., 2])
+    lat = np.arcsin(np.clip(-ray[..., 1] / np.linalg.norm(ray, axis=-1), -1, 1))
+    return ((lon / (2 * math.pi) + .5) * W - .5).astype(np.float32), ((.5 - lat / math.pi) * H - .5).astype(np.float32)
 
 
 def matriz_vista(yaw, pitch):
