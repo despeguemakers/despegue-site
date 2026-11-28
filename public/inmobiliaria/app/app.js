@@ -71,6 +71,7 @@ const PASOS = [
 const SIGUIENTE = ['Conseguir la firma del contrato', 'Subir las fotos del inmueble', 'Publicar la landing y el video', 'Agendar visitas con los interesados', 'Cerrar arras y notaría'];
 const FAQ = ['¿Por qué se vende?', '¿Cuánto paga de comunidad e IBI?', '¿Cuántos metros útiles tiene?', '¿Qué orientación y cuánta luz tiene?', '¿Cómo es vivir en el barrio?', '¿Qué hay cerca: metro, colegios, compras?', '¿Necesita reforma?', '¿Tiene garaje y trastero?', '¿Qué calefacción y aire tiene?', '¿Qué gastos tiene comprarlo?', '¿El precio es negociable?', '¿Cuándo estaría disponible?', '¿Se puede financiar?', '¿Qué es lo que más me gusta de él?', '¿Cómo agendo una visita?'];
 const DISP = ['Disponible', 'Reservado', 'Vendido'];
+const AMBIENTES = [['fachada', 'Fachada'], ['sala', 'Sala'], ['comedor', 'Comedor'], ['cocina', 'Cocina'], ['habitacion', 'Habitación'], ['bano', 'Baño'], ['terraza', 'Terraza'], ['vista', 'Vista'], ['piscina', 'Piscina'], ['jardin', 'Jardín'], ['otro', 'Otro']];
 const EST_V = { subiendo: ['', 'Subiendo…'], edicion: ['', 'En edición · 24 h'], listo: ['av', 'Editado · listo'], pub: ['ok', 'Publicado'] };
 const SEGUIMIENTO = [
   ['Primer contacto (en 5 min)', 'Hola {n}, soy {a}, asesor/a del {t}. ¡Gracias por escribir! ¿Te viene bien verlo esta semana? Te propongo dos horarios y te envío el recorrido.'],
@@ -476,7 +477,7 @@ VV.inmueble = (q, id) => {
    </div><div class="rejilla" style="align-content:start">
     <div class="tarjeta"><h2>Estrategia de venta</h2>${ESTRATEGIA.map(e => `<div class="estr">${I(e[0])}<div style="flex:1"><b>${e[1]}</b><small>${e[2]}</small><a class="enlace" href="#/inmueble/${id}?t=${e[4]}">${e[3]} →</a></div></div>`).join('')}</div></div></div>`;
   if (tab === 'fotos') { const fts = S.fotos[id] || []; c = `<div class="rejilla dos-col"><div class="tarjeta"><div class="fila entre" style="flex-wrap:wrap;gap:10px"><div><h2>Fotos del inmueble</h2><small class="tenue">${fts.length ? `${fts.length} fotos · la primera es la portada` : 'Sube 6 a 10 fotos. Con eso montamos la landing.'}</small></div>${puedeEditar ? `<button class="btn prim mini" id="subirF2">${I('subir')} Subir fotos</button>` : ''}</div>
-    ${fts.length ? `<div class="galeria">${fts.map((f, i) => `<figure><img src="${f.src}" alt="Foto ${i + 1}" loading="lazy">${i === 0 ? '<span class="chip oro">Portada</span>' : ''}${f.qc && !f.qc.ok ? `<span class="chip av" title="${esc(f.qc.nota)}">Revisar</span>` : ''}${puedeEditar ? `<button class="quitar" data-quitar="${f.id}" aria-label="Quitar foto ${i + 1}">×</button>` : ''}</figure>`).join('')}</div>` : `<button class="subir" id="subirF3" style="width:100%;margin-top:14px;cursor:pointer">${I('foto')}<h3 style="margin-top:8px">Elegir fotos</h3><small class="tenue">Desde la galería o la cámara del móvil</small></button>`}</div>
+    ${fts.length ? `<div class="galeria">${fts.map((f, i) => `<figure><img src="${f.src}" alt="Foto ${i + 1}" loading="lazy">${i === 0 ? '<span class="chip oro">Portada</span>' : ''}${f.qc && !f.qc.ok ? `<span class="chip av" title="${esc(f.qc.nota)}">Revisar</span>` : ''}${puedeEditar ? `<button class="quitar" data-quitar="${f.id}" aria-label="Quitar foto ${i + 1}">×</button><select class="amb" data-amb="${f.id}" aria-label="Ambiente de la foto ${i + 1}"><option value="">¿Qué ambiente?</option>${AMBIENTES.map(a => `<option value="${a[0]}" ${f.ambiente === a[0] ? 'selected' : ''}>${a[1]}</option>`).join('')}</select>` : ''}</figure>`).join('')}</div><p class="tenue" style="font-size:13px;margin-top:10px">${I('chispa')} Indica el ambiente de cada foto: la landing recorre la casa en ese orden, con el movimiento de cámara adecuado a cada espacio.</p>` : `<button class="subir" id="subirF3" style="width:100%;margin-top:14px;cursor:pointer">${I('foto')}<h3 style="margin-top:8px">Elegir fotos</h3><small class="tenue">Desde la galería o la cámara del móvil</small></button>`}</div>
    <div class="tarjeta como"><h2>Cómo hacer las fotos</h2><ol class="flujo"><li><b>Móvil en 0,5× y horizontal</b><span>Desde la esquina o el centro de cada ambiente, a la altura del pecho.</span></li><li><b>Luz natural</b><span>Cortinas abiertas y luces encendidas. Nunca contra la ventana.</span></li><li><b>Orden</b><span>Fachada o vista, salón, cocina, dormitorios, baños y extras.</span></li><li><b>Control automático</b><span>Revisamos resolución, luz y nitidez de cada foto y te avisamos si hay que repetir alguna.</span></li></ol></div></div>`; }
   if (tab === 'dif') { const L = x.landing || {}; const fts = (S.fotos[id] || []).length; c = `<div class="rejilla dos-col"><div class="rejilla" style="align-content:start">
     <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('web')}<h2>Landing del inmueble</h2></div><span class="chip ${L.publicada ? 'ok' : ''}">${L.publicada ? 'Publicada' : 'Sin publicar'}</span></div>
@@ -504,6 +505,7 @@ VV.inmueble.activar = (q, id) => {
   ['#publicarL', '#publicarL2', '#actualizarL'].forEach(sel => { const b = $(sel); if (b) b.onclick = () => hojaPublicar(x); });
   const dl = $('#despublicarL'); if (dl) dl.onclick = async () => { await despublicar(x); aviso('Landing despublicada'); };
   const cl = $('#copiarL'); if (cl) cl.onclick = () => navigator.clipboard?.writeText(urlLanding(x)).then(() => aviso('Enlace copiado'), () => aviso(urlLanding(x)));
+  document.querySelectorAll('[data-amb]').forEach(sel => sel.onchange = async () => { await fs.updateDoc(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'fotos', sel.dataset.amb), { ambiente: sel.value }); if (x.landing?.publicada) aviso('Ambiente guardado. Pulsa «Actualizar» en Difusión para llevarlo a la landing.'); });
   document.querySelectorAll('[data-quitar]').forEach(b => b.onclick = async () => { await fs.deleteDoc(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'fotos', b.dataset.quitar)); aviso('Foto quitada'); });
   const br = $('#borrar'); if (br) br.onclick = () => hoja(`<span class="eyebrow">Eliminar</span><h2 class="serif">¿Eliminar «${esc(x.titulo)}»?</h2><p class="sub">Se borra de tu cartera. Esta acción no se puede deshacer.</p><div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn prim" id="ok" style="background:var(--arcilla)">Eliminar</button></div>`, h => h.querySelector('#ok').onclick = async () => { await fs.deleteDoc(refInm(id)); cerrarHoja(); location.hash = '#/inmuebles'; aviso('Inmueble eliminado'); });
 };
@@ -833,14 +835,15 @@ async function publicar(x, destacados, tel) {
     tid: S.tid, iid: x.id, asesor: x.asesor, asesorNombre: x.asesorNombre || S.perfil?.nombre || '', asesorTel: tel || '', agencia: S.inmo?.nombre || '',
     titulo: x.titulo, zona: x.zona, precio: x.precio, moneda: x.moneda || 'USD', operacion: x.operacion, m2: x.m2 || null, hab: x.hab || null, banos: x.banos || null,
     descripcion: descripcionDe(x, destacados), destacados, disponibilidad: x.disponibilidad || 'Disponible', portada: x.portadaMini || fts[0]?.src || '',
+    codigo: x.codigo || ('DSP-' + new Date().getFullYear().toString().slice(2) + '-' + slug.slice(-4).toUpperCase()),
     nFotos: fts.length, publicado: true, actualizado: fs.serverTimestamp()
   };
   const ref = fs.doc(db, 'publico', slug);
   const bt = fs.writeBatch(db);
   bt.set(ref, pub, { merge: true });
-  fts.slice(0, 3).forEach((f, i) => bt.set(fs.doc(db, 'publico', slug, 'fotos', String(i).padStart(2, '0')), { src: f.src, orden: i }));
+  fts.slice(0, 3).forEach((f, i) => bt.set(fs.doc(db, 'publico', slug, 'fotos', String(i).padStart(2, '0')), { src: f.src, orden: i, ambiente: f.ambiente || '' }));
   await bt.commit();
-  for (let i = 3; i < fts.length; i += 3) { const b2 = fs.writeBatch(db); fts.slice(i, i + 3).forEach((f, k) => b2.set(fs.doc(db, 'publico', slug, 'fotos', String(i + k).padStart(2, '0')), { src: f.src, orden: i + k })); await b2.commit(); }
+  for (let i = 3; i < fts.length; i += 3) { const b2 = fs.writeBatch(db); fts.slice(i, i + 3).forEach((f, k) => b2.set(fs.doc(db, 'publico', slug, 'fotos', String(i + k).padStart(2, '0')), { src: f.src, orden: i + k, ambiente: f.ambiente || '' })); await b2.commit(); }
   await fs.updateDoc(refInm(x.id), { landing: { slug, publicada: true, destacados, publicadaEn: fs.serverTimestamp() }, actualizado: fs.serverTimestamp() });
   await marcarPaso({ ...x, ...inmDe(x.id) }, 'Landing publicada').catch(() => {});
 }

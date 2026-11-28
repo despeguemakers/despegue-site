@@ -28,7 +28,7 @@
   $("#caract").innerHTML = (D.caracteristicas || []).map((x) => `<li>${esc(x)}</li>`).join("");
   $("#ficha").innerHTML = `<div><small>Precio</small><b>${esc(D.precio)}</b></div>` + (D.ficha || []).map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("");
   $("#ubicTit").innerHTML = D.zona ? `${esc(D.zona)}<br><em>${esc(D.ciudad)}</em>` : esc(D.ubicacion);
-  const wa = as.whatsapp ? `https://wa.me/${as.whatsapp}?text=${encodeURIComponent(`Hola ${as.nombre || ""}, vi «${D.titulo}» (${D.codigo}) y me interesa.`)}` : "";
+  const wa = as.whatsapp ? `https://wa.me/${as.whatsapp}?text=${encodeURIComponent(`Hola ${as.nombre || ""}, vi «${D.titulo}»${D.codigo ? ` (${D.codigo})` : ""} y me interesa. ${location.href}`)}` : "";
   $("#asesor").innerHTML = `<span class="av">${esc(iniciales(as.nombre))}</span><div><b>${esc(as.nombre || "Tu asesor")}</b><small>${esc(inmo.nombre || "")}</small>
     <div class="acc">${wa ? `<a href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}${as.telefono ? `<a href="tel:${esc(as.telefono)}">Llamar</a>` : ""}</div></div>`;
   if (wa) $("#waFija").href = wa; else $("#waFija").remove();
@@ -189,14 +189,15 @@
     if (ep) tareas.push(fetch(ep, { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(tipo === "oferta" ? { ...datos, condiciones: [datos.condiciones, `Plazo propuesto: ${datos.plazo} días`].filter(Boolean).join("\n") } : datos) })
       .then((r) => { if (!r.ok) throw new Error(r.status); }));
+    if (window.despegueEnviar) tareas.push(window.despegueEnviar(tipo, datos));
     if (D.correo_piloto) tareas.push(fetch(D.correo_piloto, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({ accion: tipo, datos, ficha }) }));
     try {
       if (!tareas.length) throw new Error("sin destino");
       await Promise.all(tareas);
       f.innerHTML = tipo === "oferta"
-        ? `<div class="exito"><div class="sello">✦</div><h3>Propuesta enviada</h3><p>${esc(as.nombre || "Tu asesor")} recibió tu propuesta formal por ${esc(Number(datos.monto).toLocaleString("es", { useGrouping: "always" }))} ${esc(D.moneda)} para presentarla al propietario.${datos.email ? ` Te enviamos una copia a ${esc(datos.email)}.` : ""}</p></div>`
-        : `<div class="exito"><div class="sello">✓</div><h3>¡Gracias, ${esc(datos.nombre.split(" ")[0])}!</h3><p>${esc(as.nombre || "Tu asesor")} te contactará muy pronto para coordinar la visita.${datos.email ? ` Revisa tu correo: te enviamos la ficha del inmueble.` : ""}</p></div>`;
+        ? `<div class="exito"><div class="sello">✦</div><h3>Propuesta enviada</h3><p>${esc(as.nombre || "Tu asesor")} recibió tu propuesta formal por ${esc(Number(datos.monto).toLocaleString("es", { useGrouping: "always" }))} ${esc(D.moneda)} para presentarla al propietario.${datos.email && !window.despegueEnviar ? ` Te enviamos una copia a ${esc(datos.email)}.` : ""}</p></div>`
+        : `<div class="exito"><div class="sello">✓</div><h3>¡Gracias, ${esc(datos.nombre.split(" ")[0])}!</h3><p>${esc(as.nombre || "Tu asesor")} te contactará muy pronto para coordinar la visita.${datos.email && !window.despegueEnviar ? ` Revisa tu correo: te enviamos la ficha del inmueble.` : ""}</p></div>`;
     } catch (err) {
       btn.disabled = false; st.className = "estado mal"; st.textContent = "No pudimos enviarlo. Inténtalo de nuevo o escríbenos por WhatsApp.";
     }
