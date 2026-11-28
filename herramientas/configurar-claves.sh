@@ -12,7 +12,7 @@ case "${1:-}" in
     read -rsp "Pega la clave de API de Brevo (xkeysib-…) y pulsa Enter: " K; echo
     [[ "$K" == xkeysib-* ]] || { echo "No parece una clave de Brevo."; exit 1; }
     guardar BREVO_KEY "$K"
-    read -rp "Correo remitente verificado en Brevo [ceo@despegue.global]: " R; guardar BREVO_REMITENTE "${R:-ceo@despegue.global}"
+    read -rp "Correo remitente (dominio autenticado en Brevo) [avisos@mail.despegue.io]: " R; guardar BREVO_REMITENTE "${R:-avisos@mail.despegue.io}"
     echo "Listo: los correos automáticos se activan en menos de 5 minutos." ;;
   stripe)
     read -rsp "Pega la clave restringida de Stripe (rk_live_…) y pulsa Enter: " K; echo

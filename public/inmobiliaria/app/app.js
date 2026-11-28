@@ -497,10 +497,10 @@ VV.inmueble = (q, id) => {
    <div class="tarjeta reto"><span class="eyebrow">Reto de las 15 preguntas</span>
     <div class="fila entre" style="margin-top:6px;flex-wrap:wrap;gap:10px"><h2 class="serif" style="font-size:30px;font-weight:400">${faqHechas} de 15 grabadas</h2><button class="btn prim" id="grabarSig">${I('grabar')} Grabar la siguiente</button></div>
     <div class="barra" style="margin:12px 0 8px"><i style="width:${faqHechas / 15 * 100}%"></i></div>
-    <small class="tenue">Cada pregunta que respondes en video es una duda menos en la visita. Grabas 20 a 40 segundos con el móvil; el servidor lo deja en vertical, con el sonido nivelado y listo para redes.</small>
+    <small class="tenue">Cada pregunta que respondes en video es una duda menos en la visita. Grabas 20 a 40 segundos con el móvil. Lo devolvemos en vertical, sin silencios al principio ni al final, con el sonido nivelado, la pregunta en pantalla, tu nombre y un cierre para agendar visita.</small>
     <ol class="faq">${FAQ.map((f, i) => { const v = porFaq(i); const e = v ? EST_V[v.estado] || EST_V.edicion : null; return `<li><span class="n">${i + 1}</span><span class="q">${f}</span>${v ? `<span class="chip ${e[0]}">${e[1]}</span>` : `<button class="btn sec mini" data-grabar="${i}">${I('grabar')} Grabar</button>`}</li>`; }).join('')}</ol></div></div>
    <div class="rejilla" style="align-content:start">
-    <div class="tarjeta"><div class="fila entre" style="flex-wrap:wrap;gap:8px"><h2>Biblioteca de este inmueble</h2><div class="fila" style="gap:6px">${puedeEditar && (S.fotos[id] || []).length >= 3 ? `<button class="btn oro mini" id="reelB">${I('chispa')} Reel automático</button>` : ''}<button class="btn sec mini" id="subirV">${I('subir')} Subir</button></div></div>
+    <div class="tarjeta"><div class="fila entre" style="flex-wrap:wrap;gap:8px"><h2>Biblioteca de este inmueble</h2><div class="fila" style="gap:6px">${puedeEditar && (S.fotos[id] || []).length >= 3 ? `<button class="btn oro mini" id="reelB">${I('chispa')} Crear reel de venta</button>` : ''}<button class="btn sec mini" id="subirV">${I('subir')} Subir</button></div></div>
      <div class="biblio">${vids.map(v => tarjetaVideo(v, x)).join('') || '<p class="sub">Todavía no hay videos. Empieza por un recorrido de 30 segundos.</p>'}</div></div>
     <div class="tarjeta como"><h2>Cómo funciona el video</h2>${pasosVideo()}</div></div></div>`; }
   if (tab === 'int') c = `<div class="rejilla dos-col"><div class="tarjeta"><div class="fila entre" style="flex-wrap:wrap;gap:10px"><div><h2>Interesados</h2><small class="tenue">El seguimiento sale por tu WhatsApp, con un toque.</small></div><button class="btn prim mini" id="nuevoInt">${I('mas')} Añadir</button></div>
@@ -548,7 +548,7 @@ VV.inmueble.activar = (q, id) => {
   document.querySelectorAll('[data-quitar]').forEach(b => b.onclick = async () => { await fs.deleteDoc(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'fotos', b.dataset.quitar)); aviso('Foto quitada'); });
   const cb = $('#contratoB'); if (cb) cb.onclick = () => enviarContrato(x, cb);
   const ib = $('#informeB'); if (ib) ib.onclick = () => enviarInforme(x, ib);
-  const rb = $('#reelB'); if (rb) rb.onclick = async () => { aviso('Creando el reel con tus fotos. Tarda 1 o 2 minutos…'); const r = await llamar('reel', { iid: x.id }, rb, 'Creando reel…').catch(() => null); if (r) aviso(`Reel listo: ${r.duracion} s en vertical. Está en la biblioteca.`); };
+  const rb = $('#reelB'); if (rb) rb.onclick = async () => { aviso('Montando tu reel de venta: gancho con precio, ambientes, ficha y cierre contigo. Tarda menos de un minuto…'); const r = await llamar('reel', { iid: x.id }, rb, 'Creando reel…').catch(() => null); if (r) aviso(`Reel listo: ${r.duracion} s en vertical. Está en la biblioteca.`); };
   const br = $('#borrar'); if (br) br.onclick = () => hoja(`<span class="eyebrow">Eliminar</span><h2 class="serif">¿Eliminar «${esc(x.titulo)}»?</h2><p class="sub">Se borra de tu cartera. Esta acción no se puede deshacer.</p><div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn prim" id="ok" style="background:var(--arcilla)">Eliminar</button></div>`, h => h.querySelector('#ok').onclick = async () => { await fs.deleteDoc(refInm(id)); cerrarHoja(); location.hash = '#/inmuebles'; aviso('Inmueble eliminado'); });
 };
 
@@ -564,7 +564,7 @@ function pasosVideo() { return `<ol class="flujo">
  <li><b>Editamos · 24 h</b><span>Quitamos silencios, añadimos subtítulos, portada con el gancho, música y tu cierre de marca.</span></li>
  <li><b>Publicas · 1 toque</b><span>Cuando tu audiencia está activa. También aparece en la landing del inmueble.</span></li></ol>`; }
 function tarjetaVideo(v, x) { const e = EST_V[v.estado] || EST_V.edicion;
-  return `<div class="vcard"><div class="vthumb" style="background-image:${tono(x?.id || v.id)}">${I('play')}${v.duracion ? `<span>${v.duracion} s</span>` : ''}</div>
+  return `<div class="vcard"><div class="vthumb" style="background-image:${v.portada ? `url('${esc(v.portada)}')` : tono(x?.id || v.id)};background-size:cover;background-position:center">${I('play')}${v.duracion ? `<span>${v.duracion} s</span>` : ''}</div>
    <div class="vtx"><b>${esc(v.titulo)}</b>${x && location.hash.startsWith('#/videos') ? `<small>${esc(x.titulo)}</small>` : ''}<span class="chip ${e[0]}">${e[1]}${v.progreso != null && v.estado === 'subiendo' ? ' ' + v.progreso + ' %' : ''}</span>
    <div class="fila" style="gap:6px;flex-wrap:wrap">${v.url ? `<a class="btn sec mini" href="${esc(v.url)}" target="_blank" rel="noopener">${I('play')} Ver / descargar</a>` : ''}${v.estado === 'listo' ? `<button class="btn prim mini" data-publicar="${v.id}">Marcar como publicado</button>` : ''}</div></div></div>`; }
 

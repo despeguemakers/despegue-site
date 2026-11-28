@@ -48,7 +48,7 @@ export async function correo({ para, nombre, asunto, html, responderA, adjuntos 
   if (!para || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(para)) return false;
   const clave = await secreto('BREVO_KEY');
   if (!clave) { logger.info('correo pendiente: falta BREVO_KEY', asunto); return false; }
-  const remitente = (await secreto('BREVO_REMITENTE')) || 'ceo@despegue.global';
+  const remitente = (await secreto('BREVO_REMITENTE')) || 'avisos@mail.despegue.io';
   const r = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST', headers: { 'api-key': clave, 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ sender: { name: 'Despegue Inmobiliario', email: remitente }, to: [{ email: para, name: nombre || undefined }], subject: asunto,
