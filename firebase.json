@@ -124,6 +124,16 @@
           "source": "/inmobiliaria/",
           "destination": "/",
           "type": 301
+        },
+        {
+          "source": "/app",
+          "destination": "/inmobiliaria/app/",
+          "type": 301
+        },
+        {
+          "source": "/app/",
+          "destination": "/inmobiliaria/app/",
+          "type": 301
         }
       ]
     }
