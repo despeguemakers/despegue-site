@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Despegue Aduana · Torre de control de importaciones</title>
+<meta name="description" content="Pon el número de BL y tu cliente ve el buque en el mapa, la fecha de llegada, lo que pide la aduana y lo que falta. Con la marca de tu agencia de aduanas.">
+<meta name="theme-color" content="#0A1A2B">
+<meta property="og:title" content="Despegue Aduana · Torre de control de importaciones">
+<meta property="og:description" content="Rastreo del contenedor por BL, expediente aduanero, documentos, pagos y alertas en un solo enlace con la marca de tu agencia.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/aduana/assets/aduana.css">
+</head>
+<body class="con-barra">
+
+<header class="cab">
+  <div class="cont">
+    <a class="marca" href="/aduana/" aria-label="Despegue Aduana, inicio">
+      <span class="sello"><svg class="ico" viewBox="0 0 24 24"><path d="M2 16h14l3-4h3v6H2z"/><path d="M5 16V9h7v7M12 12h4"/></svg></span>
+      <span>Despegue Aduana<small>Torre de control de importaciones</small></span>
+    </a>
+    <nav aria-label="Principal">
+      <a href="#producto">Producto</a>
+      <a href="#como">Cómo funciona</a>
+      <a href="#planes">Planes</a>
+      <a href="#preguntas">Preguntas</a>
+      <a href="#contacto">Contacto</a>
+    </nav>
+    <a class="btn primario chico" href="/aduana/demo/">Ver la demo</a>
+  </div>
+</header>
+
+<main>
+  <section class="heroe">
+    <div class="cont">
+      <div>
+        <p class="sobre">Para agencias de aduanas e importadores</p>
+        <h1 style="margin-top:18px">Cada contenedor, a la vista. <em>Cada requisito,</em> en orden.</h1>
+        <p class="bajada">Pon el número de BL y tu cliente ve el buque moviéndose en el mapa, la fecha de llegada, lo que pide la aduana para su mercancía y lo que falta. Todo en un enlace con la marca de tu agencia.</p>
+        <div class="ctas">
+          <a class="btn primario" href="/aduana/demo/">Ver la demo en vivo <svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn cristal" href="#contacto">Solicitar una demostración</a>
+        </div>
+        <p class="nota">La demo usa datos de ejemplo. Funciona en el móvil.</p>
+      </div>
+
+      <div class="vista" aria-label="Vista previa del producto">
+        <div class="v-cab"><span><b>BL DEMO2026GLT01</b> · 1 contenedor 40′</span><span class="chip mar">En tránsito</span></div>
+        <div class="v-mapa">
+          <svg viewBox="0 0 520 200" role="img" aria-label="Buque en ruta hacia Puerto Cabello">
+            <path d="M0 150 C60 140 90 168 150 160 C200 154 230 176 290 170 C340 165 380 182 430 176 C470 172 500 180 520 178 L520 200 L0 200Z" fill="#E9E4D8"/>
+            <path d="M0 0 L0 40 C40 50 70 30 110 46 C130 54 150 40 170 44 L170 0Z" fill="#E9E4D8"/>
+            <path d="M40 120 C120 110 170 70 250 78 C330 86 380 120 470 150" fill="none" stroke="#0A1A2B" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>
+            <path d="M40 120 C120 110 170 70 250 78 C290 82 315 92 330 98" fill="none" stroke="#0E8F8A" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="40" cy="120" r="5" fill="#0A1A2B"/><circle cx="470" cy="150" r="6" fill="#E8A33B" stroke="#fff" stroke-width="2"/>
+            <circle cx="330" cy="98" r="14" fill="#0E8F8A" opacity=".18"/><circle cx="330" cy="98" r="7" fill="#0E8F8A" stroke="#fff" stroke-width="2"/>
+            <text x="40" y="142" font-size="12" fill="#4E5B6B" font-family="Geist, sans-serif">Manzanillo</text>
+            <text x="432" y="138" font-size="12" fill="#4E5B6B" font-family="Geist, sans-serif">Puerto Cabello</text>
+          </svg>
+        </div>
+        <div class="v-cuerpo">
+          <div class="fila"><span>Llegada estimada</span><b>en 2 días</b></div>
+          <div class="fila"><span>Expediente aduanero<br><small>Galletas dulces · partida 1905.31</small></span><span class="chip pend">6 de 9 listos</span></div>
+          <div class="barra"><i style="width:66%"></i></div>
+          <div class="fila"><span>Falta: certificado sanitario de origen</span><span class="chip mal">Urgente</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec gris">
+    <div class="cont">
+      <div class="cab-sec">
+        <p class="sobre">El problema</p>
+        <h2 style="margin-top:14px">La carga viaja sola. <em>La información,</em> no.</h2>
+      </div>
+      <div class="dolores">
+        <div class="dolor"><q>¿Dónde está mi contenedor?</q><p>El cliente pregunta todos los días por WhatsApp y la agencia responde a mano, consultando la web de cada naviera.</p></div>
+        <div class="dolor"><q>Te falta un documento.</q><p>El requisito que faltaba aparece cuando el buque ya llegó. La carga espera en puerto y el costo sube.</p></div>
+        <div class="dolor"><q>Se vencieron los días libres.</q><p>Nadie avisó a tiempo. Llegan cobros de almacenaje y de demora del contenedor que se podían evitar.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="producto">
+    <div class="cont">
+      <div class="cab-sec">
+        <p class="sobre">El producto</p>
+        <h2 style="margin-top:14px">Una torre de control para cada importación.</h2>
+        <p>El cliente pone el número de BL y ve todo en un solo lugar. La agencia deja de perseguir papeles y de contestar la misma pregunta.</p>
+      </div>
+      <div class="modulos">
+        <article class="modulo destacado"><span class="num">01</span><h3>Dónde está su carga</h3><ul><li>El buque moviéndose en el mapa, como en una app de vuelos</li><li>Fecha estimada de llegada</li><li>Avisos de zarpe, transbordo, llegada y cambio de puerto</li></ul></article>
+        <article class="modulo"><span class="num">02</span><h3>Qué pide la aduana</h3><ul><li>Lista de requisitos según la mercancía</li><li>Registro sanitario, permisos, factura y DUA</li><li>Semáforo por requisito: listo, pendiente o vencido</li></ul></article>
+        <article class="modulo"><span class="num">03</span><h3>Documentos en un solo sitio</h3><ul><li>El importador sube los papeles desde el móvil</li><li>El agente los revisa y aprueba</li><li>Bitácora de quién hizo qué y cuándo</li></ul></article>
+        <article class="modulo"><span class="num">04</span><h3>Pagos e impuestos</h3><ul><li>Registro de impuestos, honorarios y comprobantes</li><li>Avisos antes de cada vencimiento</li></ul></article>
+        <article class="modulo"><span class="num">05</span><h3>Costos y alertas</h3><ul><li>Cuenta regresiva de los días libres del contenedor</li><li>Aviso antes de que empiecen almacenaje y demoras</li><li>Costo total por contenedor</li></ul></article>
+        <article class="modulo"><span class="num">06</span><h3>Con la marca de tu agencia</h3><ul><li>Enlace para el cliente con tu logo</li><li>Libro de registro de operaciones en formato digital</li></ul></article>
+        <article class="modulo" style="grid-column:1/-1"><span class="num">07</span><h3>Para empresas grandes</h3><ul><li>Conexión con su sistema de gestión (Profit Plus, Odoo, SAP)</li><li>Revisión de buques y contrapartes contra listas de sanciones</li><li>Reportes para la gerencia</li></ul></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec gris" id="como">
+    <div class="cont">
+      <div class="cab-sec">
+        <p class="sobre">Cómo funciona</p>
+        <h2 style="margin-top:14px">Del BL al enlace del cliente, <em>en minutos.</em></h2>
+      </div>
+      <div class="pasos">
+        <div class="paso"><h3>Pega el BL o sube el PDF</h3><p>El sistema lee el documento, detecta la naviera, los contenedores, el buque y la mercancía.</p></div>
+        <div class="paso"><h3>Se arma el expediente</h3><p>Rastreo en vivo con datos de la naviera y señal AIS del buque, más la lista de requisitos para esa mercancía. El agente la confirma.</p></div>
+        <div class="paso"><h3>Compartes un enlace</h3><p>Tu cliente sigue su carga, sube lo que le toca y recibe avisos. Tú ves todas tus operaciones en un panel.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="cont">
+      <div class="cab-sec">
+        <p class="sobre">Para quién</p>
+        <h2 style="margin-top:14px">Hecho para quien mueve la carga.</h2>
+      </div>
+      <div class="publico">
+        <article><h3>Agencias de aduanas</h3><p>Menos llamadas, expedientes completos antes de la llegada y un servicio que se ve profesional ante cada cliente.</p></article>
+        <article><h3>Importadores</h3><p>Saben cuándo llega su mercancía para planificar ventas e inventario, y qué documento les falta antes de que sea tarde.</p></article>
+        <article><h3>Transitarios y agentes navieros</h3><p>Ofrecen la plataforma con su propia marca a todos sus clientes.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec gris" id="planes">
+    <div class="cont">
+      <div class="cab-sec">
+        <p class="sobre">Planes</p>
+        <h2 style="margin-top:14px">Un plan para cada tamaño de operación.</h2>
+        <p>Precios en USD por mes, con contrato anual. La implementación incluye la configuración de tu marca, tus plantillas de requisitos y la capacitación del equipo.</p>
+      </div>
+      <div class="planes">
+        <article class="plan recomendado"><span class="etiqueta">Para empezar</span><h3>Pro</h3><p class="para">Agencias de aduanas e importadores medianos.</p><div class="precio">500<small>USD/mes</small></div><p class="impl">Implementación: 1.000 USD</p>
+          <ul><li>Rastreo en vivo de tus BL</li><li>Expediente aduanero por mercancía</li><li>Documentos y registro de pagos</li><li>Portal con tu marca</li><li>Alertas de llegada y días libres</li><li>Libro de registro digital</li></ul>
+          <a class="btn mar" href="#contacto">Solicitar Pro</a></article>
+        <article class="plan"><h3>Enterprise</h3><p class="para">Agencias grandes que operan en varios puertos.</p><div class="precio">1.500<small>USD/mes</small></div><p class="impl">Implementación: 3.000 USD</p>
+          <ul><li>Todo lo de Pro</li><li>Varios puertos y equipos</li><li>Control de costos por contenedor</li><li>Usuarios ilimitados</li><li>Soporte prioritario</li></ul>
+          <a class="btn borde" href="#contacto">Hablar con ventas</a></article>
+        <article class="plan"><h3>Torre de Control</h3><p class="para">Importadores grandes: alimentos, farmacia, repuestos.</p><div class="precio">3.000<small>USD/mes</small></div><p class="impl">Implementación: 7.500 USD</p>
+          <ul><li>Todo lo de Enterprise</li><li>Conexión con tu sistema de gestión</li><li>Revisión contra listas de sanciones</li><li>Reportes para la gerencia</li></ul>
+          <a class="btn borde" href="#contacto">Hablar con ventas</a></article>
+        <article class="plan"><h3>Marca Blanca</h3><p class="para">Transitarios, agentes navieros y gremios.</p><div class="precio">6.000<small>USD/mes</small></div><p class="impl">Implementación: 15.000 USD</p>
+          <ul><li>La plataforma con tu marca y dominio</li><li>Para todos tus clientes</li><li>Acceso por API</li><li>Acuerdo de nivel de servicio</li></ul>
+          <a class="btn borde" href="#contacto">Hablar con ventas</a></article>
+      </div>
+      <div class="fundadores">
+        <div><h3>Programa de agencias fundadoras</h3><p>Las 10 primeras agencias que firmen el plan Pro con contrato anual no pagan la implementación y conservan su precio mientras mantengan el contrato.</p></div>
+        <a class="btn primario" href="#contacto">Quiero ser fundadora</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="preguntas">
+    <div class="cont">
+      <div class="cab-sec"><p class="sobre">Preguntas frecuentes</p><h2 style="margin-top:14px">Lo que suelen preguntar.</h2></div>
+      <div class="faq">
+        <details><summary>¿Hay que instalar algo?</summary><p>No. Funciona en el navegador del computador y del móvil. Tu cliente solo abre el enlace.</p></details>
+        <details><summary>¿Funciona con cualquier naviera?</summary><p>Se conecta directamente con las navieras que publican su rastreo por API, como Maersk, CMA CGM y Hapag-Lloyd. Para las demás usamos un proveedor de datos de respaldo.</p></details>
+        <details><summary>¿La posición del buque es en tiempo real?</summary><p>Viene de la señal AIS que emiten los buques. Cerca de la costa se actualiza en minutos; en alta mar puede haber huecos y mostramos la posición estimada sobre la ruta.</p></details>
+        <details><summary>¿Quién decide qué requisitos pide la aduana?</summary><p>La plataforma propone la lista según la mercancía y la partida arancelaria. El agente de aduanas la revisa y la aprueba: la responsabilidad del despacho sigue siendo suya.</p></details>
+        <details><summary>¿La plataforma paga los impuestos?</summary><p>No. Registra la liquidación, los comprobantes y las fechas, y avisa antes de cada vencimiento. El pago se hace por los canales oficiales.</p></details>
+        <details><summary>¿Quién ve mis datos?</summary><p>Cada agencia ve solo sus operaciones y cada importador solo las suyas. Los permisos se comprueban en el servidor en cada consulta.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec contacto" id="contacto">
+    <div class="cont">
+      <div>
+        <p class="sobre" style="color:var(--senal)">Hablemos</p>
+        <h2 style="margin-top:14px">Te lo mostramos con <em>tu propio BL.</em></h2>
+        <p class="bajada" style="margin-top:18px">Envíanos tus datos y un número de BL de un contenedor en camino. En la demostración vemos tu carga en el mapa y su expediente.</p>
+        <p style="margin-top:26px"><a class="btn cristal" href="/aduana/demo/">Mientras tanto, prueba la demo</a></p>
+      </div>
+      <form class="form" id="form-aduana" data-correo="admin@despegue.global" novalidate>
+        <h3>Solicitar demostración</h3>
+        <div class="dos">
+          <label>Nombre y apellido<input name="nombre" required autocomplete="name"></label>
+          <label>Empresa<input name="empresa" required autocomplete="organization"></label>
+        </div>
+        <div class="dos">
+          <label>Correo<input name="correo" type="email" required autocomplete="email"></label>
+          <label>WhatsApp<input name="telefono" type="tel" autocomplete="tel"></label>
+        </div>
+        <div class="dos">
+          <label>Soy<select name="perfil" required><option value="">Elige una opción</option><option>Agencia de aduanas</option><option>Importador</option><option>Transitario o agente naviero</option><option>Otro</option></select></label>
+          <label>Puerto principal<select name="puerto"><option value="">Elige un puerto</option><option>Puerto Cabello</option><option>La Guaira</option><option>Maracaibo</option><option>Guanta</option><option>Otro</option></select></label>
+        </div>
+        <label>Número de BL para la demostración (opcional)<input name="bl" autocomplete="off"></label>
+        <button class="btn primario" type="submit">Solicitar demostración</button>
+        <p class="estado" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="pie">
+  <div class="cont">
+    <span>Despegue Aduana es una línea de software de <a href="/">Despegue Labs</a>.</span>
+    <nav><a href="/aduana/demo/">Demo</a><a href="#planes">Planes</a><a href="#contacto">Contacto</a><a href="/politicas-de-privacidad.html">Privacidad</a></nav>
+  </div>
+</footer>
+
+<div class="barra-movil">
+  <a class="btn primario" href="/aduana/demo/">Ver la demo</a>
+  <a class="btn cristal" href="#contacto">Demostración</a>
+</div>
+
+<script>
+(() => {
+  const f = document.getElementById("form-aduana");
+  const estado = f.querySelector(".estado");
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    let ok = true;
+    f.querySelectorAll("[required]").forEach((el) => {
+      const mal = !el.value.trim() || (el.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(el.value));
+      el.style.borderColor = mal ? "var(--rojo)" : ""; if (mal) ok = false;
+    });
+    if (!ok) { estado.className = "estado mal"; estado.textContent = "Revisa los campos marcados."; return; }
+    const d = Object.fromEntries(new FormData(f));
+    const cuerpo = `Nombre: ${d.nombre}\nEmpresa: ${d.empresa}\nCorreo: ${d.correo}\nWhatsApp: ${d.telefono || "-"}\nPerfil: ${d.perfil}\nPuerto: ${d.puerto || "-"}\nBL para la demo: ${d.bl || "-"}`;
+    location.href = `mailto:${f.dataset.correo}?subject=${encodeURIComponent("Demostración Despegue Aduana · " + d.empresa)}&body=${encodeURIComponent(cuerpo)}`;
+    estado.className = "estado ok"; estado.textContent = "Se abrió tu correo con la solicitud lista: solo pulsa «Enviar».";
+  });
+  // La barra fija del móvil se oculta mientras el formulario está en pantalla, para no tapar el botón.
+  const barra = document.querySelector(".barra-movil");
+  new IntersectionObserver(([e]) => { barra.style.display = e.isIntersecting ? "none" : ""; }).observe(document.getElementById("contacto"));
+})();
+</script>
+</body>
+</html>

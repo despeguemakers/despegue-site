@@ -62,7 +62,7 @@ jobs:
       - name: Comprobar en vivo
         run: |
           sleep 10
-          for u in https://despegue.io/ https://inmobiliaria.despegue.io/ https://inmobiliaria.despegue.io/app/ https://inmobiliaria.despegue.io/prueba/; do
+          for u in https://despegue.io/ https://inmobiliaria.despegue.io/ https://inmobiliaria.despegue.io/app/ https://inmobiliaria.despegue.io/prueba/ https://despegue.io/aduana/ https://despegue.io/aduana/demo/; do
             c=$(curl -s -o /dev/null -w '%{http_code}' -L "$u"); echo "$c $u"; [ "$c" = 200 ] || exit 1
           done
           # Servidor: la landing llega con vista previa para WhatsApp y su imagen se genera.

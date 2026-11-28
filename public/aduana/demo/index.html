@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Demo · Despegue Aduana</title>
+<meta name="description" content="Demostración con datos de ejemplo: rastreo del contenedor por BL, expediente aduanero, pagos y alertas.">
+<meta name="theme-color" content="#0A1A2B">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/aduana/assets/aduana.css">
+<link rel="stylesheet" href="/aduana/assets/maplibre/maplibre-gl.css">
+<style>
+  html,body{height:100%}
+  body{display:flex;flex-direction:column;background:var(--fondo)}
+  .aviso-demo{background:var(--senal);color:var(--tinta);font:600 13px/1.3 var(--sans);text-align:center;padding:7px 12px}
+  .aviso-demo a{font-weight:700}
+  .agencia{background:#fff;border-bottom:1px solid var(--linea)}
+  .agencia .cont{display:flex;align-items:center;gap:14px;min-height:64px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px;max-width:none}
+  .logo-ag{width:38px;height:38px;border-radius:10px;background:var(--tinta);color:#fff;display:grid;place-items:center;font:700 14px var(--sans);letter-spacing:.04em}
+  .agencia b{display:block;font-size:15px}.agencia small{color:var(--gris);font-size:12.5px}
+  .buscar{margin-left:auto;display:flex;gap:8px;flex:1 1 320px;max-width:520px}
+  .buscar input{flex:1;min-width:0;font:600 15px var(--sans);letter-spacing:.04em;padding:10px 14px;border:1px solid var(--linea);border-radius:999px;background:var(--fondo)}
+  .layout{flex:1;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,1fr);min-height:0}
+  .layout>*{min-width:0}
+  #mapa{position:relative;min-height:320px}
+  .panel{background:#fff;border-left:1px solid var(--linea);display:flex;flex-direction:column;min-height:0}
+  .resumen{padding:18px 20px;border-bottom:1px solid var(--linea);display:grid;gap:10px}
+  .resumen .t{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .resumen h1{font:400 30px/1 var(--display);letter-spacing:-.01em}
+  .resumen .ruta{color:var(--gris);font-size:14px}
+  .datos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .dato{background:var(--fondo);border-radius:10px;padding:8px 10px}
+  .dato small{display:block;color:var(--gris);font-size:11.5px}
+  .dato b{font-size:14.5px}
+  .tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--linea);overflow-x:auto;scrollbar-width:none}
+  .tabs button{border:0;background:none;padding:12px 10px;font:600 14px var(--sans);color:var(--gris);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .tabs button[aria-selected="true"]{color:var(--texto);border-bottom-color:var(--mar)}
+  .tabs .n{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:4px;border-radius:99px;background:var(--senal-claro);color:#9A6412;font-size:11px;padding:0 5px}
+  .contenido{overflow:auto;padding:16px 20px 28px;flex:1}
+  .lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .item{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--linea);border-radius:12px;padding:12px 14px;background:#fff}
+  .item .txt{min-width:0}
+  .item b{display:block;font-size:14.5px;line-height:1.3}
+  .item small{color:var(--gris);font-size:12.5px;display:block;margin-top:2px}
+  .item .acc{display:flex;gap:8px;align-items:center;flex:none}
+  .subir{font:600 13px var(--sans);color:var(--mar-2);background:var(--mar-claro);border:0;border-radius:99px;padding:6px 12px;cursor:pointer}
+  .linea-t{list-style:none;margin:0;padding:0}
+  .linea-t li{position:relative;padding:0 0 18px 26px}
+  .linea-t li::before{content:"";position:absolute;left:6px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--mar);box-shadow:0 0 0 3px var(--mar-claro)}
+  .linea-t li::after{content:"";position:absolute;left:11px;top:20px;bottom:0;width:1px;background:var(--linea)}
+  .linea-t li:last-child::after{display:none}
+  .linea-t li.futuro::before{background:#fff;border:2px solid var(--gris-2);box-shadow:none}
+  .linea-t li.ahora::before{background:var(--senal);box-shadow:0 0 0 4px var(--senal-claro)}
+  .linea-t b{display:block;font-size:14.5px}.linea-t small{color:var(--gris)}
+  .nota{font-size:12.5px;color:var(--gris);margin:12px 0 0}
+  .titulo-sec{font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--gris);margin:18px 0 10px}
+  .titulo-sec:first-child{margin-top:0}
+  .cuenta{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;border-radius:14px;padding:14px;background:var(--tinta);color:#fff}
+  .cuenta .dias{font:400 48px/1 var(--display);color:var(--senal)}
+  .cuenta small{color:rgba(255,255,255,.7)}
+  .acciones-pie{display:flex;gap:8px;padding:12px 20px;border-top:1px solid var(--linea);background:#fff}
+  .acciones-pie .btn{flex:1}
+  .barco{width:44px;height:44px;display:grid;place-items:center;cursor:pointer}
+  .barco .pulso{position:absolute;width:44px;height:44px;border-radius:50%;background:rgba(14,143,138,.25);animation:pulso 2s ease-out infinite}
+  .barco svg{position:relative;width:30px;height:30px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));transition:transform .4s linear}
+  @keyframes pulso{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.6);opacity:0}}
+  .puerto{width:14px;height:14px;border-radius:50%;background:var(--tinta);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .puerto.destino{background:var(--senal)}
+  .etiqueta-mapa{position:absolute;left:12px;top:12px;z-index:2;background:rgba(255,255,255,.95);border-radius:12px;padding:10px 12px;box-shadow:var(--sombra);font-size:13px;max-width:min(320px,70%)}
+  .etiqueta-mapa b{display:block;font-size:14px}
+  .etiqueta-mapa small{color:var(--gris)}
+  .modal{position:fixed;inset:0;background:rgba(10,26,43,.55);display:none;place-items:center;z-index:60;padding:18px}
+  .modal.abierto{display:grid}
+  .modal .caja{background:#fff;border-radius:18px;max-width:440px;width:100%;padding:22px;display:grid;gap:12px}
+  .modal h2{font:400 28px var(--display)}
+  .modal textarea{font:14px var(--sans);border:1px solid var(--linea);border-radius:10px;padding:12px;min-height:140px;resize:vertical}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:70;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.ver{opacity:1}
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr;grid-template-rows:42vh auto}
+    .panel{border-left:0;border-top:1px solid var(--linea)}
+    .contenido{overflow:visible}
+    .acciones-pie{position:sticky;bottom:0}
+    .datos{grid-template-columns:repeat(3,1fr)}
+    .buscar{max-width:none;flex-basis:100%}
+  }
+  @media (max-width:520px){.largo{display:none}.aviso-demo{font-size:12px}}
+</style>
+</head>
+<body>
+<div class="aviso-demo">Demostración con datos de ejemplo · <a href="/aduana/#contacto">Pídela con tu propio BL</a></div>
+
+<header class="agencia">
+  <div class="cont">
+    <span class="logo-ag" aria-hidden="true">AE</span>
+    <span><b>Agencia Aduanal Ejemplo, C.A.</b><small>Portal del cliente · con la marca de tu agencia</small></span>
+    <form class="buscar" id="buscar" role="search">
+      <input id="bl" value="DEMO2026GLT01" aria-label="Número de BL" autocomplete="off" spellcheck="false">
+      <button class="btn mar chico" type="submit">Rastrear</button>
+    </form>
+  </div>
+</header>
+
+<div class="layout">
+  <div id="mapa" aria-label="Mapa con la posición del buque">
+    <div class="etiqueta-mapa" id="etiqueta"><b>Buque DEMO ATLÁNTICO</b><small id="etq-pos">Calculando posición…</small></div>
+  </div>
+
+  <section class="panel" aria-label="Detalle del embarque">
+    <div class="resumen">
+      <div class="t">
+        <div><p class="sobre" style="margin:0 0 8px">BL <span id="bl-txt">DEMO2026GLT01</span></p><h1>Galletas dulces</h1></div>
+        <span class="chip mar" id="estado-embarque">En tránsito</span>
+      </div>
+      <p class="ruta" style="margin:0">Shanghái → Manzanillo, Panamá (transbordo) → <b style="color:var(--texto)">Puerto Cabello</b> · 1 contenedor 40′ HC</p>
+      <div class="datos">
+        <div class="dato"><small>Llegada estimada</small><b id="eta">—</b></div>
+        <div class="dato"><small>Expediente</small><b id="avance">—</b></div>
+        <div class="dato"><small>Días libres</small><b>10 días</b></div>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="rastreo">Rastreo</button>
+      <button role="tab" aria-selected="false" data-tab="expediente">Expediente <span class="n" id="n-pend">3</span></button>
+      <button role="tab" aria-selected="false" data-tab="pagos">Pagos</button>
+      <button role="tab" aria-selected="false" data-tab="alertas">Alertas</button>
+      <button role="tab" aria-selected="false" data-tab="bitacora">Bitácora</button>
+    </div>
+    <div class="contenido" id="contenido" role="tabpanel"></div>
+    <div class="acciones-pie">
+      <button class="btn borde chico" id="compartir" type="button"><span>Compartir<span class="largo"> con el cliente</span></span></button>
+      <a class="btn primario chico" href="/aduana/#contacto"><span>Lo quiero<span class="largo"> en mi agencia</span></span></a>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="m-tit">
+  <div class="caja">
+    <h2 id="m-tit">Compartir con el cliente</h2>
+    <p style="margin:0;color:var(--gris);font-size:14.5px">Tu cliente recibe un enlace con tu marca. Ve el buque, sube sus documentos y recibe avisos.</p>
+    <textarea id="m-texto" aria-label="Mensaje para el cliente"></textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn mar chico" id="m-wa" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+      <button class="btn borde chico" id="m-copiar" type="button">Copiar mensaje</button>
+      <button class="btn borde chico" id="m-cerrar" type="button">Cerrar</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/aduana/assets/maplibre/maplibre-gl.js"></script>
+<script src="/aduana/assets/demo.js"></script>
+</body>
+</html>

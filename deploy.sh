@@ -48,6 +48,8 @@ fi
 # Regla R1: despegue.io es el holding; cada producto vive en su propio sitio.
 SITIO_INMO="despegue-inmobiliaria"
 rm -rf build-inmobiliaria && cp -a public build-inmobiliaria
+# R1: el sitio inmobiliario no lleva otras líneas de producto.
+rm -rf build-inmobiliaria/aduana
 cp public/inmobiliaria/index.html build-inmobiliaria/index.html
 # Servidor (Cloud Functions en Madrid) y reglas de Storage. La plantilla de la landing viaja con la función.
 cp public/inmobiliaria/l/index.html functions/plantilla.html
