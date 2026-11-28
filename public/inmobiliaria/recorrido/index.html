@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Recorrido virtual · Despegue</title>
+<link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Instrument Serif";src:url(/assets/fonts/instrument-serif.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Geist;src:url(/assets/fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#070b1a;color:#fff;font-family:Geist,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#escena{position:fixed;inset:0;cursor:grab;touch-action:pan-y}#escena.arrastra{cursor:grabbing}
+.capa{position:absolute;top:50%;left:50%;height:118vh;will-change:transform,opacity;transform-origin:50% 55%;user-select:none;-webkit-user-drag:none;pointer-events:none;opacity:0}
+.capa.ver{opacity:1}
+.velo{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(7,11,26,.55)),linear-gradient(180deg,rgba(7,11,26,.6),transparent 22%,transparent 70%,rgba(7,11,26,.75))}
+.top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:max(16px,env(safe-area-inset-top)) 18px 0;gap:12px;z-index:3}
+.e{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#E3C58F}.tit{font:400 clamp(24px,3.4vw,38px)/1.05 "Instrument Serif",Georgia,serif;margin-top:4px;text-shadow:0 2px 20px rgba(0,0,0,.4)}
+.sub{font-size:13px;color:#c9cfdf;margin-top:4px}
+.bt{border:1px solid rgba(255,255,255,.22);background:rgba(14,24,56,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;border-radius:999px;padding:10px 16px;font:600 14px Geist,system-ui;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none;white-space:nowrap}
+.bt:hover{background:rgba(14,24,56,.8)}.bt.oro{background:#C9A45C;border-color:#C9A45C;color:#0E1838}
+.amb{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:2;opacity:0;transition:opacity .5s}
+.amb.ver{opacity:1}.amb b{display:block;font:400 clamp(40px,7vw,84px)/1 "Instrument Serif",Georgia,serif;text-shadow:0 4px 40px rgba(0,0,0,.5)}.amb small{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#E3C58F}
+.flecha{position:fixed;top:50%;transform:translateY(-50%);z-index:3;width:58px;height:58px;border-radius:50%;padding:0;justify-content:center}
+.flecha svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#ant{left:16px}#sig{right:16px}
+#sigTxt{position:fixed;right:84px;top:50%;transform:translateY(-50%);font-size:13px;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.7);z-index:3;pointer-events:none;text-align:right}
+#sigTxt small{display:block;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#E3C58F}
+.pie{position:fixed;left:0;right:0;bottom:0;padding:0 14px max(14px,env(safe-area-inset-bottom));z-index:3;display:grid;gap:10px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;justify-content:center;padding:2px}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;border:1px solid rgba(255,255,255,.2);background:rgba(14,24,56,.5);backdrop-filter:blur(8px);color:#dfe3ee;border-radius:999px;padding:8px 13px;font:500 13px Geist,system-ui;cursor:pointer}
+.chips button.on{background:#fff;color:#0E1838;border-color:#fff}
+.acc{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.barra{height:2px;background:rgba(255,255,255,.18);border-radius:2px;overflow:hidden}.barra i{display:block;height:100%;width:0;background:#E3C58F;transition:width .6s}
+.pista{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);font-size:12.5px;color:#dfe3ee;background:rgba(14,24,56,.55);backdrop-filter:blur(8px);padding:8px 14px;border-radius:999px;z-index:3;transition:opacity .6s;pointer-events:none;white-space:nowrap}
+.final{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(7,11,26,.72);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .5s;padding:20px;text-align:center}
+.final.ver{opacity:1;pointer-events:auto}.final h2{font:400 clamp(34px,5vw,56px)/1.05 "Instrument Serif",Georgia,serif;margin:8px 0 10px}.final p{color:#c9cfdf;margin-bottom:18px}
+.portada{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#070b1a center/cover;cursor:pointer}
+.portada::after{content:"";position:absolute;inset:0;background:rgba(7,11,26,.45)}.portada>*{position:relative;z-index:1}
+.cargando{position:fixed;inset:0;display:grid;place-items:center;color:#c9cfdf;font-size:14px;z-index:7;background:#070b1a}
+@media (max-width:640px){#sigTxt{display:none}.flecha{width:48px;height:48px}#ant{left:10px}#sig{right:10px}.pista{bottom:140px}}
+@media (prefers-reduced-motion:reduce){.capa{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="cargando" id="cargando">Preparando el recorrido…</div>
+<div id="escena" aria-label="Recorrido virtual. Arrastra para mirar; usa las flechas para cambiar de ambiente." role="application" tabindex="0"><img class="capa" id="c0" alt=""><img class="capa" id="c1" alt=""></div>
+<div class="velo"></div>
+<div class="amb" id="amb"><small id="ambN"></small><b id="ambT"></b></div>
+<header class="top"><div><div class="e" id="eyebrow">Recorrido virtual</div><div class="tit" id="tit"></div><div class="sub" id="sub"></div></div>
+  <div class="acc"><a class="bt oro" id="cta" target="_top">Agendar visita</a><button class="bt" id="cerrar" aria-label="Cerrar recorrido">✕</button></div></header>
+<button class="bt flecha" id="ant" aria-label="Ambiente anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<div id="sigTxt"><small>Avanzar a</small><span id="sigN"></span></div>
+<button class="bt flecha" id="sig" aria-label="Siguiente ambiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+<div class="pista" id="pista">Arrastra o mueve el ratón para mirar · ← → o W A S D para caminar</div>
+<footer class="pie"><div class="barra"><i id="prog"></i></div><div class="chips" id="chips"></div>
+  <div class="acc"><button class="bt" id="guiado">▶ Recorrido guiado</button></div></footer>
+<div class="final" id="final"><div><div class="e">Fin del recorrido</div><h2>¿Lo quieres ver en persona?</h2><p id="finTxt"></p>
+  <div class="acc"><a class="bt oro" id="cta2" target="_top">Agendar visita</a><button class="bt" id="otraVez">Volver a empezar</button></div></div></div>
+<div class="portada" id="portada" hidden><div><div class="e" style="text-align:center">Recorrido virtual</div><button class="bt oro" style="margin-top:12px;font-size:16px;padding:14px 22px">Entrar al inmueble</button></div></div>
+<script type="module">
+/* Recorrido virtual con las fotos normales del inmueble: un ambiente detrás de otro, con paso hacia delante,
+   mirada libre (ratón, dedo o giroscopio) y recorrido guiado. Sin fotos 360° ni costes: solo el navegador. */
+const $ = s => document.querySelector(s);
+const qs = new URLSearchParams(location.search);
+const slug = (qs.get('s') || '').replace(/[^a-z0-9-]/g, '');
+const embebido = qs.has('embed') || window.top !== window;
+const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ORDEN = ['fachada', 'vista', 'sala', 'comedor', 'cocina', 'habitacion', 'bano', 'terraza', 'piscina', 'jardin', 'otro'];
+const NOMBRE = { fachada: 'La llegada', sala: 'La sala', comedor: 'El comedor', cocina: 'La cocina', habitacion: 'Habitación', bano: 'Baño', terraza: 'La terraza', vista: 'La vista', piscina: 'La piscina', jardin: 'El jardín', otro: 'Detalle' };
+const num = n => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(Math.round(n || 0));
+
+function valor(v) { if (!v) return null; if ('stringValue' in v) return v.stringValue; if ('integerValue' in v) return +v.integerValue; if ('doubleValue' in v) return v.doubleValue; if ('booleanValue' in v) return v.booleanValue; if ('nullValue' in v) return null; if ('arrayValue' in v) return (v.arrayValue.values || []).map(valor); if ('mapValue' in v) return campos(v.mapValue.fields || {}); return null; }
+const campos = f => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, valor(v)]));
+async function datos() {
+  const cfg = await fetch('/__/firebase/init.json').then(r => r.json());
+  const base = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/publico/${slug}`;
+  const [d, f] = await Promise.all([fetch(base).then(r => r.ok ? r.json() : null), fetch(base + '/fotos?pageSize=40').then(r => r.ok ? r.json() : null)]);
+  if (!d?.fields) return null;
+  return { p: campos(d.fields), fotos: (f?.documents || []).map(x => campos(x.fields)).sort((a, b) => a.orden - b.orden) };
+}
+
+let E = [], i = 0, capa = 0, ocupado = false, guiado = null, pan = 0, panObj = 0, tilt = 0, tiltObj = 0, zoom = 1;
+const landing = () => `${location.pathname.startsWith('/inmobiliaria/') && !location.host.startsWith('inmobiliaria.') ? '/inmobiliaria' : ''}/l/${slug}`;
+
+function escenas(fotos) {
+  const cuenta = {};
+  const conAmb = fotos.map((f, k) => ({ ...f, amb: NOMBRE[f.ambiente] ? f.ambiente : (k === 0 ? 'sala' : 'otro'), k }));
+  conAmb.sort((a, b) => (ORDEN.indexOf(a.amb) - ORDEN.indexOf(b.amb)) || a.k - b.k);
+  return conAmb.map(f => { cuenta[f.amb] = (cuenta[f.amb] || 0) + 1; const n = cuenta[f.amb];
+    let t = NOMBRE[f.amb]; if (f.amb === 'habitacion') t = n === 1 ? 'Habitación principal' : `Habitación ${n}`; else if (f.amb === 'bano') t = n === 1 ? 'Baño principal' : `Baño ${n}`; else if (n > 1) t = `${t} · ${n}`;
+    return { src: f.src, t }; });
+}
+const precarga = new Map();
+function cargar(src) { if (!precarga.has(src)) precarga.set(src, new Promise(ok => { const im = new Image(); im.decoding = 'async'; im.onload = () => ok(im); im.onerror = () => ok(im); im.src = src; })); return precarga.get(src); }
+
+function pintar() {
+  const el = $('#c' + capa), w = el.naturalWidth ? el.naturalWidth / el.naturalHeight * innerHeight * 1.18 : innerWidth * 1.3;
+  const sobra = Math.max(0, (w - innerWidth) / 2);
+  pan += (panObj - pan) * 0.08; tilt += (tiltObj - tilt) * 0.08;
+  el.style.transform = `translate(calc(-50% + ${(-pan * sobra).toFixed(1)}px), calc(-50% + ${(-tilt * innerHeight * 0.06).toFixed(1)}px)) scale(${zoom.toFixed(4)})`;
+  if (!ocupado) zoom += (1.0 - zoom) * 0.05;
+  requestAnimationFrame(pintar);
+}
+function rotulo() {
+  $('#ambN').textContent = `${i + 1} de ${E.length}`; $('#ambT').textContent = E[i].t;
+  $('#amb').classList.add('ver'); clearTimeout(rotulo.t); rotulo.t = setTimeout(() => $('#amb').classList.remove('ver'), 1500);
+  $('#sigN').textContent = E[i + 1]?.t || 'Fin del recorrido';
+  document.querySelectorAll('#chips button').forEach((b, k) => { b.classList.toggle('on', k === i); if (k === i) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); });
+  $('#prog').style.width = `${(i + 1) / E.length * 100}%`;
+  if (E[i + 1]) cargar(E[i + 1].src);
+}
+async function ir(n, dir = 1) {
+  if (ocupado || n === i) return;
+  if (n >= E.length) { $('#final').classList.add('ver'); parar(); return; }
+  if (n < 0) return;
+  ocupado = true;
+  const sale = $('#c' + capa), entra = $('#c' + (1 - capa));
+  await cargar(E[n].src); entra.src = E[n].src; await entra.decode?.().catch(() => {});
+  const dur = reducido ? 1 : 950;
+  sale.animate([{ opacity: 1, transform: sale.style.transform }, { opacity: 0, transform: sale.style.transform.replace(/scale\([^)]+\)/, `scale(${dir > 0 ? 1.45 : 0.85})`) }], { duration: dur, easing: 'cubic-bezier(.55,0,.75,.2)', fill: 'forwards' });
+  capa = 1 - capa; i = n; zoom = dir > 0 ? 1.16 : 0.92; panObj = dir > 0 ? -0.25 : 0.25; pan = panObj;
+  entra.classList.add('ver'); entra.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur * 0.8, delay: dur * 0.25, easing: 'ease-out', fill: 'forwards' });
+  rotulo();
+  setTimeout(() => { sale.classList.remove('ver'); sale.getAnimations().forEach(a => a.cancel()); entra.getAnimations().forEach(a => a.cancel()); ocupado = false; }, dur * 1.05);
+}
+const sig = () => ir(i + 1, 1), ant = () => ir(i - 1, -1);
+function parar() { clearInterval(guiado); guiado = null; $('#guiado').textContent = '▶ Recorrido guiado'; }
+function guiar() {
+  if (guiado) return parar();
+  $('#guiado').textContent = '❚❚ Pausar'; $('#final').classList.remove('ver');
+  let t = 0; panObj = -0.8;
+  guiado = setInterval(() => { t++; panObj = Math.min(0.8, panObj + 0.022); if (t % 45 === 0) { if (i + 1 >= E.length) { parar(); $('#final').classList.add('ver'); } else { sig(); panObj = -0.8; } } }, 100);
+}
+function controles() {
+  const esc = $('#escena');
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !arr && !guiado) { panObj = (e.clientX / innerWidth) * 2 - 1; tiltObj = (e.clientY / innerHeight) * 2 - 1; } });
+  let arr = null;
+  esc.addEventListener('pointerdown', e => { arr = { x: e.clientX, p: panObj, t: Date.now() }; esc.classList.add('arrastra'); parar(); });
+  addEventListener('pointermove', e => { if (arr) panObj = Math.max(-1, Math.min(1, arr.p - (e.clientX - arr.x) / innerWidth * 2.2)); });
+  addEventListener('pointerup', e => { if (!arr) return; const dx = e.clientX - arr.x, rap = Date.now() - arr.t < 300; esc.classList.remove('arrastra');
+    if (rap && Math.abs(dx) > 60) dx < 0 ? sig() : ant(); else if (rap && Math.abs(dx) < 8 && e.pointerType !== 'mouse') sig(); arr = null; });
+  addEventListener('wheel', e => { if (Math.abs(e.deltaY) > 30 && !ocupado) e.deltaY > 0 ? sig() : ant(); }, { passive: true });
+  addEventListener('keydown', e => { const k = e.key.toLowerCase();
+    if (['arrowright', 'arrowup', 'w', 'd', ' '].includes(k)) { e.preventDefault(); parar(); sig(); } else if (['arrowleft', 'arrowdown', 's', 'a'].includes(k)) { e.preventDefault(); parar(); ant(); } else if (k === 'escape') cerrar(); });
+  addEventListener('deviceorientation', e => { if (e.gamma == null || arr || guiado) return; panObj = Math.max(-1, Math.min(1, e.gamma / 25)); tiltObj = Math.max(-1, Math.min(1, ((e.beta || 45) - 45) / 30)); });
+  $('#sig').onclick = () => { parar(); sig(); }; $('#ant').onclick = () => { parar(); ant(); };
+  $('#guiado').onclick = guiar; $('#otraVez').onclick = () => { $('#final').classList.remove('ver'); ocupado = false; i = -1; ir(0, 1); };
+  $('#cerrar').onclick = cerrar;
+  setTimeout(() => $('#pista').style.opacity = 0, 5000);
+}
+function cerrar() { if (embebido) { try { window.top.location.href = landing(); } catch (e) {} } else if (history.length > 1) history.back(); else location.href = landing(); }
+
+const r = slug ? await datos().catch(() => null) : null;
+if (!r || !r.p.publicado || r.fotos.length < 2) { $('#cargando').innerHTML = '<div style="text-align:center;padding:20px"><div style="font:400 36px/1.1 Instrument Serif,Georgia,serif">Recorrido no disponible</div><p style="margin-top:8px">Este inmueble aún no tiene suficientes fotos publicadas.</p></div>'; }
+else {
+  const { p } = r; E = escenas(r.fotos);
+  const precio = p.moneda === 'USD' ? `$${num(p.precio)} USD` : `${num(p.precio)} €`;
+  document.title = `Recorrido virtual · ${p.titulo}`;
+  $('#tit').textContent = p.titulo; $('#sub').textContent = `${p.zona || ''} · ${precio}${p.operacion === 'alquiler' ? ' / mes' : ''}`;
+  $('#cta').href = $('#cta2').href = landing() + '#contacto'; $('#finTxt').textContent = `${p.asesorNombre ? p.asesorNombre + ' te acompaña' : 'Te acompañamos'} en la visita. Elige día y hora en un minuto.`;
+  $('#chips').innerHTML = E.map((e, k) => `<button data-k="${k}">${e.t}</button>`).join('');
+  document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { parar(); ir(+b.dataset.k, +b.dataset.k > i ? 1 : -1); });
+  await cargar(E[0].src); $('#c0').src = E[0].src; $('#c0').classList.add('ver'); i = 0;
+  $('#cargando').remove(); rotulo(); controles(); requestAnimationFrame(pintar);
+  if (embebido) { const po = $('#portada'); po.hidden = false; po.style.backgroundImage = `url("${E[0].src}")`; po.onclick = () => { po.remove(); $('#escena').focus(); }; }
+  if (!embebido && /Mobi|Android/i.test(navigator.userAgent) && typeof DeviceOrientationEvent?.requestPermission === 'function')
+    addEventListener('click', () => DeviceOrientationEvent.requestPermission().catch(() => {}), { once: true });
+}
+</script>
+</body>
+</html>

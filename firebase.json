@@ -101,6 +101,34 @@
             "functionId": "landing",
             "region": "europe-southwest1"
           }
+        },
+        {
+          "source": "/cal/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/o/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/f/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/r/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
         }
       ]
     },
@@ -232,12 +260,41 @@
             "functionId": "landing",
             "region": "europe-southwest1"
           }
+        },
+        {
+          "source": "/cal/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/o/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/f/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/r/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
         }
       ]
     }
   ],
   "firestore": {
-    "rules": "firestore.rules"
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
   },
   "emulators": {
     "firestore": {

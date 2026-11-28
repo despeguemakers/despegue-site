@@ -54,7 +54,9 @@ const D = {
   precio: dinero(p.precio, p.moneda) + (p.operacion === 'alquiler' ? ' / mes' : ''), precio_num: p.precio, moneda: p.moneda || 'USD', codigo: p.codigo || '',
   descripcion: p.descripcion || '', caracteristicas: [...cifras.map(([v, k]) => `${v} ${k}`), ...(p.destacados || [])],
   ficha: [p.m2 && ['Superficie', `${num(p.m2)} m²`], p.hab && ['Habitaciones', p.hab], p.banos && ['Baños', p.banos], ['Tipo', Tipo], ['Disponibilidad', p.disponibilidad || 'Disponible'], p.codigo && ['Código', p.codigo]].filter(Boolean),
-  cifras, escenas: escenas(fotos), video: p.video || null, poster: null, tour: p.tour || null, endpoints: {},
+  cifras, escenas: escenas(fotos), video: p.video || null, poster: null,
+  // Recorrido virtual: el 360° propio si existe; si no, el recorrido con las fotos del inmueble (desde 3 fotos).
+  tour: p.tour || (fotos.length >= 3 ? `/inmobiliaria/recorrido/?s=${slug}` : null), endpoints: {},
   asesor: { nombre: p.asesorNombre || '', telefono: p.asesorTel || '', whatsapp: String(p.asesorTel || '').replace(/\D/g, '') || null, email: null },
   inmobiliaria: { nombre: p.agencia || '' }, musica: null, correo_piloto: null
 };

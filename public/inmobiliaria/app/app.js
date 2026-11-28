@@ -26,6 +26,8 @@ const P = {
   flecha: '<path d="M5 12h14M13 6l6 6-6 6"/>', atras: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', play: '<path d="M8 5.5v13l11-6.5z"/>',
   reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  lupa: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   chispa: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
   chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
@@ -75,7 +77,7 @@ const SIGUIENTE = ['Conseguir la firma del contrato', 'Subir las fotos del inmue
 const FAQ = ['¿Por qué se vende?', '¿Cuánto paga de comunidad e IBI?', '¿Cuántos metros útiles tiene?', '¿Qué orientación y cuánta luz tiene?', '¿Cómo es vivir en el barrio?', '¿Qué hay cerca: metro, colegios, compras?', '¿Necesita reforma?', '¿Tiene garaje y trastero?', '¿Qué calefacción y aire tiene?', '¿Qué gastos tiene comprarlo?', '¿El precio es negociable?', '¿Cuándo estaría disponible?', '¿Se puede financiar?', '¿Qué es lo que más me gusta de él?', '¿Cómo agendo una visita?'];
 const DISP = ['Disponible', 'Reservado', 'Vendido'];
 const AMBIENTES = [['fachada', 'Fachada'], ['sala', 'Sala'], ['comedor', 'Comedor'], ['cocina', 'Cocina'], ['habitacion', 'Habitación'], ['bano', 'Baño'], ['terraza', 'Terraza'], ['vista', 'Vista'], ['piscina', 'Piscina'], ['jardin', 'Jardín'], ['otro', 'Otro']];
-const EST_V = { subiendo: ['', 'Subiendo…'], edicion: ['', 'En edición · 24 h'], listo: ['av', 'Editado · listo'], pub: ['ok', 'Publicado'] };
+const EST_V = { subiendo: ['', 'Subiendo…'], procesando: ['', 'Editando automáticamente…'], edicion: ['', 'Pendiente de edición'], listo: ['av', 'Editado · listo'], pub: ['ok', 'Publicado'], error: ['mal', 'No se pudo editar'] };
 const SEGUIMIENTO = [
   ['Primer contacto (en 5 min)', 'Hola {n}, soy {a} y llevo la venta del {t}. ¡Gracias por escribir! ¿Te viene bien verlo esta semana? Te propongo dos horarios y te envío el recorrido.'],
   ['Día 2 · sin respuesta', 'Hola {n}, te escribo de nuevo por el {t}. Grabé un video respondiendo las dudas más comunes. ¿Te lo paso?'],
@@ -96,7 +98,7 @@ const ESTRATEGIA = [
 ];
 
 /* ============ Estado ============ */
-const S = { user: null, perfil: null, tid: null, inmo: null, miembro: null, inm: [], videos: {}, interesados: {}, fotos: {}, privado: {}, miembros: [], listo: false };
+const S = { user: null, perfil: null, tid: null, inmo: null, miembro: null, inm: [], videos: {}, interesados: {}, fotos: {}, privado: {}, miembros: [], visitas: [], invitaciones: [], servicios: null, listo: false };
 let desuscribir = [];
 const limpiar = () => { desuscribir.forEach(f => f && f()); desuscribir = []; };
 const reparto = () => (S.inmo?.reparto ?? 50) / 100;
@@ -167,6 +169,7 @@ const ERRORES = {
 };
 let modoAcceso = new URLSearchParams(location.search).has('registro') ? 'registro' : 'entrar';
 function pantallaAcceso(err = '') {
+  if (!err && sessionStorage.getItem('inv')) err = 'Te han invitado a un equipo: entra con el correo al que llegó la invitación.';
   document.body.classList.add('fuera');
   $('#raiz').hidden = true; $('#abajo').hidden = true; $('#rail').hidden = true;
   const b = $('#bienvenida'); b.hidden = false;
@@ -260,7 +263,12 @@ function pantallaAlta(err = '') {
 
 async function cargarPerfil() {
   const p = await fs.getDoc(fs.doc(db, 'usuarios', S.user.uid));
-  if (!p.exists()) return pantallaAlta();
+  const inv = sessionStorage.getItem('inv');
+  if (!p.exists() && inv) {
+    try { await servidor('unirse', { codigo: inv }); sessionStorage.removeItem('inv'); return cargarPerfil(); }
+    catch (e) { sessionStorage.removeItem('inv'); alta.error = String(e.message || '').replace(/^.*?: /, ''); }
+  }
+  if (!p.exists()) return pantallaAlta(alta.error || '');
   S.perfil = p.data(); S.tid = S.perfil.tid;
   const [inmo, mie] = await Promise.all([fs.getDoc(fs.doc(db, 'inmobiliarias', S.tid)), fs.getDoc(fs.doc(db, 'inmobiliarias', S.tid, 'miembros', S.user.uid))]);
   S.inmo = inmo.data(); S.miembro = mie.data();
@@ -268,11 +276,17 @@ async function cargarPerfil() {
   $('#bienvenida').hidden = true; $('#raiz').hidden = false; $('#abajo').hidden = false; $('#rail').hidden = false;
   suscribirInmuebles();
   if (esAdmin()) desuscribir.push(fs.onSnapshot(fs.collection(db, 'inmobiliarias', S.tid, 'miembros'), s => { S.miembros = s.docs.map(d => ({ id: d.id, ...d.data() })); }));
+  if (esAdmin()) desuscribir.push(fs.onSnapshot(fs.collection(db, 'inmobiliarias', S.tid, 'invitaciones'), s => { S.invitaciones = s.docs.map(d => ({ id: d.id, ...d.data() })); if (location.hash.startsWith('#/equipo')) render(); }, () => {}));
+  desuscribir.push(fs.onSnapshot(fs.doc(db, 'inmobiliarias', S.tid), d => { if (d.exists()) { S.inmo = d.data(); if (/#\/(cuenta|ajustes)/.test(location.hash)) render(); } }, () => {}));
+  desuscribir.push(fs.onSnapshot(fs.query(fs.collection(db, 'inmobiliarias', S.tid, 'visitas'), fs.where('inicio', '>=', fs.Timestamp.fromMillis(Date.now() - 14 * 864e5)), fs.orderBy('inicio')), s => { S.visitas = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, e => console.warn('agenda', e)));
+  servidor('servicios').then(r => { S.servicios = r; }).catch(() => {});
+  if (new URLSearchParams(location.search).get('pago') === 'ok') { aviso('Suscripción activada. ¡Gracias!'); history.replaceState(null, '', location.pathname + location.hash); }
   render();
 }
 
+{ const inv = new URLSearchParams(location.search).get('inv'); if (inv) { sessionStorage.setItem('inv', inv); history.replaceState(null, '', location.pathname + location.hash); } }
 fa.onAuthStateChanged(auth, async u => {
-  limpiar(); Object.assign(S, { user: u, perfil: null, tid: null, inmo: null, miembro: null, inm: [], videos: {}, interesados: {}, fotos: {}, privado: {}, miembros: [], listo: false });
+  limpiar(); Object.assign(S, { user: u, perfil: null, tid: null, inmo: null, miembro: null, inm: [], videos: {}, interesados: {}, fotos: {}, privado: {}, miembros: [], visitas: [], invitaciones: [], servicios: null, listo: false });
   if (!u) return pantallaAcceso();
   try { await cargarPerfil(); } catch (e) { console.error(e); pantallaAcceso('No se pudo cargar tu cuenta. Recarga la página.'); }
 });
@@ -323,6 +337,20 @@ function movimientos() {
     const faq = x.faqHechas || 0;
     if (x.etapa >= 1 && faq < 15) lista.push({ id: 'faq-' + x.id + '-' + faq, p: 40, inm: x.id, t: `Graba «${FAQ[Math.min(faq, 14)]}» para ${x.titulo}`, d: 'Vertical, 20 a 30 segundos. Nosotros editamos, subtitulamos y publicamos.', b: 'Ver el guion', ir: 'videos', min: 5, g, moneda: x.moneda });
   }
+  const ahora = Date.now(), finHoy = new Date(); finHoy.setHours(23, 59, 59, 999);
+  for (const v of misVisitas()) {
+    if (!['Agendada', 'Confirmada'].includes(v.estado)) continue;
+    const t = v.inicio.toMillis(), x = inmDe(v.iid); if (!x) continue;
+    if (t >= ahora && t <= finHoy.getTime()) lista.push({ id: 'vis-' + v.id, p: 120, inm: v.iid, href: '#/agenda', t: `Visita a las ${hora(v.inicio.toDate())} con ${v.nombre} · ${x.titulo}`, d: v.estado === 'Confirmada' ? 'Confirmada. Llega 10 minutos antes y abre ventanas y luces.' : 'Aún sin confirmar: un recordatorio por WhatsApp evita plantones.', b: 'Ver agenda', min: 1, g: comision(x), moneda: x.moneda });
+    else if (t + (v.minutos || 45) * 6e4 < ahora) lista.push({ id: 'cierre-' + v.id, p: 95, inm: v.iid, href: '#/agenda', t: `¿Cómo fue la visita con ${v.nombre}?`, d: `${x.titulo}. Márcala para que te recordemos el seguimiento correcto.`, b: 'Marcar resultado', min: 1, g: comision(x), moneda: x.moneda });
+  }
+  for (const x of misInm()) {
+    for (const d of S.interesados[x.id] || []) if (['aceptada', 'contraoferta', 'rechazada'].includes(d.ofertaEstado))
+      lista.push({ id: 'ofr-' + d.id + '-' + d.ofertaEstado, p: 115, inm: x.id, ir: 'int', t: `El propietario ${{ aceptada: 'aceptó', contraoferta: 'contraofertó', rechazada: 'rechazó' }[d.ofertaEstado]} la oferta de ${d.nombre}`, d: d.ofertaEstado === 'contraoferta' ? `Contraoferta: ${eur(d.contraoferta, x.moneda)}. Llévasela al comprador hoy.` : d.ofertaEstado === 'aceptada' ? 'Llama al comprador y prepara arras o reserva.' : 'Pregunta al comprador si puede mejorarla.', b: 'Abrir', min: 2, g: comision(x), moneda: x.moneda });
+    const ult = x.informe?.enviado?.toMillis?.() || 0;
+    if (x.landing?.publicada && x.disponibilidad !== 'Vendido' && ahora - ult > 7 * 864e5 && new Date().getDay() >= 1)
+      lista.push({ id: 'inf-' + x.id + '-' + hoyClave().slice(0, 8) + Math.floor(new Date().getDate() / 7), p: 50, inm: x.id, ir: 'prop', t: `Envía el informe semanal de ${x.titulo}`, d: 'Un propietario informado cada semana renueva la exclusiva y acepta mejor los ajustes de precio.', b: 'Enviar informe', min: 1, g: comision(x), moneda: x.moneda });
+  }
   return lista.sort((a, b) => b.p - a.p || b.g - a.g);
 }
 const hechosHoy = () => leerLocal('hechos-' + hoyClave(), []);
@@ -331,21 +359,22 @@ const marcarHecho = id => { const h = hechosHoy(); if (!h.includes(id)) { h.push
 /* ============ Marco ============ */
 const rutaActual = () => { const r = (location.hash || '#/').split('?')[0]; return r.startsWith('#/inmueble/') ? '#/inmueble' : r; };
 function marco(ruta) {
-  const nav = [['hoy', 'Hoy', '#/'], ['casas', 'Inmuebles', '#/inmuebles'], ['chat', 'Interesados', '#/interesados'], ['video', 'Videos', '#/videos'], ['escuela', 'Escuela', '#/escuela'], ['torre', esAdmin() && S.inmo?.tipo === 'agencia' ? 'Torre de control' : 'Equipo', '#/equipo']];
+  const nav = [['hoy', 'Hoy', '#/'], ['casas', 'Inmuebles', '#/inmuebles'], ['chat', 'Interesados', '#/interesados'], ['agenda', 'Agenda', '#/agenda'], ['video', 'Videos', '#/videos'], ['escuela', 'Escuela', '#/escuela'], ['torre', esAdmin() && S.inmo?.tipo === 'agencia' ? 'Torre de control' : 'Equipo', '#/equipo']];
   const act = r => ruta === r || (r === '#/inmuebles' && ruta === '#/inmueble');
   const prueba = S.inmo?.plan === 'prueba';
   $('#rail').innerHTML = `<div class="marca"><span class="logo">${I('avion')}</span>Despegue</div>
    <a href="#/nuevo" class="crear ${ruta === '#/nuevo' ? 'on' : ''}">${I('mas')} Nuevo inmueble</a>
+   <button class="buscar-rail" id="buscarR">${I('lupa')} Buscar <kbd>/</kbd></button>
    ${nav.map(n => `<a href="${n[2]}" class="${act(n[2]) ? 'on' : ''}" ${act(n[2]) ? 'aria-current="page"' : ''}>${I(n[0])}${n[1]}</a>`).join('')}
    <div class="pie">${esc(S.inmo?.nombre || '')}${prueba ? ` · <a href="/inmobiliaria/#planes" style="color:var(--champan)">Prueba gratis</a>` : ''}<br><button class="enlace-claro" id="salirR">${I('salir')} Cerrar sesión</button></div>`;
-  const mov = [nav[0], nav[1], ['mas', 'Crear', '#/nuevo'], nav[2], ['persona', 'Tú', '#/cuenta']]; // Interesados en el centro del pulgar
+  const mov = [nav[0], nav[1], ['mas', 'Crear', '#/nuevo'], nav[2], nav[3]]; // «Tú» queda en el avatar de arriba // Interesados en el centro del pulgar
   $('#abajo').innerHTML = mov.map(n => n[0] === 'mas'
     ? `<button class="crear" id="crearM" aria-label="Crear"><span class="b">${I('mas')}</span>${n[1]}</button>`
     : `<a href="${n[2]}" class="${act(n[2]) ? 'on' : ''}" ${act(n[2]) ? 'aria-current="page"' : ''}>${I(n[0])}${n[1]}</a>`).join('');
   $('#top').innerHTML = `<div class="marca"><span class="logo">${I('avion')}</span>Despegue</div>
-   <div class="top-der">${prueba ? `<a class="chip oro" href="/inmobiliaria/#planes">Prueba gratis</a>` : ''}<a class="avatar" href="#/cuenta" aria-label="Tu cuenta">${esc((S.perfil?.nombre || '?').split(' ').map(w => w[0]).slice(0, 2).join(''))}</a></div>`;
-  $('#crearM').onclick = hojaCrear;
-  $('#salirR').onclick = () => fa.signOut(auth);
+   <div class="top-der"><button class="chip" id="buscarTop" aria-label="Buscar" style="border:0;cursor:pointer">${I('lupa')} Buscar</button>${prueba ? `<a class="chip oro" href="/inmobiliaria/#planes">Prueba gratis</a>` : ''}<a class="avatar" href="#/cuenta" aria-label="Tu cuenta">${esc((S.perfil?.nombre || '?').split(' ').map(w => w[0]).slice(0, 2).join(''))}</a></div>`;
+  $('#crearM').onclick = hojaCrear; $('#buscarTop').onclick = hojaBuscar;
+  $('#salirR').onclick = () => fa.signOut(auth); $('#buscarR').onclick = hojaBuscar;
 }
 
 /* ============ Vistas ============ */
@@ -366,7 +395,7 @@ VV.hoy = () => {
   const movHtml = m ? `<div class="tarjeta mov" id="mov">
     <div class="eyebrow">Tu siguiente movimiento</div><h2 class="big">${esc(m.t)}</h2><p>${esc(m.d)}</p>
     <div class="gana"><b>${eur(m.g, m.moneda)}</b><span style="color:#B9BFD1;font-size:13px">es tu comisión si este inmueble despega</span></div>
-    <div class="acc"><a class="btn oro" id="hacer" href="#/inmueble/${m.inm}?t=${m.ir}">${I('chispa')} ${m.b}</a><button class="btn fant" id="hecho">${I('check')} Ya lo hice</button></div>
+    <div class="acc"><a class="btn oro" id="hacer" href="${m.href || `#/inmueble/${m.inm}?t=${m.ir}`}">${I('chispa')} ${m.b}</a><button class="btn fant" id="hecho">${I('check')} Ya lo hice</button></div>
     <div class="meta-mov"><span>${I('reloj')} ${m.min} min</span></div></div>`
     : `<div class="tarjeta mov dia-hecho" id="mov"><div class="eyebrow">Día completado</div><div class="serif">Has hecho todo lo que movía tus ventas hoy.</div><p style="margin:0 auto">Una lección de 60 segundos te deja más preparado para mañana.</p><div class="acc" style="justify-content:center;margin-top:16px"><a class="btn oro" href="#/escuela">${I('play')} Ir a la Escuela</a></div></div>`;
   const total = Math.min(todos.length, 8), hech = Math.min(hechos.filter(h => todos.some(t => t.id === h)).length, total);
@@ -378,7 +407,7 @@ VV.hoy = () => {
    <div class="progreso-dia"><span>${hech} de ${total} hechos hoy</span><div class="barra"><i style="width:${total ? hech / total * 100 : 0}%"></i></div></div>
    <div class="rejilla dos-col"><div>${movHtml}
     ${pend.length > 1 ? `<div class="tarjeta" style="margin-top:16px"><div class="fila entre" style="margin-bottom:4px"><h2>Después</h2><small class="tenue">ordenado por impacto</small></div>
-     <ul class="cola">${pend.slice(1, 6).map((x, i) => `<li><span class="num">${i + 2}</span><div class="tx"><b><a href="#/inmueble/${x.inm}?t=${x.ir}" style="text-decoration:none">${esc(x.t)}</a></b><small>${I('reloj')} ${x.min} min</small></div><div class="der"><b>${eur(x.g, x.moneda)}</b><small>en juego</small></div></li>`).join('')}</ul></div>` : ''}
+     <ul class="cola">${pend.slice(1, 6).map((x, i) => `<li><span class="num">${i + 2}</span><div class="tx"><b><a href="${x.href || `#/inmueble/${x.inm}?t=${x.ir}`}" style="text-decoration:none">${esc(x.t)}</a></b><small>${I('reloj')} ${x.min} min</small></div><div class="der"><b>${eur(x.g, x.moneda)}</b><small>en juego</small></div></li>`).join('')}</ul></div>` : ''}
    </div><div class="rejilla" style="align-content:start">
     <div class="meta"><div class="tarjeta"><span class="eyebrow">Inmuebles</span><div class="n">${misInm().length}</div><small class="tenue">${misInm().filter(x => x.etapa >= 2).length} lanzados</small></div>
      <div class="tarjeta"><span class="eyebrow">Interesados</span><div class="n">${misInm().reduce((a, x) => a + (S.interesados[x.id] || []).length, 0)}</div><small class="tenue">${misInm().reduce((a, x) => a + nuevosDe(x.id).length, 0)} sin responder</small></div></div>
@@ -391,9 +420,9 @@ VV.hoy.activar = () => { const b = $('#hecho'); if (b) b.onclick = () => { const
 VV.inmuebles = q => {
   const f = q.get('etapa'), todos = esAdmin() ? S.inm : misInm();
   const lista = todos.filter(x => f == null || x.etapa === +f);
-  if (S.listo && !todos.length) return `<div class="vista"><div class="eyebrow">Tu cartera</div><h1 class="saludo">Aún <em>vacía.</em></h1><p class="sub">Tu primer inmueble está a 3 minutos.</p><a class="btn prim seccion" href="#/nuevo">${I('mas')} Crear inmueble</a></div>`;
+  if (S.listo && !todos.length) return `<div class="vista"><div class="eyebrow">Tu cartera</div><h1 class="saludo">Aún <em>vacía.</em></h1><p class="sub">Tu primer inmueble está a 3 minutos.</p><div class="fila seccion" style="gap:8px;flex-wrap:wrap"><a class="btn prim" href="#/nuevo">${I('mas')} Crear inmueble</a><button class="btn sec" id="importarB">${I('subir')} Importar desde CSV o Flex</button></div></div>`;
   return `<div class="vista">
-   <div class="eyebrow">${esAdmin() && S.inmo?.tipo === 'agencia' ? 'Cartera de la agencia' : 'Tu cartera'}</div>
+   <div class="fila entre" style="flex-wrap:wrap;gap:8px"><div class="eyebrow">${esAdmin() && S.inmo?.tipo === 'agencia' ? 'Cartera de la agencia' : 'Tu cartera'}</div><button class="btn sec mini" id="importarB">${I('subir')} Importar CSV</button></div>
    <h1 class="saludo">${enJuegoTxt()} <em class="oro">en juego</em></h1>
    <p class="sub">Cada inmueble avanza por cinco etapas hasta despegar. Tú solo haces lo que marca «Siguiente».</p>
    <div class="filtros" role="group" aria-label="Filtrar por etapa"><button data-e="" class="${f == null ? 'on' : ''}">Todos<b>${todos.length}</b></button>
@@ -405,7 +434,8 @@ VV.inmuebles = q => {
      ${pista(x.etapa)}
      <div class="sig">${I('flecha')}<span><b>Siguiente:</b> ${esc(x.siguiente || '')}</span>${dias > 7 ? `<span class="chip mal" style="margin-left:auto">${dias} días</span>` : ''}</div></div></a>`; }).join('') || '<p class="sub">No hay inmuebles en esta etapa.</p>'}</div></div>`;
 };
-VV.inmuebles.activar = () => document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { location.hash = '#/inmuebles' + (b.dataset.e !== '' ? '?etapa=' + b.dataset.e : ''); });
+VV.inmuebles.activar = () => { const ib = $('#importarB'); if (ib) ib.onclick = hojaImportar; VV.inmuebles.activar2(); };
+VV.inmuebles.activar2 = () => document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { location.hash = '#/inmuebles' + (b.dataset.e !== '' ? '?etapa=' + b.dataset.e : ''); });
 
 const PESTANAS = [['resumen', 'Resumen'], ['tareas', 'Tareas'], ['fotos', 'Fotos'], ['videos', 'Videos'], ['int', 'Interesados'], ['prop', 'Propietario'], ['dif', 'Difusión']];
 function tareasDe(x) {
@@ -451,8 +481,9 @@ VV.inmueble = (q, id) => {
      <ul class="cola">${tar.filter(t => t.por === 'tú').slice(0, 3).map(t => `<li><span class="num">${I(t.ir === 'videos' ? 'video' : t.ir === 'int' ? 'wa' : 'doc')}</span><div class="tx"><b>${esc(t.t)}</b><small>${t.g} · ${t.min} min</small></div></li>`).join('') || '<li><div class="tx"><b>Nada pendiente por tu parte</b></div></li>'}</ul></div>
    </div><div class="rejilla" style="align-content:start">
     <div class="tarjeta"><h2>Estrategia recomendada</h2>${ESTRATEGIA.slice(0, 2).map(e => `<div class="estr">${I(e[0])}<div><b>${e[1]}</b><small>${e[2]}</small><a class="enlace" href="#/inmueble/${id}?t=${e[4]}">${e[3]} →</a></div></div>`).join('')}</div>
-    <div class="tarjeta"><div class="contrato"><span class="doc">${I('doc')}</span><div style="flex:1"><h3>Contrato de servicio</h3><small class="tenue">${x.exclusiva ? 'Exclusiva' : 'Sin exclusiva'} · ${x.operacion === 'alquiler' ? '1 mes' : x.pct + ' %'} · ${x.diasContrato} días</small></div><span class="chip ${x.etapa > 0 ? 'ok' : 'av'}">${x.etapa > 0 ? 'Firmado' : 'Pendiente de firma'}</span></div>
-     ${x.etapa === 0 && priv.email ? `<a class="btn sec" style="width:100%;margin-top:12px" href="mailto:${esc(priv.email)}?subject=${encodeURIComponent('Contrato de servicio · ' + x.titulo)}">${I('enviar')} Recordar al propietario por correo</a>` : ''}</div>
+    <div class="tarjeta"><div class="contrato"><span class="doc">${I('doc')}</span><div style="flex:1"><h3>Contrato de servicio</h3><small class="tenue">${x.exclusiva ? 'Exclusiva' : 'Sin exclusiva'} · ${x.operacion === 'alquiler' ? '1 mes' : x.pct + ' %'} · ${x.diasContrato} días</small></div>${(() => { const ct = x.contrato || {}; const ch = ct.estado === 'firmado' ? ['ok', 'Firmado'] : ct.estado === 'enviado' ? ['av', 'Enviado · sin firmar'] : x.etapa > 0 ? ['', 'Firmado fuera de Despegue'] : ['av', 'Sin enviar']; return `<span class="chip ${ch[0]}">${ch[1]}</span></div>
+     ${ct.estado === 'firmado' ? `<small class="tenue" style="display:block;margin-top:8px">Firmó ${esc(ct.firmante || 'el propietario')}${ct.firmado?.toDate ? ' el ' + ct.firmado.toDate().toLocaleDateString('es-ES') : ''}.</small><a class="btn sec" style="width:100%;margin-top:10px" href="${esc(ct.pdf)}" target="_blank" rel="noopener">${I('doc')} Descargar PDF firmado</a>`
+     : puedeEditar ? `<button class="btn ${ct.estado === 'enviado' ? 'sec' : 'prim'}" style="width:100%;margin-top:12px" id="contratoB">${I('enviar')} ${ct.estado === 'enviado' ? 'Reenviar para firma' : 'Enviar para firma electrónica'}</button>` : ''}`; })()}</div>
     <div class="tarjeta"><h2>Disponibilidad</h2><small class="tenue">Al cambiarla se actualizan la landing y los canales conectados.</small>
      <div class="segm" role="radiogroup" aria-label="Disponibilidad">${DISP.map(d => `<button role="radio" aria-checked="${x.disponibilidad === d}" class="${x.disponibilidad === d ? 'on' : ''}" data-disp="${d}" ${puedeEditar ? '' : 'disabled'}>${d}</button>`).join('')}</div></div>
     ${puedeEditar ? `<button class="btn sec" id="borrar" style="color:var(--arcilla)">Eliminar inmueble</button>` : ''}
@@ -466,10 +497,10 @@ VV.inmueble = (q, id) => {
    <div class="tarjeta reto"><span class="eyebrow">Reto de las 15 preguntas</span>
     <div class="fila entre" style="margin-top:6px;flex-wrap:wrap;gap:10px"><h2 class="serif" style="font-size:30px;font-weight:400">${faqHechas} de 15 grabadas</h2><button class="btn prim" id="grabarSig">${I('grabar')} Grabar la siguiente</button></div>
     <div class="barra" style="margin:12px 0 8px"><i style="width:${faqHechas / 15 * 100}%"></i></div>
-    <small class="tenue">Cada pregunta que respondes en video es una duda menos en la visita. Grabas 20 a 40 segundos con el móvil; nosotros editamos, subtitulamos y publicamos.</small>
+    <small class="tenue">Cada pregunta que respondes en video es una duda menos en la visita. Grabas 20 a 40 segundos con el móvil; el servidor lo deja en vertical, con el sonido nivelado y listo para redes.</small>
     <ol class="faq">${FAQ.map((f, i) => { const v = porFaq(i); const e = v ? EST_V[v.estado] || EST_V.edicion : null; return `<li><span class="n">${i + 1}</span><span class="q">${f}</span>${v ? `<span class="chip ${e[0]}">${e[1]}</span>` : `<button class="btn sec mini" data-grabar="${i}">${I('grabar')} Grabar</button>`}</li>`; }).join('')}</ol></div></div>
    <div class="rejilla" style="align-content:start">
-    <div class="tarjeta"><div class="fila entre"><h2>Biblioteca de este inmueble</h2><button class="btn sec mini" id="subirV">${I('subir')} Subir</button></div>
+    <div class="tarjeta"><div class="fila entre" style="flex-wrap:wrap;gap:8px"><h2>Biblioteca de este inmueble</h2><div class="fila" style="gap:6px">${puedeEditar && (S.fotos[id] || []).length >= 3 ? `<button class="btn oro mini" id="reelB">${I('chispa')} Reel automático</button>` : ''}<button class="btn sec mini" id="subirV">${I('subir')} Subir</button></div></div>
      <div class="biblio">${vids.map(v => tarjetaVideo(v, x)).join('') || '<p class="sub">Todavía no hay videos. Empieza por un recorrido de 30 segundos.</p>'}</div></div>
     <div class="tarjeta como"><h2>Cómo funciona el video</h2>${pasosVideo()}</div></div></div>`; }
   if (tab === 'int') c = `<div class="rejilla dos-col"><div class="tarjeta"><div class="fila entre" style="flex-wrap:wrap;gap:10px"><div><h2>Interesados</h2><small class="tenue">El seguimiento sale por tu WhatsApp, con un toque.</small></div><button class="btn prim mini" id="nuevoInt">${I('mas')} Añadir</button></div>
@@ -481,6 +512,8 @@ VV.inmueble = (q, id) => {
     ${puedeEditar ? `<div class="tarjeta"><h2>Mensajes al propietario</h2><small class="tenue">Con los datos reales del inmueble. Se envían por tu WhatsApp.</small>
      ${AL_PROP.filter((_, i) => i < 2 || !x.exclusiva).map(m => `<div class="plantilla-p"><b>${m[0]}</b><p>${esc(rellenar(m[1], x))}</p><a class="btn prim mini" href="${waLink(rellenar(m[1], x), priv.telefono)}" target="_blank" rel="noopener">${I('wa')} Abrir en WhatsApp</a></div>`).join('')}</div>` : ''}
    </div><div class="rejilla" style="align-content:start">
+    ${puedeEditar ? `<div class="tarjeta"><h2>Informe semanal</h2><small class="tenue">Visitas a la landing, interesados, visitas y ofertas, con una recomendación.${S.servicios?.correo ? ' Cada lunes le llega solo por correo si tiene email.' : ''}</small>
+     <button class="btn prim" style="width:100%;margin-top:12px" id="informeB">${I('wa')} Enviar informe al propietario</button>${x.informe?.enviado?.toDate ? `<small class="tenue" style="display:block;margin-top:6px">Último envío: ${x.informe.enviado.toDate().toLocaleDateString('es-ES')}</small>` : ''}</div>` : ''}
     <div class="tarjeta"><h2>Estrategia de venta</h2>${ESTRATEGIA.map(e => `<div class="estr">${I(e[0])}<div style="flex:1"><b>${e[1]}</b><small>${e[2]}</small><a class="enlace" href="#/inmueble/${id}?t=${e[4]}">${e[3]} →</a></div></div>`).join('')}</div></div></div>`;
   if (tab === 'fotos') { const fts = S.fotos[id] || []; c = `<div class="rejilla dos-col"><div class="tarjeta"><div class="fila entre" style="flex-wrap:wrap;gap:10px"><div><h2>Fotos del inmueble</h2><small class="tenue">${fts.length ? `${fts.length} fotos · la primera es la portada` : 'Sube 6 a 10 fotos. Con eso montamos la landing.'}</small></div>${puedeEditar ? `<button class="btn prim mini" id="subirF2">${I('subir')} Subir fotos</button>` : ''}</div>
     ${fts.length ? `<div class="galeria">${fts.map((f, i) => `<figure><img src="${f.src}" alt="Foto ${i + 1}" loading="lazy">${i === 0 ? '<span class="chip oro">Portada</span>' : ''}${f.qc && !f.qc.ok ? `<span class="chip av" title="${esc(f.qc.nota)}">Revisar</span>` : ''}${puedeEditar ? `<button class="quitar" data-quitar="${f.id}" aria-label="Quitar foto ${i + 1}">×</button><select class="amb" data-amb="${f.id}" aria-label="Ambiente de la foto ${i + 1}"><option value="">¿Qué ambiente?</option>${AMBIENTES.map(a => `<option value="${a[0]}" ${f.ambiente === a[0] ? 'selected' : ''}>${a[1]}</option>`).join('')}</select>` : ''}</figure>`).join('')}</div><p class="tenue" style="font-size:13px;margin-top:10px">${I('chispa')} Indica el ambiente de cada foto: la landing recorre la casa en ese orden, con el movimiento de cámara adecuado a cada espacio.</p>` : `<button class="subir" id="subirF3" style="width:100%;margin-top:14px;cursor:pointer">${I('foto')}<h3 style="margin-top:8px">Elegir fotos</h3><small class="tenue">Desde la galería o la cámara del móvil</small></button>`}</div>
@@ -490,8 +523,8 @@ VV.inmueble = (q, id) => {
      <p class="sub">Fotos, precio, datos clave, tu WhatsApp y un formulario de visita y oferta. Cada persona que lo rellena entra sola en «Interesados» y te avisa en «Hoy». Nunca muestra la dirección exacta ni los datos del propietario.</p>
      ${L.publicada ? `<div class="enlace-landing"><code>${esc(urlLanding(x))}</code></div><div class="fila" style="gap:8px;flex-wrap:wrap"><a class="btn prim mini" href="${urlLanding(x)}" target="_blank" rel="noopener">Abrir landing</a><a class="btn sec mini" href="${waLink(`Te comparto este inmueble: ${x.titulo} en ${x.zona} · ${eur(x.precio, x.moneda)}\n${urlLanding(x)}`)}" target="_blank" rel="noopener">${I('wa')} Compartir</a><button class="btn sec mini" id="copiarL">Copiar enlace</button>${puedeEditar ? `<button class="btn sec mini" id="actualizarL">Actualizar</button><button class="btn sec mini" id="despublicarL">Despublicar</button>` : ''}</div>`
       : puedeEditar ? (fts ? `<button class="btn oro" id="publicarL2">${I('web')} Publicar landing</button>` : `<p class="tenue" style="font-size:13.5px">Primero sube las fotos.</p><button class="btn prim mini" id="subirF4">${I('subir')} Subir fotos</button>`) : ''}</div>
-    <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('cubo')}<h2>Recorrido virtual</h2></div><span class="chip">Pendiente</span></div><p class="sub">Se genera con 1 foto 360° por ambiente (Blaze + proceso en servidor). Mientras tanto puedes enseñar el ejemplo.</p><a class="btn sec mini" href="/inmobiliaria/demo/tour/" target="_blank" rel="noopener">Ver un ejemplo</a></div>
-    <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('mail')}<h2>Email marketing</h2></div><span class="chip oro">Complemento</span></div><p class="sub">Se conecta con tu plataforma de email para enviar el inmueble a los compradores de tu base. Pendiente de integrar.</p></div>
+    <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('cubo')}<h2>Recorrido virtual</h2></div><span class="chip ${L.publicada && fts >= 3 ? 'ok' : ''}">${L.publicada && fts >= 3 ? 'En la landing' : 'Desde 3 fotos'}</span></div><p class="sub">Se crea solo con tus fotos: un ambiente detrás de otro, mirada libre con el dedo o el ratón y recorrido guiado. Pon el ambiente a cada foto para que el orden sea el de una visita real.</p>${L.publicada && fts >= 3 ? `<div class="fila" style="gap:8px;flex-wrap:wrap"><a class="btn prim mini" href="/inmobiliaria/recorrido/?s=${esc(L.slug)}" target="_blank" rel="noopener">Abrir recorrido</a><a class="btn sec mini" href="${waLink(`Recorre ${x.titulo} desde tu móvil:\n${location.origin}/inmobiliaria/recorrido/?s=${L.slug}`)}" target="_blank" rel="noopener">${I('wa')} Compartir</a></div>` : ''}</div>
+    <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('mail')}<h2>Correos automáticos</h2></div><span class="chip ${S.servicios?.correo ? 'ok' : 'av'}">${S.servicios?.correo ? 'Activos' : 'Pendientes de activar'}</span></div><p class="sub">Confirmación al interesado en cuanto deja sus datos, aviso a ti, confirmación de visitas, contrato firmado en PDF e informe semanal al propietario.${S.servicios?.correo ? '' : ' Se activan cuando la agencia conecta su cuenta de correo (Brevo).'}</p></div>
    </div><div class="rejilla" style="align-content:start"><div class="tarjeta como"><h2>Cómo se genera todo</h2>${pasosGeneracion()}</div></div></div>`; }
   return `<div class="vista">${cab}<div class="seccion">${c}</div></div>`;
 };
@@ -513,6 +546,9 @@ VV.inmueble.activar = (q, id) => {
   const cl = $('#copiarL'); if (cl) cl.onclick = () => navigator.clipboard?.writeText(urlLanding(x)).then(() => aviso('Enlace copiado'), () => aviso(urlLanding(x)));
   document.querySelectorAll('[data-amb]').forEach(sel => sel.onchange = async () => { await fs.updateDoc(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'fotos', sel.dataset.amb), { ambiente: sel.value }); if (x.landing?.publicada) aviso('Ambiente guardado. Pulsa «Actualizar» en Difusión para llevarlo a la landing.'); });
   document.querySelectorAll('[data-quitar]').forEach(b => b.onclick = async () => { await fs.deleteDoc(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'fotos', b.dataset.quitar)); aviso('Foto quitada'); });
+  const cb = $('#contratoB'); if (cb) cb.onclick = () => enviarContrato(x, cb);
+  const ib = $('#informeB'); if (ib) ib.onclick = () => enviarInforme(x, ib);
+  const rb = $('#reelB'); if (rb) rb.onclick = async () => { aviso('Creando el reel con tus fotos. Tarda 1 o 2 minutos…'); const r = await llamar('reel', { iid: x.id }, rb, 'Creando reel…').catch(() => null); if (r) aviso(`Reel listo: ${r.duracion} s en vertical. Está en la biblioteca.`); };
   const br = $('#borrar'); if (br) br.onclick = () => hoja(`<span class="eyebrow">Eliminar</span><h2 class="serif">¿Eliminar «${esc(x.titulo)}»?</h2><p class="sub">Se borra de tu cartera. Esta acción no se puede deshacer.</p><div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn prim" id="ok" style="background:var(--arcilla)">Eliminar</button></div>`, h => h.querySelector('#ok').onclick = async () => { await fs.deleteDoc(refInm(id)); cerrarHoja(); location.hash = '#/inmuebles'; aviso('Inmueble eliminado'); });
 };
 
@@ -530,7 +566,7 @@ function pasosVideo() { return `<ol class="flujo">
 function tarjetaVideo(v, x) { const e = EST_V[v.estado] || EST_V.edicion;
   return `<div class="vcard"><div class="vthumb" style="background-image:${tono(x?.id || v.id)}">${I('play')}${v.duracion ? `<span>${v.duracion} s</span>` : ''}</div>
    <div class="vtx"><b>${esc(v.titulo)}</b>${x && location.hash.startsWith('#/videos') ? `<small>${esc(x.titulo)}</small>` : ''}<span class="chip ${e[0]}">${e[1]}${v.progreso != null && v.estado === 'subiendo' ? ' ' + v.progreso + ' %' : ''}</span>
-   ${v.estado === 'listo' ? `<button class="btn prim mini" data-publicar="${v.id}">Marcar como publicado</button>` : ''}</div></div>`; }
+   <div class="fila" style="gap:6px;flex-wrap:wrap">${v.url ? `<a class="btn sec mini" href="${esc(v.url)}" target="_blank" rel="noopener">${I('play')} Ver / descargar</a>` : ''}${v.estado === 'listo' ? `<button class="btn prim mini" data-publicar="${v.id}">Marcar como publicado</button>` : ''}</div></div></div>`; }
 
 /* ============ Hojas de trabajo ============ */
 function hojaGrabar(x, i) {
@@ -576,9 +612,10 @@ async function subirVideo(inmId, archivo, titulo, faq) {
     let ultimo = 0;
     t.on('state_changed', s => { const p = Math.round(s.bytesTransferred / s.totalBytes * 100); if (p - ultimo >= 10) { ultimo = p; fs.updateDoc(ref, { progreso: p }).catch(() => {}); } });
     await t;
-    await fs.updateDoc(ref, { estado: 'edicion', progreso: 100 });
+    await fs.updateDoc(ref, { estado: 'procesando', progreso: 100 });
     if (faq != null) await fs.updateDoc(refInm(inmId), { faqHechas: fs.increment(1) }).catch(() => {});
-    aviso('Recibido. Lo tendrás editado en 24 horas.');
+    aviso('Recibido. Lo editamos en unos minutos: vertical, sonido nivelado y comprimido para redes.');
+    servidor('procesarVideo', { iid: inmId, vid: ref.id }).catch(e => console.warn('edición automática', e));
   } catch (e) {
     console.error(e); await fs.deleteDoc(ref).catch(() => {});
     aviso(e.message === 'sin-storage' || /storage|bucket|unauthorized|404/i.test(String(e.code || e.message)) ? 'La subida de videos se activa en cuanto el almacenamiento esté listo.' : 'No se pudo subir el video. Inténtalo de nuevo.');
@@ -605,6 +642,8 @@ function hojaSeguimiento(x, d) {
    <label class="campo"><span>Plantilla</span><select id="pl">${SEGUIMIENTO.map((s, i) => `<option value="${i}" ${(d.estado === 'Visita hecha' && i === 2) || (d.estado === 'Nuevo' && i === 0) ? 'selected' : ''}>${s[0]}</option>`).join('')}</select></label>
    <label class="campo"><span>Mensaje · edítalo si quieres</span><textarea id="txt"></textarea></label>
    ${d.telefono ? '' : '<p class="tenue" style="font-size:13px">Sin teléfono guardado: WhatsApp te pedirá elegir el contacto.</p>'}
+   <div class="fila" style="gap:8px;flex-wrap:wrap;margin:6px 0 4px"><button class="btn sec mini" id="agV">${I('agenda')} Agendar visita</button>${d.oferta ? `<button class="btn oro mini" id="ofP">${d.ofertaToken ? 'Reenviar' : 'Enviar'} oferta al propietario</button>` : ''}</div>
+   ${d.oferta ? `<p class="tenue" style="font-size:13px">Oferta: <b>${eur(d.oferta, x.moneda)}</b>${d.ofertaEstado ? ` · ${{ enviada: 'enviada al propietario, sin respuesta', aceptada: '✅ aceptada', contraoferta: `contraoferta de ${eur(d.contraoferta, x.moneda)}`, rechazada: 'rechazada' }[d.ofertaEstado] || ''}` : ''}${d.respuestaPropietario ? ` · «${esc(d.respuestaPropietario)}»` : ''}</p>` : ''}
    <div class="acc"><button class="btn sec" data-cerrar>Cerrar</button><a class="btn prim" id="wa" target="_blank" rel="noopener">${I('wa')} Abrir en WhatsApp</a></div>`,
   h => { const pl = h.querySelector('#pl'), tx = h.querySelector('#txt'), wa = h.querySelector('#wa'), est = h.querySelector('#est');
     const set = () => { tx.value = rellenar(SEGUIMIENTO[+pl.value][1], x, d.nombre.split(' ')[0]); wa.href = waLink(tx.value, d.telefono); }; set(); pl.onchange = set; tx.oninput = () => wa.href = waLink(tx.value, d.telefono);
@@ -612,7 +651,9 @@ function hojaSeguimiento(x, d) {
       bt.update(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'interesados', d.id), { estado: nuevo, ultimo: fs.serverTimestamp(), proxima: dias == null ? null : fs.Timestamp.fromMillis(Date.now() + Math.max(dias, 0.5) * 864e5) });
       await bt.commit(); };
     est.onchange = () => guardarEstado(est.value).then(() => aviso('Estado actualizado'));
-    wa.onclick = () => { if (d.estado === 'Nuevo' && est.value === 'Nuevo') guardarEstado('Contactado'); setTimeout(cerrarHoja, 300); }; });
+    wa.onclick = () => { if (d.estado === 'Nuevo' && est.value === 'Nuevo') guardarEstado('Contactado'); setTimeout(cerrarHoja, 300); };
+    h.querySelector('#agV').onclick = () => hojaVisita(x, d);
+    const op = h.querySelector('#ofP'); if (op) op.onclick = () => enviarOferta(x, d, op); });
 }
 function hojaPropietario(x) {
   const p = S.privado[x.id] || {};
@@ -729,19 +770,20 @@ VV.equipo = () => {
    <div class="tarjeta seccion"><h2>Dónde está cada inmueble</h2><div class="reparto">${et.map((n, i) => n ? `<div style="width:${n / sum * 100}%;background:${col[i]}">${n}</div>` : '').join('') || '<div style="width:100%;background:var(--arena);color:var(--gris)">Sin inmuebles</div>'}</div>
     <div class="leyenda">${ETAPAS.map((n, i) => `<span><i style="background:${col[i]}"></i>${n}</span>`).join('')}</div></div>
    <div class="rejilla dos-col seccion"><div class="tarjeta"><h2 style="margin-bottom:12px">Equipo</h2><div class="scroll-x"><table class="equipo"><thead><tr><th>Persona</th><th>En juego</th><th class="opc">Inmuebles</th><th>Sin responder</th></tr></thead>
-    <tbody>${porAsesor.sort((a, b) => b.juego - a.juego).map(a => `<tr><td><div class="fila"><span class="avatar">${esc((a.nombre || '?').split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div><b>${esc(a.nombre)}</b><br><small class="tenue">${a.rol === 'admin' ? 'Dirección' : 'Asesor'}</small></div></div></td><td class="num">${a.juegoTxt}</td><td class="num opc">${a.n}</td><td><span class="chip ${a.nuevos ? 'mal' : 'ok'}">${a.nuevos}</span></td></tr>`).join('')}</tbody></table></div>
-    <p class="tenue" style="font-size:13px;margin-top:12px">Invitar asesores: lo activamos en el siguiente bloque.</p></div>
+    <tbody>${porAsesor.sort((a, b) => b.juego - a.juego).map(a => `<tr><td><div class="fila"><span class="avatar">${esc((a.nombre || '?').split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div><b>${esc(a.nombre)}</b><br><small class="tenue">${a.rol === 'admin' ? 'Dirección' : 'Asesor'}</small></div></div></td><td class="num">${a.juegoTxt}</td><td class="num opc">${a.n}</td><td><span class="chip ${a.nuevos ? 'mal' : 'ok'}">${a.nuevos}</span>${a.id !== S.user.uid ? ` <button class="enlace" data-quitarm="${a.id}" data-nombre="${esc(a.nombre)}" style="font-size:12px">Quitar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    </div>
     <div class="tarjeta"><h2>Necesitan un empujón</h2><small class="tenue">Más de 7 días en la misma etapa.</small>
-     <ul class="cola" style="margin-top:8px">${atascados.map(x => `<li><span class="num" style="border-color:var(--arcilla);color:var(--arcilla)">${I('alerta')}</span><div class="tx"><b><a href="#/inmueble/${x.id}" style="text-decoration:none">${esc(x.titulo)}</a></b><small>${esc(x.asesorNombre || '')} · ${ETAPAS[x.etapa]}</small></div><span class="chip mal">${diasDesde(x.etapaDesde)} días</span></li>`).join('') || '<li><div class="tx"><b>Nada atascado.</b><small>Buen ritmo.</small></div></li>'}</ul></div></div></div>`;
+     <ul class="cola" style="margin-top:8px">${atascados.map(x => `<li><span class="num" style="border-color:var(--arcilla);color:var(--arcilla)">${I('alerta')}</span><div class="tx"><b><a href="#/inmueble/${x.id}" style="text-decoration:none">${esc(x.titulo)}</a></b><small>${esc(x.asesorNombre || '')} · ${ETAPAS[x.etapa]}</small></div><span class="chip mal">${diasDesde(x.etapaDesde)} días</span></li>`).join('') || '<li><div class="tx"><b>Nada atascado.</b><small>Buen ritmo.</small></div></li>'}</ul></div></div>${bloqueInvitar()}</div>`;
 };
+VV.equipo.activar = () => activarEquipo();
 
 VV.cuenta = () => `<div class="vista"><div class="eyebrow">Tu cuenta</div><h1 class="saludo">${esc(S.perfil?.nombre || '')}</h1>
   <p class="sub">${esc(S.user?.email || '')} · ${esc(S.inmo?.nombre || '')} · ${esAdmin() ? 'Dirección' : 'Asesor'}</p>
-  <div class="rejilla dos-col seccion"><div class="tarjeta"><h2>Plan</h2><p class="sub" style="margin-top:6px">${S.inmo?.plan === 'prueba' ? 'Prueba gratis de 14 días.' : 'Plan ' + esc(S.inmo?.plan)}</p><a class="btn prim" style="margin-top:12px" href="/inmobiliaria/#planes">Ver planes</a></div>
+  <div class="rejilla dos-col seccion">${bloquePlan()}
   <div class="tarjeta"><h2>Tu WhatsApp</h2><p class="sub" style="margin-top:6px">Aparece en tus landings para que los interesados te escriban.</p><div class="fila" style="gap:8px;margin-top:10px"><input id="telC" type="tel" value="${esc(S.perfil?.telefono || '')}" placeholder="+58 412 000 0000" style="flex:1;padding:10px 12px;border:1px solid var(--arena-2);border-radius:10px"><button class="btn prim mini" id="guardarTel">Guardar</button></div></div>
   <div class="tarjeta"><h2>Sesión</h2><p class="sub" style="margin-top:6px">Cierra la sesión en este dispositivo.</p><button class="btn sec" style="margin-top:12px" id="salirC">${I('salir')} Cerrar sesión</button></div></div>
   <div class="rejilla dos-col seccion"><a class="tarjeta" href="#/escuela" style="text-decoration:none"><h2>${I('escuela')} Escuela</h2><p class="sub">Lecciones de 60 segundos.</p></a><a class="tarjeta" href="#/equipo" style="text-decoration:none"><h2>${I('torre')} Equipo</h2><p class="sub">Tu equipo y la Torre de control.</p></a>${esAdmin() ? `<a class="tarjeta" href="#/ajustes" style="text-decoration:none"><h2>${I('web')} Ajustes de la inmobiliaria</h2><p class="sub">Nombre, reparto, catálogo y dominio propio.</p></a>` : ''}</div></div>`;
-VV.cuenta.activar = () => { $('#salirC').onclick = () => fa.signOut(auth); $('#guardarTel').onclick = async () => { const t = $('#telC').value.trim(); await fs.updateDoc(fs.doc(db, 'usuarios', S.user.uid), { telefono: t }); S.perfil.telefono = t; aviso('WhatsApp guardado'); }; };
+VV.cuenta.activar = () => { activarPlan(); $('#salirC').onclick = () => fa.signOut(auth); $('#guardarTel').onclick = async () => { const t = $('#telC').value.trim(); await fs.updateDoc(fs.doc(db, 'usuarios', S.user.uid), { telefono: t }); S.perfil.telefono = t; aviso('WhatsApp guardado'); }; };
 
 
 
@@ -798,6 +840,7 @@ VV.ajustes = () => {
    <div class="tarjeta"><h2>Tu catálogo público</h2><p class="sub" style="margin-top:6px">Todas las landings publicadas por tu equipo, en una sola página que puedes compartir.</p>
     <div class="fila" style="gap:8px;margin-top:12px;flex-wrap:wrap"><a class="btn prim" target="_blank" rel="noopener" href="${urlCatalogo()}">${I('web')} Ver catálogo</a><button class="btn sec" data-copiar="${urlCatalogo()}">Copiar enlace</button></div></div>
   </div>
+  <div class="tarjeta seccion"><h2>Servicios conectados</h2><div class="fila" style="gap:8px;flex-wrap:wrap;margin-top:8px"><span class="chip ${S.servicios?.correo ? 'ok' : 'av'}">Correos automáticos · ${S.servicios?.correo ? 'activos' : 'pendientes'}</span><span class="chip ${S.servicios?.pagos ? 'ok' : 'av'}">Cobros con Stripe · ${S.servicios?.pagos ? 'activos' : 'pendientes'}</span><a class="chip" href="#/agenda">Google Calendar · desde Agenda</a></div></div>
   <div class="tarjeta seccion"><h2>Dominio propio</h2>
    <p class="sub" style="margin-top:6px">Usa tu dominio para el catálogo y las landings (por ejemplo <b>propiedades.tuagencia.com</b>). Nosotros creamos el certificado HTTPS; tú solo copias los registros DNS que te mostramos.</p>
    <div id="domZona">${i.dominio?.nombre ? (estadoDominio ? tablaDNS(estadoDominio) : `<p class="tenue" style="margin-top:10px">Consultando ${esc(i.dominio.nombre)}…</p>`) :
@@ -979,6 +1022,206 @@ async function despublicar(x) {
   await fs.updateDoc(refInm(x.id), { 'landing.publicada': false });
 }
 
+
+/* ================== CRM: agenda, ofertas, contratos, informes, equipo, cobros, video, búsqueda e importación ================== */
+const fmtVisita = f => f.toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const hora = f => f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const gcal = v => { const f = v.inicio.toDate(), fin = new Date(f.getTime() + (v.minutos || 45) * 6e4), z = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`Visita · ${v.titulo} · ${v.nombre}`)}&dates=${z(f)}/${z(fin)}&details=${encodeURIComponent([v.telefono && 'Tel: ' + v.telefono, v.notas].filter(Boolean).join('\n'))}&location=${encodeURIComponent(v.zona || '')}`; };
+const misVisitas = () => (S.visitas || []).filter(v => esAdmin() || v.asesor === S.user.uid);
+const llamar = async (nombre, datos, boton, txt = 'Un momento…') => {
+  const t = boton?.textContent; if (boton) { boton.disabled = true; boton.textContent = txt; }
+  try { return await servidor(nombre, datos); }
+  catch (e) { console.error(e); aviso(String(e.message || 'No se pudo completar').replace(/^.*?: /, '')); throw e; }
+  finally { if (boton) { boton.disabled = false; boton.textContent = t; } }
+};
+function hojaEnlace({ eyebrow, titulo, texto, url, wa, waTxt, correo, extra = '' }) {
+  hoja(`<span class="eyebrow">${esc(eyebrow)}</span><h2 class="serif">${esc(titulo)}</h2><p class="sub" style="font-size:14px">${texto}</p>
+   <div class="enlace-landing"><code>${esc(url)}</code></div>${correo ? `<p class="tenue" style="font-size:13px">${I('check')} También se lo enviamos por correo.</p>` : ''}${extra}
+   <div class="acc"><button class="btn sec" id="copEnl">Copiar enlace</button>${waTxt ? `<a class="btn prim" target="_blank" rel="noopener" href="${waLink(waTxt + '\n' + url, wa)}">${I('wa')} Enviar por WhatsApp</a>` : ''}</div>`,
+  h => h.querySelector('#copEnl').onclick = () => { navigator.clipboard?.writeText(url); aviso('Enlace copiado'); });
+}
+
+/* ---------- 1. Agenda de visitas ---------- */
+function hojaVisita(x, d, v) {
+  const ini = v?.inicio?.toDate?.() || (() => { const f = new Date(Date.now() + 864e5); f.setHours(17, 0, 0, 0); return f; })();
+  const local = new Date(ini.getTime() - ini.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  const nombre = d?.nombre || v?.nombre || '';
+  hoja(`<span class="eyebrow">${esc(x?.titulo || v?.titulo || '')}</span><h2 class="serif">${v ? 'Cambiar visita' : 'Agendar visita'}${nombre ? ' · ' + esc(nombre) : ''}</h2>
+   <label class="campo"><span>Día y hora</span><input type="datetime-local" id="vIni" value="${local}"></label>
+   <label class="campo"><span>Duración</span><select id="vMin">${[30, 45, 60, 90].map(m => `<option value="${m}" ${(v?.minutos || 45) === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label>
+   <label class="campo"><span>Nota para la visita (opcional)</span><input id="vNota" value="${esc(v?.notas || '')}" placeholder="Punto de encuentro, llaves, quién abre…" maxlength="300"></label>
+   <p class="error" id="errV" role="alert"></p>
+   <div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn prim" id="okV">${I('check')} Guardar visita</button></div>`,
+  h => h.querySelector('#okV').onclick = async () => {
+    const val = h.querySelector('#vIni').value, f = val ? new Date(val) : null;
+    if (!f || isNaN(f)) { h.querySelector('#errV').textContent = 'Elige el día y la hora.'; return; }
+    const b = h.querySelector('#okV'); b.disabled = true;
+    const notas = h.querySelector('#vNota').value.trim().slice(0, 300);
+    const datos = { iid: x?.id || v.iid, titulo: x?.titulo || v.titulo, zona: x?.zona || v?.zona || '', interesado: d?.id || v?.interesado || null, nombre, telefono: d?.telefono || v?.telefono || '', email: d?.email || v?.email || '',
+      inicio: fs.Timestamp.fromDate(f), minutos: +h.querySelector('#vMin').value, notas, estado: v?.estado === 'Confirmada' ? 'Confirmada' : 'Agendada', asesor: v?.asesor || S.user.uid,
+      zonaHoraria: Intl.DateTimeFormat().resolvedOptions().timeZone, actualizada: fs.serverTimestamp() };
+    try {
+      if (v) await fs.updateDoc(fs.doc(db, 'inmobiliarias', S.tid, 'visitas', v.id), datos);
+      else {
+        await fs.addDoc(fs.collection(db, 'inmobiliarias', S.tid, 'visitas'), { ...datos, creada: fs.serverTimestamp() });
+        if (d?.id) await fs.updateDoc(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', datos.iid, 'interesados', d.id), { estado: 'Visita agendada', ultimo: fs.serverTimestamp(), proxima: fs.Timestamp.fromDate(f) });
+      }
+    } catch (e) { console.error(e); b.disabled = false; h.querySelector('#errV').textContent = 'No se pudo guardar la visita.'; return; }
+    const txt = `Hola ${nombre.split(' ')[0]}, te confirmo la visita a ${datos.titulo} el ${fmtVisita(f)}.${notas ? ' ' + notas + '.' : ''} Cualquier cambio me escribes por aquí. ¡Nos vemos!`;
+    hoja(`<span class="eyebrow">Visita ${v ? 'actualizada' : 'agendada'}</span><h2 class="serif">${esc(fmtVisita(f))}</h2><p class="sub">${esc(nombre)} · ${esc(datos.titulo)}</p>
+      ${datos.email ? `<p class="tenue" style="font-size:13px">${I('check')} ${S.servicios?.correo ? 'Le enviamos la confirmación por correo.' : 'Con los correos automáticos activos, le llegaría la confirmación por correo.'}</p>` : ''}
+      <div class="acc"><a class="btn sec" target="_blank" rel="noopener" href="${gcal({ ...datos, inicio: datos.inicio })}">Añadir a Google Calendar</a>${datos.telefono ? `<a class="btn prim" target="_blank" rel="noopener" href="${waLink(txt, datos.telefono)}" data-cerrar>${I('wa')} Confirmar por WhatsApp</a>` : '<button class="btn prim" data-cerrar>Listo</button>'}</div>`);
+  });
+}
+async function accionVisita(v, accion) {
+  const ref = fs.doc(db, 'inmobiliarias', S.tid, 'visitas', v.id);
+  const iref = v.interesado ? fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', v.iid, 'interesados', v.interesado) : null;
+  if (accion === 'confirmar') { await fs.updateDoc(ref, { estado: 'Confirmada' }); window.open(waLink(`Hola ${v.nombre.split(' ')[0]}, te recuerdo la visita a ${v.titulo} el ${fmtVisita(v.inicio.toDate())}. ¿Sigue en pie?`, v.telefono), '_blank', 'noopener'); return; }
+  if (accion === 'hecha') { await fs.updateDoc(ref, { estado: 'Hecha' }); if (iref) await fs.updateDoc(iref, { estado: 'Visita hecha', ultimo: fs.serverTimestamp(), proxima: fs.Timestamp.fromMillis(Date.now() + 864e5) }).catch(() => {}); aviso('Visita hecha. Mañana te recordamos el seguimiento.'); const x = inmDe(v.iid); await marcarPaso(x, 'Primeras 3 visitas realizadas').catch(() => {}); return; }
+  if (accion === 'novino') { await fs.updateDoc(ref, { estado: 'No asistió' }); aviso('Anotado. Reprograma desde «Interesados».'); return; }
+  if (accion === 'cancelar') { await fs.updateDoc(ref, { estado: 'Cancelada' }); if (iref) await fs.updateDoc(iref, { estado: 'Contactado' }).catch(() => {}); aviso('Visita cancelada'); return; }
+  if (accion === 'cambiar') hojaVisita(inmDe(v.iid), null, v);
+}
+VV.agenda = () => {
+  const ahora = Date.now(), hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
+  const vs = misVisitas();
+  const porCerrar = vs.filter(v => v.inicio.toMillis() + (v.minutos || 45) * 6e4 < ahora && ['Agendada', 'Confirmada'].includes(v.estado));
+  const prox = vs.filter(v => v.inicio.toMillis() >= hoy0.getTime() && !['Cancelada', 'Hecha', 'No asistió'].includes(v.estado) && !porCerrar.includes(v));
+  const dias = {}; prox.forEach(v => { const k = v.inicio.toDate().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); (dias[k] = dias[k] || []).push(v); });
+  const fila = (v, cerrar) => `<div class="lead int"><span class="avatar" style="width:auto;padding:0 10px;border-radius:10px">${hora(v.inicio.toDate())}</span><div class="tx"><b>${esc(v.nombre)}</b> <span class="chip ${v.estado === 'Confirmada' ? 'ok' : 'av'}">${esc(v.estado)}</span>
+    <small><a href="#/inmueble/${v.iid}?t=int">${esc(v.titulo)}</a>${v.telefono ? ' · ' + esc(v.telefono) : ''}${esAdmin() && v.asesor !== S.user.uid ? ' · ' + esc((S.miembros.find(m => m.id === v.asesor) || {}).nombre || 'otro asesor') : ''}</small>${v.notas ? `<small class="nota">${esc(v.notas)}</small>` : ''}</div>
+    <div class="fila" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${cerrar ? `<button class="btn prim mini" data-va="${v.id}:hecha">${I('check')} Hecha</button><button class="btn sec mini" data-va="${v.id}:novino">No vino</button>`
+      : `${v.estado !== 'Confirmada' && v.telefono ? `<button class="btn prim mini" data-va="${v.id}:confirmar">${I('wa')} Confirmar</button>` : ''}<a class="btn sec mini" target="_blank" rel="noopener" href="${gcal(v)}">Calendar</a><button class="btn sec mini" data-va="${v.id}:cambiar">Cambiar</button><button class="btn sec mini" data-va="${v.id}:cancelar">Cancelar</button>`}</div></div>`;
+  const semana = prox.filter(v => v.inicio.toMillis() < ahora + 7 * 864e5).length;
+  return `<div class="vista"><div class="eyebrow">Agenda</div><h1 class="saludo">${semana ? `${semana} ${semana === 1 ? 'visita' : 'visitas'} <em class="oro">esta semana</em>` : 'Agenda <em>libre</em>'}</h1>
+   <p class="sub">Agenda visitas desde cada interesado. Confírmalas por WhatsApp con un toque.</p>
+   ${porCerrar.length ? `<div class="tarjeta seccion"><h2>¿Cómo fueron?</h2><small class="tenue">Marca el resultado y te recordamos el seguimiento.</small>${porCerrar.map(v => fila(v, true)).join('')}</div>` : ''}
+   <div class="tarjeta seccion">${Object.keys(dias).length ? Object.entries(dias).map(([d, l]) => `<h3 class="grupo" style="text-transform:capitalize">${d}</h3>${l.map(v => fila(v)).join('')}`).join('')
+     : `<p class="sub">No hay visitas próximas. Abre un interesado y pulsa «Agendar visita».</p><a class="btn prim mini" href="#/interesados">Ver interesados</a>`}</div>
+   <div class="tarjeta seccion"><h2>${I('reloj')} Tu agenda en Google Calendar</h2><p class="sub" style="font-size:14px">Suscríbete una vez y tus visitas aparecen solas en Google Calendar, el iPhone u Outlook, con aviso una hora antes. Google actualiza los calendarios suscritos cada pocas horas; para verla al momento usa «Calendar» en cada visita.</p>
+    <div id="calZona"><button class="btn prim mini" id="calB" style="margin-top:10px">Conectar con Google Calendar</button></div></div></div>`;
+};
+VV.agenda.activar = () => {
+  document.querySelectorAll('[data-va]').forEach(b => b.onclick = async () => { const [id, a] = b.dataset.va.split(':'); const v = (S.visitas || []).find(z => z.id === id); if (!v) return; b.disabled = true; try { await accionVisita(v, a); } catch (e) { console.error(e); aviso('No se pudo guardar'); } b.disabled = false; });
+  const cb = $('#calB'); if (cb) cb.onclick = async () => { const r = await llamar('calendario', {}, cb).catch(() => null); if (!r) return;
+    const webcal = r.url.replace(/^https:/, 'webcal:');
+    $('#calZona').innerHTML = `<div class="enlace-landing" style="margin-top:10px"><code>${esc(r.url)}</code></div><div class="fila" style="gap:8px;flex-wrap:wrap"><a class="btn prim mini" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}">Abrir en Google Calendar</a><a class="btn sec mini" href="${esc(webcal)}">iPhone / Outlook</a><button class="btn sec mini" id="calCop">Copiar enlace</button></div><p class="tenue" style="font-size:12.5px">Es un enlace privado: no lo compartas.</p>`;
+    $('#calCop').onclick = () => { navigator.clipboard?.writeText(r.url); aviso('Copiado'); }; };
+};
+
+/* ---------- 5. Ofertas al propietario y contrato con firma ---------- */
+async function enviarOferta(x, d, boton) {
+  const r = await llamar('oferta', { iid: x.id, interesado: d.id }, boton).catch(() => null); if (!r) return;
+  hojaEnlace({ eyebrow: 'Oferta para el propietario', titulo: `${eur(d.oferta, x.moneda)} por ${x.titulo}`, texto: 'El propietario la abre en su móvil y responde con un toque: aceptar, contraofertar o rechazar. Te avisamos al instante.', url: r.url, wa: r.telefono, correo: r.enviado,
+    waTxt: `Hola${S.privado[x.id]?.nombre ? ' ' + S.privado[x.id].nombre.split(' ')[0] : ''}, tenemos una oferta de ${eur(d.oferta, x.moneda)} por ${x.titulo}. Puedes verla y responder aquí:` });
+}
+async function enviarContrato(x, boton) {
+  const r = await llamar('contrato', { iid: x.id }, boton).catch(() => null); if (!r) return;
+  if (r.firmado) { window.open(r.url, '_blank', 'noopener'); return; }
+  await marcarPaso({ ...x, ...inmDe(x.id) }, 'Contrato enviado al propietario').catch(() => {});
+  hojaEnlace({ eyebrow: 'Contrato de servicio', titulo: 'Listo para firmar', texto: 'El propietario lo lee y lo firma con el dedo desde el móvil. Al firmar, recibís los dos el PDF y el inmueble pasa a Producción.', url: r.url, wa: r.telefono, correo: r.enviado,
+    waTxt: `Hola${S.privado[x.id]?.nombre ? ' ' + S.privado[x.id].nombre.split(' ')[0] : ''}, te envío el contrato de servicio de ${x.titulo} para que lo firmes desde el móvil:`,
+    extra: '<p class="tenue" style="font-size:12.5px">Plantilla orientativa: revísala con tu asesor legal antes de usarla con clientes.</p>' });
+}
+
+/* ---------- 7. Informe semanal ---------- */
+async function enviarInforme(x, boton) {
+  const r = await llamar('informe', { iid: x.id }, boton).catch(() => null); if (!r) return;
+  await marcarPaso({ ...x, ...inmDe(x.id) }, 'Informe semanal enviado al propietario').catch(() => {});
+  hojaEnlace({ eyebrow: 'Informe semanal', titulo: x.titulo, texto: 'Visitas a la landing, interesados, visitas y ofertas de la semana, con una recomendación. Siempre actualizado.', url: r.url, wa: r.telefono,
+    waTxt: `Hola${r.nombre ? ' ' + r.nombre.split(' ')[0] : ''}, aquí tienes el informe de esta semana de ${x.titulo}:`, extra: `<p><a class="btn sec mini" href="${r.url}" target="_blank" rel="noopener">Ver el informe</a></p>` });
+}
+
+/* ---------- 3. Equipo: invitar y quitar asesores ---------- */
+function bloqueInvitar() {
+  const inv = S.invitaciones || [];
+  return `<div class="tarjeta seccion"><h2>Invitar asesores</h2><p class="sub" style="font-size:14px">Cada asesor ve sus inmuebles e interesados; tú ves a todo el equipo.</p>
+   <div class="fila" style="gap:8px;flex-wrap:wrap;margin-top:10px"><input id="invNom" placeholder="Nombre" autocomplete="off" style="flex:1;min-width:140px;padding:11px;border:1px solid var(--arena-2);border-radius:10px"><input id="invEmail" type="email" placeholder="correo@ejemplo.com" autocomplete="off" style="flex:2;min-width:200px;padding:11px;border:1px solid var(--arena-2);border-radius:10px"><button class="btn prim" id="invB">Invitar</button></div>
+   ${inv.length ? `<h3 class="grupo">Pendientes</h3>${inv.map(i => `<div class="fila entre" style="padding:8px 0;border-top:1px solid var(--arena)"><div><b>${esc(i.nombre || i.email)}</b><br><small class="tenue">${esc(i.email)}</small></div><button class="btn sec mini" data-revocar="${i.id}">Revocar</button></div>`).join('')}` : ''}</div>`;
+}
+function activarEquipo() {
+  const b = $('#invB'); if (b) b.onclick = async () => {
+    const email = $('#invEmail').value.trim(), nombre = $('#invNom').value.trim();
+    const r = await llamar('invitar', { email, nombre }, b, 'Invitando…').catch(() => null); if (!r) return;
+    hojaEnlace({ eyebrow: 'Invitación', titulo: nombre || email, texto: 'Que entre con este enlace usando su correo. Al aceptar, aparece en tu Torre de control.', url: r.url, correo: r.enviado, waTxt: `Hola${nombre ? ' ' + nombre.split(' ')[0] : ''}, te invito a trabajar conmigo en Despegue. Entra aquí con ${email}:` });
+  };
+  document.querySelectorAll('[data-revocar]').forEach(x => x.onclick = () => llamar('invitar', { accion: 'revocar', codigo: x.dataset.revocar }, x).then(() => aviso('Invitación revocada')).catch(() => {}));
+  document.querySelectorAll('[data-quitarm]').forEach(x => x.onclick = () => hoja(`<span class="eyebrow">Equipo</span><h2 class="serif">¿Quitar a ${esc(x.dataset.nombre)}?</h2><p class="sub">Dejará de ver la cartera de la agencia. Sus inmuebles siguen en tu Torre de control.</p><div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn prim" id="okQ" style="background:var(--arcilla)">Quitar</button></div>`,
+    h => h.querySelector('#okQ').onclick = async () => { await fs.deleteDoc(fs.doc(db, 'inmobiliarias', S.tid, 'miembros', x.dataset.quitarm)); cerrarHoja(); aviso('Asesor quitado del equipo'); }));
+}
+
+/* ---------- 4. Plan y cobros ---------- */
+function bloquePlan() {
+  const i = S.inmo || {}, st = i.stripe || {};
+  const nombre = { prueba: 'Prueba gratis de 14 días', asesor: 'Plan Asesor', agencia: 'Plan Agencia', cancelado: 'Suscripción cancelada' }[i.plan] || 'Plan ' + esc(i.plan);
+  const estado = { trialing: 'en prueba', active: 'activo', past_due: 'pago pendiente', canceled: 'cancelado', unpaid: 'impagado' }[st.estado] || '';
+  return `<div class="tarjeta"><h2>Plan</h2><p class="sub" style="margin-top:6px">${nombre}${estado ? ` · <b>${estado}</b>` : ''}${st.finPeriodo?.toDate ? ` · ${st.cancelaAlFinal ? 'termina' : 'renueva'} el ${st.finPeriodo.toDate().toLocaleDateString('es-ES')}` : ''}</p>
+   ${st.estado === 'past_due' ? `<p class="error" style="margin-top:8px">No pudimos cobrar la última cuota. Actualiza el pago para evitar que el panel quede en solo lectura.</p>` : ''}
+   ${!esAdmin() ? '<p class="tenue" style="font-size:13px">El plan lo gestiona la dirección de tu inmobiliaria.</p>' : st.suscripcion ? `<button class="btn prim" style="margin-top:12px" id="portalB">Gestionar suscripción y facturas</button>`
+   : `<div class="fila" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn prim" data-plan="asesor">Plan Asesor · 80 €/mes</button><button class="btn oro" data-plan="agencia">Plan Agencia · 500 €/mes</button></div><small class="tenue" style="display:block;margin-top:8px">14 días gratis · IVA aparte · cancela cuando quieras.</small>`}</div>`;
+}
+function activarPlan() {
+  document.querySelectorAll('[data-plan]').forEach(b => b.onclick = async () => { const r = await llamar('pagar', { plan: b.dataset.plan }, b, 'Abriendo pago seguro…').catch(() => null); if (r?.url) location.href = r.url; });
+  const p = $('#portalB'); if (p) p.onclick = async () => { const r = await llamar('portal', {}, p, 'Abriendo…').catch(() => null); if (r?.url) location.href = r.url; };
+}
+
+/* ---------- 8. Búsqueda global e importación ---------- */
+const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function hojaBuscar() {
+  hoja(`<span class="eyebrow">Buscar</span><input id="bq" placeholder="Inmueble, zona, código, nombre, teléfono o correo" autocomplete="off" style="width:100%;padding:14px;border:1px solid var(--arena-2);border-radius:12px;font-size:16px;margin-top:8px"><div id="bres" style="margin-top:12px"></div>`,
+  h => { const q = h.querySelector('#bq'), r = h.querySelector('#bres'); setTimeout(() => q.focus(), 50);
+    q.oninput = () => { const t = norm(q.value.trim()); if (t.length < 2) { r.innerHTML = ''; return; }
+      const inms = (esAdmin() ? S.inm : misInm()).filter(x => norm([x.titulo, x.zona, x.codigo, x.codigoFlex, x.landing?.slug].join(' ')).includes(t)).slice(0, 6);
+      const ints = todosInteresados().filter(({ d }) => norm([d.nombre, d.telefono, d.email].join(' ')).includes(t) || String(d.telefono || '').replace(/\D/g, '').includes(t.replace(/\D/g, '') || '#')).slice(0, 8);
+      const vis = misVisitas().filter(v => norm([v.nombre, v.titulo].join(' ')).includes(t)).slice(0, 4);
+      r.innerHTML = (inms.length ? `<h3 class="grupo">Inmuebles</h3>${inms.map(x => `<a class="fila entre res" href="#/inmueble/${x.id}" data-cerrar style="padding:10px 0;border-top:1px solid var(--arena);text-decoration:none"><div><b>${esc(x.titulo)}</b><br><small class="tenue">${esc(x.zona)} · ${eur(x.precio, x.moneda)}</small></div>${I('flecha')}</a>`).join('')}` : '')
+        + (ints.length ? `<h3 class="grupo">Interesados</h3>${ints.map(({ x, d }, i) => `<button class="fila entre res" data-bi="${i}" style="width:100%;padding:10px 0;border:0;border-top:1px solid var(--arena);background:none;text-align:left;cursor:pointer"><div><b>${esc(d.nombre)}</b> <span class="chip">${esc(d.estado)}</span><br><small class="tenue">${esc(x.titulo)}${d.telefono ? ' · ' + esc(d.telefono) : ''}</small></div>${I('wa')}</button>`).join('')}` : '')
+        + (vis.length ? `<h3 class="grupo">Visitas</h3>${vis.map(v => `<a class="fila entre res" href="#/agenda" data-cerrar style="padding:10px 0;border-top:1px solid var(--arena);text-decoration:none"><div><b>${esc(v.nombre)}</b><br><small class="tenue">${esc(fmtVisita(v.inicio.toDate()))} · ${esc(v.titulo)}</small></div>${I('reloj')}</a>`).join('')}` : '')
+        || '<p class="sub">Sin resultados.</p>';
+      r.querySelectorAll('[data-bi]').forEach(b => b.onclick = () => { const { x, d } = ints[+b.dataset.bi]; hojaSeguimiento(x, d); });
+      r.querySelectorAll('a[data-cerrar]').forEach(a => a.addEventListener('click', () => cerrarHoja()));
+    }; });
+}
+addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && S.tid && $('#hoja').hidden) { e.preventDefault(); hojaBuscar(); } });
+
+function leerCSV(txt) {
+  const sep = (txt.split('\n')[0].match(/;/g) || []).length > (txt.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const filas = []; let f = [], c = '', q = false;
+  for (let i = 0; i < txt.length; i++) { const ch = txt[i];
+    if (q) { if (ch === '"' && txt[i + 1] === '"') { c += '"'; i++; } else if (ch === '"') q = false; else c += ch; }
+    else if (ch === '"') q = true; else if (ch === sep) { f.push(c); c = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && txt[i + 1] === '\n') i++; f.push(c); filas.push(f); f = []; c = ''; } else c += ch; }
+  if (c || f.length) { f.push(c); filas.push(f); }
+  const cab = (filas.shift() || []).map(h => norm(h).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''));
+  return filas.filter(r => r.some(v => v.trim())).map(r => Object.fromEntries(cab.map((h, i) => [h, (r[i] || '').trim()])));
+}
+const COLS = 'titulo;zona;precio;moneda;operacion;comision;exclusiva;m2;habitaciones;banos;codigo_flex;propietario;telefono_propietario;email_propietario;direccion';
+function hojaImportar() {
+  const plantilla = 'data:text/csv;charset=utf-8,' + encodeURIComponent('﻿' + COLS + '\nApartamento con vista al Ávila;Altamira, Caracas;185000;USD;venta;5;si;120;3;2;25-8169;María Pérez;+58 412 0000000;maria@ejemplo.com;Av. San Juan Bosco\n');
+  hoja(`<span class="eyebrow">Importar</span><h2 class="serif">Trae tu cartera en un minuto</h2>
+   <p class="sub" style="font-size:14px">Exporta tus inmuebles desde Flex, una hoja de cálculo o tu CRM anterior como CSV. Columnas: <code style="font-size:12px">${COLS.replaceAll(';', ', ')}</code>. Solo «titulo» y «precio» son obligatorias.</p>
+   <p><a class="btn sec mini" href="${plantilla}" download="plantilla-despegue.csv">Descargar plantilla</a></p>
+   <label class="subir" style="display:block;cursor:pointer">${I('subir')}<h3 style="margin-top:8px" id="nomCsv">Elegir archivo CSV</h3><input type="file" accept=".csv,text/csv" id="fCsv" hidden></label>
+   <div id="prevCsv"></div><p class="error" id="errCsv" role="alert"></p>
+   <div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn prim" id="okCsv" disabled>Importar</button></div>`,
+  h => { let filas = [];
+    h.querySelector('#fCsv').onchange = async e => { const a = e.target.files[0]; if (!a) return; h.querySelector('#nomCsv').textContent = a.name;
+      filas = leerCSV(await a.text()).filter(r => r.titulo && Number(String(r.precio).replace(/[^\d.]/g, '')) > 0).slice(0, 200);
+      h.querySelector('#prevCsv').innerHTML = filas.length ? `<p class="qc">${I('check')} ${filas.length} inmuebles listos: ${filas.slice(0, 3).map(r => esc(r.titulo)).join(', ')}${filas.length > 3 ? '…' : ''}</p>` : '';
+      h.querySelector('#errCsv').textContent = filas.length ? '' : 'No encontré filas con «titulo» y «precio».';
+      const ok = h.querySelector('#okCsv'); ok.disabled = !filas.length; ok.textContent = `Importar ${filas.length}`; };
+    h.querySelector('#okCsv').onclick = async () => { const ok = h.querySelector('#okCsv'); ok.disabled = true; let n = 0;
+      for (const r of filas) {
+        const si = v => /^(s|si|sí|yes|y|1|x|true)$/i.test(String(v).trim());
+        try { const id = await crearInmueble({ titulo: r.titulo.slice(0, 120), zona: (r.zona || '').slice(0, 120), precio: Number(String(r.precio).replace(/[^\d.]/g, '')), moneda: /usd|\$/i.test(r.moneda) ? 'USD' : /eur|€/i.test(r.moneda) ? 'EUR' : (S.perfil?.moneda || 'USD'),
+            op: /alq|rent/i.test(r.operacion) ? 'alquiler' : 'venta', pct: Number(String(r.comision).replace(',', '.')) || 5, ex: r.exclusiva ? si(r.exclusiva) : false, m2: r.m2, hab: r.habitaciones, banos: r.banos,
+            email: r.email_propietario || '', propNombre: r.propietario || '', propTel: r.telefono_propietario || '', direccion: r.direccion || '' });
+          if (r.codigo_flex) await fs.updateDoc(refInm(id), { codigoFlex: r.codigo_flex.slice(0, 20) });
+          n++; ok.textContent = `Importando ${n} de ${filas.length}…`; } catch (e) { console.error(e); } }
+      cerrarHoja(); aviso(`${n} inmuebles importados. Siguiente paso: el contrato y las fotos.`); };
+  });
+}
+
 /* ============ Enrutador ============ */
 function render() {
   if (!S.tid) return;
@@ -990,7 +1233,7 @@ function render() {
   $('#vista').innerHTML = v(q, partes[2]); v.activar && v.activar(q, partes[2]);
   if (foco && $('#' + foco) && /INPUT|TEXTAREA|SELECT/.test($('#' + foco).tagName)) $('#' + foco).focus();
   const pt = document.querySelector('.pestanas a.on'); if (pt) pt.parentNode.scrollLeft = pt.offsetLeft - pt.parentNode.clientWidth / 2 + pt.clientWidth / 2;
-  document.title = ({ hoy: 'Hoy', inmuebles: 'Inmuebles', inmueble: inmDe(partes[2])?.titulo || 'Inmueble', nuevo: 'Nuevo inmueble', escuela: 'Escuela', equipo: 'Equipo', videos: 'Videos', cuenta: 'Tu cuenta', ajustes: 'Ajustes', interesados: 'Interesados' }[clave] || 'Hoy') + ' · Despegue';
+  document.title = ({ agenda: 'Agenda', hoy: 'Hoy', inmuebles: 'Inmuebles', inmueble: inmDe(partes[2])?.titulo || 'Inmueble', nuevo: 'Nuevo inmueble', escuela: 'Escuela', equipo: 'Equipo', videos: 'Videos', cuenta: 'Tu cuenta', ajustes: 'Ajustes', interesados: 'Interesados' }[clave] || 'Hoy') + ' · Despegue';
 }
 addEventListener('hashchange', () => { render(); scrollTo({ top: 0 }); });
 addEventListener('scroll', () => $('#top').classList.toggle('sombra', scrollY > 8), { passive: true });

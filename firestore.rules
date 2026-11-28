@@ -55,6 +55,18 @@ service cloud.firestore {
         allow update, delete: if admin(tid) && uid != request.auth.uid;
       }
 
+      // Agenda de visitas: todo el equipo la ve; cada asesor gestiona las suyas (la dirección, todas).
+      match /visitas/{vid} {
+        allow read: if miembro(tid);
+        allow create: if miembro(tid) && request.resource.data.asesor == request.auth.uid && request.resource.data.inicio is timestamp;
+        allow update: if miembro(tid) && (resource.data.asesor == request.auth.uid || admin(tid)) && request.resource.data.asesor == resource.data.asesor;
+        allow delete: if miembro(tid) && (resource.data.asesor == request.auth.uid || admin(tid));
+      }
+      // Invitaciones pendientes: solo la dirección las ve; se crean y canjean en el servidor.
+      match /invitaciones/{c} {
+        allow read: if admin(tid);
+      }
+
       match /inmuebles/{iid} {
         function inmueble() { return get(/databases/$(db)/documents/inmobiliarias/$(tid)/inmuebles/$(iid)); }
         function esCaptador() { return inmueble().data.asesor == request.auth.uid; }
@@ -62,7 +74,8 @@ service cloud.firestore {
         allow read: if miembro(tid);
         allow create: if miembro(tid) && request.resource.data.asesor == request.auth.uid;
         allow update: if miembro(tid) && (resource.data.asesor == request.auth.uid || admin(tid))
-          && request.resource.data.asesor == resource.data.asesor;
+          && request.resource.data.asesor == resource.data.asesor
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['contrato', 'informe']);
         allow delete: if admin(tid) || (miembro(tid) && resource.data.asesor == request.auth.uid);
 
         // Interesados que llegan desde la landing pública: sin sesión, pero solo con campos validados
@@ -77,6 +90,9 @@ service cloud.firestore {
             && (!('oferta' in request.resource.data) || (request.resource.data.oferta is number && request.resource.data.oferta > 0))
             && request.resource.data.consentimiento == true && request.resource.data.creado == request.time
             && pub().tid == tid && pub().iid == iid && pub().publicado == true;
+        }
+        match /stats/{dia} {
+          allow read: if miembro(tid);   // lo escribe solo el servidor (contador de visitas de la landing)
         }
         match /privado/{doc} {
           allow read, write: if miembro(tid) && (esCaptador() || admin(tid));

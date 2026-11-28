@@ -69,6 +69,21 @@ await caso('No se pueden colar campos extra', () => assertFails(lead(anon, 'atic
 await caso('No se puede escribir en un inmueble sin landing publicada', () => assertFails(lead(anon, 'no-existe')));
 await caso('Al despublicar, la landing deja de aceptar interesados', async () => { await updateDoc(doc(A, 'publico', 'atico-a1'), { publicado: false }); await assertFails(lead(anon, 'atico-a1')); await assertFails(getDoc(doc(anon, 'publico', 'atico-a1'))); });
 
+console.log('Agenda, invitaciones y estadísticas');
+const visita = (db, asesor) => setDoc(doc(db, 'inmobiliarias', 'tA', 'visitas', 'v-' + asesor), { asesor, iid: 'i1', titulo: 'Ático', nombre: 'Luis', inicio: new Date(Date.now() + 864e5), estado: 'Agendada' });
+await caso('Carla agenda su visita', () => assertSucceeds(visita(C, 'carla')));
+await caso('Carla NO agenda visitas a nombre de Ana', () => assertFails(setDoc(doc(C, 'inmobiliarias', 'tA', 'visitas', 'falsa'), { asesor: 'ana', inicio: new Date(), estado: 'Agendada' })));
+await caso('Ana (dirección) ve la agenda del equipo', () => assertSucceeds(getDocs(collection(A, 'inmobiliarias', 'tA', 'visitas'))));
+await caso('Ana puede reasignar el estado de una visita de Carla', () => assertSucceeds(updateDoc(doc(A, 'inmobiliarias', 'tA', 'visitas', 'v-carla'), { estado: 'Confirmada' })));
+await caso('Beto NO ve la agenda de otra inmobiliaria', () => assertFails(getDocs(collection(B, 'inmobiliarias', 'tA', 'visitas'))));
+await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'inmobiliarias', 'tA', 'invitaciones', 'abc'), { email: 'x@y.com' }));
+await caso('Carla NO ve las invitaciones pendientes', () => assertFails(getDoc(doc(C, 'inmobiliarias', 'tA', 'invitaciones', 'abc'))));
+await caso('Ana sí las ve', () => assertSucceeds(getDoc(doc(A, 'inmobiliarias', 'tA', 'invitaciones', 'abc'))));
+await caso('Nadie se fabrica una invitación', () => assertFails(setDoc(doc(A, 'invitaciones', 'falsa'), { tid: 'tA', email: 'a@b.com' })));
+await caso('Ana NO infla el contador de visitas de la landing', () => assertFails(setDoc(doc(A, 'inmobiliarias', 'tA', 'inmuebles', 'i1', 'stats', '2026-11-28'), { vistas: 9999 })));
+await caso('Ana NO se marca un contrato como firmado sin firma', () => assertFails(updateDoc(doc(A, 'inmobiliarias', 'tA', 'inmuebles', 'i1'), { contrato: { estado: 'firmado' } })));
+await caso('Nadie lee los enlaces de firma desde el cliente', () => assertFails(getDoc(doc(A, 'firmas', 'x'))));
+
 console.log('Storage');
 const sA = env.authenticatedContext('ana').storage();
 const sB = env.authenticatedContext('beto').storage();

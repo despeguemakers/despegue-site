@@ -52,7 +52,7 @@ cp public/inmobiliaria/index.html build-inmobiliaria/index.html
 # Servidor (Cloud Functions en Madrid) y reglas de Storage. La plantilla de la landing viaja con la función.
 cp public/inmobiliaria/l/index.html functions/plantilla.html
 (cd functions && npm ci --no-audit --no-fund --omit=dev >/dev/null 2>&1 || npm i --no-audit --no-fund --omit=dev >/dev/null)
-DESTINOS="functions,storage,hosting:despegue-labs,firestore:rules"
+DESTINOS="functions,storage,hosting:despegue-labs,firestore:rules,firestore:indexes"
 if firebase hosting:sites:list --project "$PROYECTO" --json 2>/dev/null | grep -q "$SITIO_INMO"; then
   DESTINOS="$DESTINOS,hosting:$SITIO_INMO"
 elif firebase hosting:sites:create "$SITIO_INMO" --project "$PROYECTO" >/dev/null 2>&1; then

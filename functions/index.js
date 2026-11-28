@@ -6,16 +6,16 @@
    - dominio: la inmobiliaria conecta su dominio desde Ajustes (Firebase Hosting crea el certificado).
    Sin modelos de IA ni servicios de pago: coste por captación prácticamente cero. */
 import { onRequest, onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
-import { initializeApp } from 'firebase-admin/app';
-import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { GoogleAuth } from 'google-auth-library';
+import { db, FieldValue, clienteGoogle, secreto } from './lib/comun.js';
+import * as N from './lib/negocio.js';
+import * as VID from './lib/video.js';
 import { readFileSync, existsSync } from 'node:fs';
 import sharp from 'sharp';
 
 setGlobalOptions({ region: 'europe-southwest1', maxInstances: 10 });
-initializeApp();
-const db = getFirestore();
 const PROYECTO = process.env.GCLOUD_PROJECT || 'despegue-labs';
 const SITIO = 'despegue-inmobiliaria';
 const PROPIOS = /(^|\.)despegue\.io$|\.web\.app$|\.firebaseapp\.com$|^localhost$|^127\./;
@@ -68,7 +68,9 @@ async function servirLanding(req, res, slug, base) {
   }
   res.status(200).send(html);
   if (!ROBOT.test(req.get('user-agent') || '') && req.method === 'GET') {
-    db.doc(`inmobiliarias/${p.tid}/inmuebles/${p.iid}`).update({ 'metricas.vistasLanding': FieldValue.increment(1), 'metricas.ultimaVista': FieldValue.serverTimestamp() })
+    const iref = db.doc(`inmobiliarias/${p.tid}/inmuebles/${p.iid}`);
+    Promise.all([iref.update({ 'metricas.vistasLanding': FieldValue.increment(1), 'metricas.ultimaVista': FieldValue.serverTimestamp() }),
+      iref.collection('stats').doc(new Date().toISOString().slice(0, 10)).set({ vistas: FieldValue.increment(1) }, { merge: true })])
       .catch(e => logger.warn('vista no contada', e.message));
   }
 }
@@ -80,7 +82,7 @@ async function servirOG(res, slug) {
   const src = q.docs[0]?.data().src || d.data().portada || '';
   let buf;
   if (src.startsWith('data:')) buf = Buffer.from(src.split(',')[1] || '', 'base64');
-  else if (/^https:\/\//.test(src)) buf = Buffer.from(await (await fetch(src)).arrayBuffer());
+  else if (/^https:\/\/firebasestorage\.googleapis\.com\//.test(src)) buf = Buffer.from(await (await fetch(src)).arrayBuffer());
   if (!buf?.length) { res.status(404).end(); return; }
   const jpg = await sharp(buf).rotate().resize(1200, 630, { fit: 'cover', position: 'attention' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
   res.set('Cache-Control', 'public, max-age=86400, s-maxage=86400').type('image/jpeg').send(jpg);
@@ -125,14 +127,17 @@ export const landing = onRequest({ memory: '512MiB', concurrency: 40, timeoutSec
     if (m) return await servirLanding(req, res, m[2], m[1] || '');
     m = ruta.match(/^(?:\/inmobiliaria)?\/c(?:\/([A-Za-z0-9]{10,40}))?$/);
     if (m) return await servirCatalogo(req, res, m[1]);
+    m = ruta.match(/^\/cal\/([\w-]{20,40})\.ics$/); if (m) return await N.servirCalendario(res, m[1]);
+    m = ruta.match(/^\/o\/([\w-]{20,40})$/); if (m) return await N.servirOferta(req, res, m[1]);
+    m = ruta.match(/^\/f\/([\w-]{20,40})$/); if (m) return await N.servirFirma(req, res, m[1]);
+    m = ruta.match(/^\/r\/([\w-]{20,40})$/); if (m) return await N.servirInforme(res, m[1]);
     res.status(404).send('No encontrado');
   } catch (e) { logger.error(e); res.status(500).send('Error temporal. Vuelve a intentarlo en un momento.'); }
 });
 
 /* ---------- Dominio propio de la inmobiliaria ---------- */
-const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
 async function hosting(metodo, ruta, cuerpo) {
-  const c = await auth.getClient();
+  const c = await clienteGoogle();
   const r = await c.request({ url: `https://firebasehosting.googleapis.com/v1beta1/projects/${PROYECTO}/sites/${SITIO}/customDomains${ruta}`, method: metodo, data: cuerpo, validateStatus: () => true });
   return r;
 }
@@ -184,3 +189,21 @@ export const dominio = onCall({ timeoutSeconds: 30 }, async (req) => {
   }
   throw new HttpsError('invalid-argument', 'Acción no válida.');
 });
+
+/* ---------- CRM: equipo, agenda, ofertas, contratos, informes, cobros y video ---------- */
+const llamable = fn => onCall({ timeoutSeconds: 60 }, fn);
+export const invitar = llamable(N.invitar);
+export const unirse = llamable(N.unirse);
+export const calendario = llamable(N.calendario);
+export const oferta = llamable(N.oferta);
+export const contrato = llamable(N.contrato);
+export const informe = llamable(N.informe);
+export const pagar = llamable(N.pagar);
+export const portal = llamable(N.portal);
+export const servicios = llamable(async () => ({ correo: !!(await secreto('BREVO_KEY')), pagos: !!(await secreto('STRIPE_KEY')) }));
+export const reel = onCall({ timeoutSeconds: 540, memory: '2GiB', cpu: 2, concurrency: 1 }, VID.reel);
+export const procesarVideo = onCall({ timeoutSeconds: 540, memory: '4GiB', cpu: 2, concurrency: 1 }, VID.procesarVideo);
+export const stripeWebhook = onRequest({ timeoutSeconds: 30 }, N.webhookStripe);
+export const alNuevoInteresado = onDocumentCreated({ document: 'inmobiliarias/{tid}/inmuebles/{iid}/interesados/{id}' }, N.alNuevoInteresado);
+export const alNuevaVisita = onDocumentCreated({ document: 'inmobiliarias/{tid}/visitas/{id}' }, N.alNuevaVisita);
+export const informeSemanal = onSchedule({ schedule: 'every monday 09:30', timeZone: 'Europe/Madrid', timeoutSeconds: 540 }, N.informesSemanales);
