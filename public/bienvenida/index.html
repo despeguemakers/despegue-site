@@ -1,51 +1,6 @@
 <!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bienvenido a Despegue · Suscripción confirmada</title>
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#04071A">
-<link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="/assets/home/home.css">
-<style>
-  .bv{min-height:100vh;display:grid;place-items:center;padding:60px 24px}
-  .bv-caja{width:min(640px,100%);padding:44px;border-radius:var(--radio);background:var(--cristal);border:1px solid var(--linea);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);text-align:left}
-  .bv-logo{display:flex;align-items:center;gap:12px;margin-bottom:28px;font:700 14px var(--disp);letter-spacing:.08em}
-  .bv-logo b{color:var(--amarillo);margin-left:4px}
-  .bv h1{font:700 clamp(30px,5vw,44px)/1.08 var(--disp);letter-spacing:-.03em;margin:14px 0 12px}
-  .bv p{color:var(--suave)}
-  .bv-plan{display:inline-flex;gap:8px;align-items:center;margin-top:22px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,138,0,.45);background:rgba(255,138,0,.08);font-weight:600;font-size:14px}
-  .bv ol{margin:28px 0 30px;padding-left:20px;display:grid;gap:12px;color:var(--texto)}
-  .bv ol li::marker{color:var(--amarillo);font-weight:700}
-  .bv-acc{display:flex;gap:12px;flex-wrap:wrap}
-</style>
-</head>
-<body>
-<main class="bv">
-  <div class="bv-caja">
-    <a class="bv-logo" href="/"><img src="/assets/home/logo-96.png" alt="" width="36" height="36"><span>DESPEGUE<b>LABS</b></span></a>
-    <span class="etiqueta-sec">Suscripción confirmada</span>
-    <h1>Bienvenido a bordo. Tu despegue empieza ahora.</h1>
-    <p>Gracias por confiar en Despegue Inmobiliario. Stripe te ha enviado el recibo a tu correo.</p>
-    <div class="bv-plan" id="plan">Plan contratado</div>
-    <ol>
-      <li><b>Activamos tu cuenta</b> y te escribimos al correo de la compra con tu acceso en menos de 24 horas.</li>
-      <li id="paso-dominio"><b>Prepara tus datos</b>: logo, nombre comercial y teléfono de contacto para tus landings.</li>
-      <li><b>Fotografía tu primer inmueble</b> con el protocolo de 7 fotos por ambiente (iPhone en 0,5×).</li>
-    </ol>
-    <div class="bv-acc">
-      <a class="btn primario grande" href="/inmobiliaria/app/"><span>Ir a mi panel</span></a>
-      <a class="btn fantasma grande" href="/inmobiliaria/demo/recorrido3d/">Ver un recorrido de ejemplo</a>
-    </div>
-  </div>
-</main>
-<script>
-  // El plan llega en la URL de retorno de Stripe (?plan=asesor|agencia&sesion=cs_...).
-  const q = new URLSearchParams(location.search), plan = q.get("plan");
-  const nombres = { asesor: "Plan Asesor · 80 € / mes", agencia: "Plan Agencia · 500 € / mes" };
-  if (nombres[plan]) document.getElementById("plan").textContent = nombres[plan];
-  if (plan === "agencia") document.getElementById("paso-dominio").innerHTML = "<b>Prepara tu marca</b>: logo, dominio que quieres usar (p. ej. propiedades.tuagencia.com) y la lista de asesores a invitar.";
-</script>
-</body>
-</html>
+<html lang="es"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<title>Despegue Inmobiliario</title>
+<script>location.replace("/inmobiliaria/bienvenida/" + location.search);</script>
+<meta http-equiv="refresh" content="0;url=/inmobiliaria/bienvenida/">
+</head><body></body></html>

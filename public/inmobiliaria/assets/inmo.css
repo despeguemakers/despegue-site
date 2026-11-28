@@ -273,6 +273,11 @@ em{font-style:italic;color:var(--champan)}
 .plan li::before{content:"✓";color:var(--champan);margin-right:10px;font-weight:700}
 .plan .btn{margin-top:auto}
 .plan.destacado{background:linear-gradient(170deg,rgba(201,164,92,.16),rgba(30,48,94,.4));border-color:rgba(227,197,143,.45);transform:translateY(-12px)}
+.planes-grid.dos{grid-template-columns:repeat(2,minmax(0,1fr));max-width:920px;margin-inline:auto}
+.plan .btn.grande{width:100%}
+.plan li strong{color:var(--texto,#fff);font-weight:600}
+.planes-nota{text-align:center;margin-top:34px;color:var(--suave);font-size:14px}
+.planes-nota a{color:var(--champan);text-decoration:underline;text-underline-offset:3px}
 .cinta{position:absolute;top:18px;right:18px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:var(--champan);color:var(--noche);padding:4px 10px;border-radius:99px}
 
 /* 9 · FAQ */
@@ -394,7 +399,9 @@ em{font-style:italic;color:var(--champan)}
 @keyframes onda{to{height:14px}}
 .aviso-m{position:fixed;left:50%;bottom:22px;z-index:70;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(7,13,31,.9);border:1px solid var(--linea);color:var(--texto);font-size:13.5px;backdrop-filter:blur(12px);transform:translate(-50%,160%);transition:transform .6s var(--mov)}
 .aviso-m.ver{transform:translate(-50%,0)}
+/* El aviso de música nunca tapa los botones de pago */
+.en-planes .aviso-m.ver{transform:translate(-50%,160%)}
 .aviso-m .ondas{display:flex;align-items:center;gap:2px;height:14px;color:var(--champan)}
 .aviso-m button{padding:7px 13px;border-radius:999px;background:linear-gradient(135deg,#EBCF98,var(--laton));color:#1A1306;font-weight:700;font-size:12.5px}
 [data-tema="claro"] .aviso-m{background:rgba(255,255,255,.95);box-shadow:0 20px 50px rgba(14,24,56,.18)}
-@media (max-width:640px){.aviso-m .tx{display:none}.aviso-m{bottom:14px}}
+@media (max-width:640px){.aviso-m .tx{display:none}.aviso-m{bottom:14px}.planes-grid.dos{grid-template-columns:1fr}}
