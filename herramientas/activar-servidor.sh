@@ -10,7 +10,7 @@ rol(){ gcloud projects add-iam-policy-binding $P --member="serviceAccount:$1" --
 
 echo "→ APIs del servidor"
 gcloud services enable cloudfunctions.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
-  eventarc.googleapis.com pubsub.googleapis.com secretmanager.googleapis.com firebasehosting.googleapis.com firebaseextensions.googleapis.com \
+  eventarc.googleapis.com pubsub.googleapis.com secretmanager.googleapis.com firebasehosting.googleapis.com firebaseextensions.googleapis.com cloudbilling.googleapis.com \
   storage.googleapis.com firebasestorage.googleapis.com --project $P -q && echo "  activadas"
 
 echo "→ Agentes de servicio"
