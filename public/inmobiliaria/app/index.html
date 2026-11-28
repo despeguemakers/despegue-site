@@ -162,9 +162,9 @@ h3{font:600 15px/1.3 var(--sans);margin:0}
 
 /* inmuebles */
 .filtros{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin:16px 0 18px;scrollbar-width:none}
-.filtros button{border:var(--borde);background:var(--hueso);border-radius:99px;padding:7px 13px;font-size:13px;font-weight:550;color:var(--gris);cursor:pointer;white-space:nowrap}
-.filtros button.on{background:var(--marino);color:#fff;border-color:var(--marino)}
-.filtros button b{font-weight:650;margin-left:4px;opacity:.7}
+.filtros button,.filtros a{text-decoration:none;border:var(--borde);background:var(--hueso);border-radius:99px;padding:7px 13px;font-size:13px;font-weight:550;color:var(--gris);cursor:pointer;white-space:nowrap}
+.filtros button.on,.filtros a.on{background:var(--marino);color:#fff;border-color:var(--marino)}
+.filtros button b,.filtros a b{font-weight:650;margin-left:4px;opacity:.7}
 .lista-inm{display:grid;gap:14px}
 @media (min-width:760px){.lista-inm{grid-template-columns:repeat(2,1fr)}}
 @media (min-width:1250px){.lista-inm{grid-template-columns:repeat(3,1fr)}}

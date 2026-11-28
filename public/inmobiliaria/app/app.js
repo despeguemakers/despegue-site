@@ -62,7 +62,7 @@ const guardarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)
 
 /* ============ Dominio ============ */
 const ETAPAS = ['Contrato', 'Producción', 'Lanzamiento', 'Demanda', 'Cierre'];
-const QUE_ES = ['Firma del propietario: tu comisión queda blindada.', 'Fotos, video y recorrido 3D: los editamos por ti.', 'Landing, portales y redes: tu inmueble se ve.', 'Interesados, visitas y ofertas: la demanda trabaja.', 'Arras, notaría y cobro: el inmueble despega.'];
+const QUE_ES = ['Firma del propietario: tu comisión queda blindada.', 'Con 6 a 10 buenas fotos ya tienes landing. Video y 360° la hacen más fuerte.', 'Landing, portales y redes: tu inmueble se ve.', 'Interesados, visitas y ofertas: la demanda trabaja.', 'Arras, notaría y cobro: el inmueble despega.'];
 const PASOS = [
   ['Contrato enviado al propietario', 'Contrato firmado'],
   ['Fotos del inmueble subidas', 'Fotos 360° o de giro de cada ambiente', 'Video de recorrido grabado'],
@@ -70,13 +70,14 @@ const PASOS = [
   ['Primeras 3 visitas realizadas', 'Informe semanal enviado al propietario', 'Oferta recibida'],
   ['Arras firmadas', 'Fecha de notaría confirmada', 'Factura de honorarios emitida']
 ];
+const ACCION = { 'Contrato enviado al propietario': 'Envía el contrato al propietario', 'Contrato firmado': 'Consigue la firma del contrato', 'Fotos del inmueble subidas': 'Sube las fotos', 'Fotos 360° o de giro de cada ambiente': 'Haz las fotos 360° de cada ambiente', 'Video de recorrido grabado': 'Graba el video de recorrido', 'Landing publicada': 'Publica la landing', 'Video principal publicado': 'Publica el video principal', 'Publicado en portales': 'Publica en portales', 'Primeras 3 visitas realizadas': 'Consigue las 3 primeras visitas', 'Informe semanal enviado al propietario': 'Envía el informe semanal al propietario', 'Oferta recibida': 'Consigue una oferta', 'Arras firmadas': 'Firma las arras', 'Fecha de notaría confirmada': 'Confirma la fecha de notaría', 'Factura de honorarios emitida': 'Emite la factura de honorarios' };
 const SIGUIENTE = ['Conseguir la firma del contrato', 'Subir las fotos del inmueble', 'Publicar la landing y el video', 'Agendar visitas con los interesados', 'Cerrar arras y notaría'];
 const FAQ = ['¿Por qué se vende?', '¿Cuánto paga de comunidad e IBI?', '¿Cuántos metros útiles tiene?', '¿Qué orientación y cuánta luz tiene?', '¿Cómo es vivir en el barrio?', '¿Qué hay cerca: metro, colegios, compras?', '¿Necesita reforma?', '¿Tiene garaje y trastero?', '¿Qué calefacción y aire tiene?', '¿Qué gastos tiene comprarlo?', '¿El precio es negociable?', '¿Cuándo estaría disponible?', '¿Se puede financiar?', '¿Qué es lo que más me gusta de él?', '¿Cómo agendo una visita?'];
 const DISP = ['Disponible', 'Reservado', 'Vendido'];
 const AMBIENTES = [['fachada', 'Fachada'], ['sala', 'Sala'], ['comedor', 'Comedor'], ['cocina', 'Cocina'], ['habitacion', 'Habitación'], ['bano', 'Baño'], ['terraza', 'Terraza'], ['vista', 'Vista'], ['piscina', 'Piscina'], ['jardin', 'Jardín'], ['otro', 'Otro']];
 const EST_V = { subiendo: ['', 'Subiendo…'], edicion: ['', 'En edición · 24 h'], listo: ['av', 'Editado · listo'], pub: ['ok', 'Publicado'] };
 const SEGUIMIENTO = [
-  ['Primer contacto (en 5 min)', 'Hola {n}, soy {a}, asesor/a del {t}. ¡Gracias por escribir! ¿Te viene bien verlo esta semana? Te propongo dos horarios y te envío el recorrido.'],
+  ['Primer contacto (en 5 min)', 'Hola {n}, soy {a} y llevo la venta del {t}. ¡Gracias por escribir! ¿Te viene bien verlo esta semana? Te propongo dos horarios y te envío el recorrido.'],
   ['Día 2 · sin respuesta', 'Hola {n}, te escribo de nuevo por el {t}. Grabé un video respondiendo las dudas más comunes. ¿Te lo paso?'],
   ['Tras la visita', 'Hola {n}, gracias por venir a ver el {t}. ¿Qué es lo que más te gustó y qué te frena? Si quieres, te preparo los números de la hipoteca.'],
   ['Nueva información', 'Hola {n}, novedad en el {t}: hay movimiento con el precio. ¿Lo hablamos?'],
@@ -100,6 +101,7 @@ let desuscribir = [];
 const limpiar = () => { desuscribir.forEach(f => f && f()); desuscribir = []; };
 const reparto = () => (S.inmo?.reparto ?? 50) / 100;
 const comision = x => x.operacion === 'alquiler' ? x.precio * reparto() : x.precio * (x.pct || 0) / 100 * reparto();
+const haceCuanto = f => { const m = Math.round((Date.now() - f.getTime()) / 6e4); return m < 1 ? 'ahora' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
 const misInm = () => S.inm.filter(x => x.asesor === S.user.uid);
 const nuevosDe = id => (S.interesados[id] || []).filter(d => d.estado === 'Nuevo');
 const activos = () => misInm().filter(x => x.disponibilidad !== 'Vendido');
@@ -108,7 +110,7 @@ const enJuegoTxt = () => total(activos(), comision);
 const inmDe = id => S.inm.find(y => y.id === id);
 const esAdmin = () => S.miembro?.rol === 'admin';
 const nombreCorto = () => (S.perfil?.nombre || S.user?.displayName || 'asesor').split(' ')[0];
-const rellenar = (t, x, n) => t.replaceAll('{n}', n || '').replaceAll('{t}', (x.titulo || '').toLowerCase()).replaceAll('{p}', S.privado[x.id]?.nombre || '').replaceAll('{a}', S.perfil?.nombre || '').replaceAll('{v}', (x.metricas?.vistas || 0).toLocaleString('es-ES')).replaceAll('{i}', x.metricas?.interesados || 0).replaceAll('{vi}', x.metricas?.visitas || 0);
+const rellenar = (t, x, n) => t.replaceAll('{n}', n || '').replaceAll('{t}', (x.titulo || '').replace(/^\p{Lu}(?=\p{Ll})/u, c => c.toLowerCase())).replaceAll('{p}', S.privado[x.id]?.nombre || '').replaceAll('{a}', S.perfil?.nombre || '').replaceAll('{v}', (x.metricas?.vistas || 0).toLocaleString('es-ES')).replaceAll('{i}', x.metricas?.interesados || 0).replaceAll('{vi}', x.metricas?.visitas || 0);
 const refInm = id => fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', id);
 
 function suscribirInmuebles() {
@@ -312,10 +314,12 @@ function movimientos() {
   for (const x of misInm()) {
     if (x.disponibilidad === 'Vendido') continue;
     const g = comision(x), dias = diasDesde(x.etapaDesde);
+    const venc = (S.interesados[x.id] || []).filter(d => d.estado !== 'Nuevo' && d.estado !== 'Descartado' && d.proxima?.toMillis && d.proxima.toMillis() <= Date.now());
+    if (venc.length) lista.push({ id: 'seg-' + x.id + '-' + venc.map(d => d.id).join(''), p: 90, inm: x.id, t: `Vuelve a escribir a ${venc[0].nombre}${venc.length > 1 ? ` y ${venc.length - 1} más` : ''} por ${x.titulo}`, d: `Estado: ${venc[0].estado}. El seguimiento a tiempo es lo que convierte un interesado en visita.`, g: comision(x), moneda: x.moneda, b: 'Escribir', ir: 'int', min: 1 });
     const nv = nuevosDe(x.id); if (nv.length) lista.push({ id: 'int-' + x.id + '-' + nv.length, p: 100, inm: x.id, t: `Responde a ${nv[0].nombre}${nv.length > 1 ? ` y ${nv.length - 1} más` : ''} por ${x.titulo}`, d: 'Quien responde en menos de 5 minutos multiplica sus opciones de cerrar la visita. La plantilla está lista.', b: 'Responder', ir: 'int', min: 1, g, moneda: x.moneda });
     if ((x.videosListos || 0) > 0) lista.push({ id: 'pub-' + x.id, p: 80, inm: x.id, t: `Publica el video editado de ${x.titulo}`, d: 'Ya está editado y subtitulado. Publicar 3 a 5 veces por semana es lo que separa a quien vende de quien espera.', b: 'Ver el video', ir: 'videos', min: 1, g, moneda: x.moneda });
     const pend = (x.pasos || []).find(p => !p.hecho);
-    if (pend) lista.push({ id: 'paso-' + x.id + '-' + pend.t, p: 60 + (dias > 7 ? 15 : 0), inm: x.id, t: `${pend.t.replace(/^./, c => c.toUpperCase())}: ${x.titulo}`, d: dias > 7 ? `Lleva ${dias} días en ${ETAPAS[x.etapa]}. Este paso lo desatasca.` : `Es el siguiente paso de la etapa ${ETAPAS[x.etapa]}.`, b: 'Hacerlo ahora', ir: x.etapa === 1 ? 'fotos' : x.etapa === 2 ? 'dif' : 'resumen', min: 5, g, moneda: x.moneda });
+    if (pend) lista.push({ id: 'paso-' + x.id + '-' + pend.t, p: 60 + (dias > 7 ? 15 : 0), inm: x.id, t: `${ACCION[pend.t] || pend.t}: ${x.titulo}`, d: dias > 7 ? `Lleva ${dias} días en ${ETAPAS[x.etapa]}. Este paso lo desatasca.` : `Es el siguiente paso de la etapa ${ETAPAS[x.etapa]}.`, b: 'Hacerlo ahora', ir: x.etapa === 1 ? 'fotos' : x.etapa === 2 ? 'dif' : 'resumen', min: 5, g, moneda: x.moneda });
     const faq = x.faqHechas || 0;
     if (x.etapa >= 1 && faq < 15) lista.push({ id: 'faq-' + x.id + '-' + faq, p: 40, inm: x.id, t: `Graba «${FAQ[Math.min(faq, 14)]}» para ${x.titulo}`, d: 'Vertical, 20 a 30 segundos. Nosotros editamos, subtitulamos y publicamos.', b: 'Ver el guion', ir: 'videos', min: 5, g, moneda: x.moneda });
   }
@@ -327,14 +331,14 @@ const marcarHecho = id => { const h = hechosHoy(); if (!h.includes(id)) { h.push
 /* ============ Marco ============ */
 const rutaActual = () => { const r = (location.hash || '#/').split('?')[0]; return r.startsWith('#/inmueble/') ? '#/inmueble' : r; };
 function marco(ruta) {
-  const nav = [['hoy', 'Hoy', '#/'], ['casas', 'Inmuebles', '#/inmuebles'], ['video', 'Videos', '#/videos'], ['escuela', 'Escuela', '#/escuela'], ['torre', esAdmin() && S.inmo?.tipo === 'agencia' ? 'Torre de control' : 'Equipo', '#/equipo']];
+  const nav = [['hoy', 'Hoy', '#/'], ['casas', 'Inmuebles', '#/inmuebles'], ['chat', 'Interesados', '#/interesados'], ['video', 'Videos', '#/videos'], ['escuela', 'Escuela', '#/escuela'], ['torre', esAdmin() && S.inmo?.tipo === 'agencia' ? 'Torre de control' : 'Equipo', '#/equipo']];
   const act = r => ruta === r || (r === '#/inmuebles' && ruta === '#/inmueble');
   const prueba = S.inmo?.plan === 'prueba';
   $('#rail').innerHTML = `<div class="marca"><span class="logo">${I('avion')}</span>Despegue</div>
    <a href="#/nuevo" class="crear ${ruta === '#/nuevo' ? 'on' : ''}">${I('mas')} Nuevo inmueble</a>
    ${nav.map(n => `<a href="${n[2]}" class="${act(n[2]) ? 'on' : ''}" ${act(n[2]) ? 'aria-current="page"' : ''}>${I(n[0])}${n[1]}</a>`).join('')}
    <div class="pie">${esc(S.inmo?.nombre || '')}${prueba ? ` · <a href="/inmobiliaria/#planes" style="color:var(--champan)">Prueba gratis</a>` : ''}<br><button class="enlace-claro" id="salirR">${I('salir')} Cerrar sesión</button></div>`;
-  const mov = [nav[0], nav[1], ['mas', 'Crear', '#/nuevo'], nav[2], ['persona', 'Tú', '#/cuenta']];
+  const mov = [nav[0], nav[1], ['mas', 'Crear', '#/nuevo'], nav[2], ['persona', 'Tú', '#/cuenta']]; // Interesados en el centro del pulgar
   $('#abajo').innerHTML = mov.map(n => n[0] === 'mas'
     ? `<button class="crear" id="crearM" aria-label="Crear"><span class="b">${I('mas')}</span>${n[1]}</button>`
     : `<a href="${n[2]}" class="${act(n[2]) ? 'on' : ''}" ${act(n[2]) ? 'aria-current="page"' : ''}>${I(n[0])}${n[1]}</a>`).join('');
@@ -367,7 +371,7 @@ VV.hoy = () => {
     : `<div class="tarjeta mov dia-hecho" id="mov"><div class="eyebrow">Día completado</div><div class="serif">Has hecho todo lo que movía tus ventas hoy.</div><p style="margin:0 auto">Una lección de 60 segundos te deja más preparado para mañana.</p><div class="acc" style="justify-content:center;margin-top:16px"><a class="btn oro" href="#/escuela">${I('play')} Ir a la Escuela</a></div></div>`;
   const total = Math.min(todos.length, 8), hech = Math.min(hechos.filter(h => todos.some(t => t.id === h)).length, total);
   return `<div class="vista">
-   <div class="eyebrow">${fecha}</div><h1 class="saludo">Buenos días, ${esc(nombreCorto())}.</h1>
+   <div class="eyebrow">${fecha}</div><h1 class="saludo">${new Date().getHours() < 12 ? 'Buenos días' : new Date().getHours() < 20 ? 'Buenas tardes' : 'Buenas noches'}, ${esc(nombreCorto())}.</h1>
    <p class="sub">${pend.length ? `Tienes <b>${pend.length} ${pend.length === 1 ? 'movimiento' : 'movimientos'}</b> en tu cartera. Empieza por el primero.` : 'Tu día de ventas está hecho.'}</p>
    <div class="tarjeta meta-linea"><div class="fila entre"><span class="eyebrow">Tu meta mensual</span><span class="tenue" style="font-size:13px"><b class="oro serif" style="font-size:22px">${enJuegoTxt()}</b> en juego · meta ${eur(meta, S.perfil?.moneda)}</span></div>
     <div class="barra" style="margin-top:10px"><i style="width:${Math.min(100, enJuego() / meta * 100)}%"></i></div><small class="tenue">Comisión potencial de tu cartera activa frente a tu meta.</small></div>
@@ -469,7 +473,7 @@ VV.inmueble = (q, id) => {
      <div class="biblio">${vids.map(v => tarjetaVideo(v, x)).join('') || '<p class="sub">Todavía no hay videos. Empieza por un recorrido de 30 segundos.</p>'}</div></div>
     <div class="tarjeta como"><h2>Cómo funciona el video</h2>${pasosVideo()}</div></div></div>`; }
   if (tab === 'int') c = `<div class="rejilla dos-col"><div class="tarjeta"><div class="fila entre" style="flex-wrap:wrap;gap:10px"><div><h2>Interesados</h2><small class="tenue">El seguimiento sale por tu WhatsApp, con un toque.</small></div><button class="btn prim mini" id="nuevoInt">${I('mas')} Añadir</button></div>
-    ${ints.length ? ints.map((d, i) => `<div class="lead int"><span class="avatar">${esc(d.nombre.split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div class="tx"><b>${esc(d.nombre)}</b> <span class="chip ${d.estado === 'Nuevo' ? 'mal' : d.estado === 'Oferta' ? 'oro' : ''}">${esc(d.estado)}</span><small>${esc(d.origen || '')}${d.interes ? ' · quiere ' + esc(d.interes === 'info' ? 'más información' : d.interes === 'oferta' ? 'ofertar' : 'visitarlo') : ''}${d.telefono ? ' · ' + esc(d.telefono) : ''}</small>${d.oferta ? `<small class="nota"><b>Oferta: ${eur(d.oferta, x.moneda)}</b></small>` : ''}${d.nota || d.mensaje ? `<small class="nota">${esc(d.nota || d.mensaje)}</small>` : ''}</div><button class="btn prim mini" data-seg="${i}">${I('wa')} Seguimiento</button></div>`).join('')
+    ${ints.length ? ints.map((d, i) => `<div class="lead int"><span class="avatar">${esc(d.nombre.split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div class="tx"><b>${esc(d.nombre)}</b> <span class="chip ${d.estado === 'Nuevo' ? 'mal' : d.estado === 'Oferta' ? 'oro' : ''}">${esc(d.estado)}</span><small>${esc(d.origen || '')}${d.interes ? ' · quiere ' + esc(d.interes === 'info' ? 'más información' : d.interes === 'oferta' ? 'ofertar' : 'visitarlo') : ''}${d.telefono ? ' · ' + esc(d.telefono) : ''}${d.email ? ` · <a href="mailto:${esc(d.email)}">${esc(d.email)}</a>` : ''}${d.creado?.toDate ? ' · ' + haceCuanto(d.creado.toDate()) : ''}</small>${d.proxima?.toDate && d.estado !== 'Descartado' ? `<small class="nota">${I('reloj')} Próximo seguimiento: ${d.proxima.toDate().toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}</small>` : ''}${d.oferta ? `<small class="nota"><b>Oferta: ${eur(d.oferta, x.moneda)}</b></small>` : ''}${d.nota || d.mensaje ? `<small class="nota">${esc(d.nota || d.mensaje)}</small>` : ''}</div><button class="btn prim mini" data-seg="${i}">${I('wa')} Seguimiento</button></div>`).join('')
     : `<p class="sub" style="margin-top:12px">Aún no hay interesados. Añádelos cuando te escriban por portales, redes o la landing, y aquí tendrás su seguimiento.</p>`}</div>
    <div class="tarjeta"><h2>Plantillas de seguimiento</h2><small class="tenue">Cuándo usar cada una.</small><ul class="cola">${SEGUIMIENTO.map(s => `<li><span class="num">${I('wa')}</span><div class="tx"><b>${s[0]}</b><small>${esc(rellenar(s[1], x, '[nombre]')).slice(0, 90)}…</small></div></li>`).join('')}</ul></div></div>`;
   if (tab === 'prop') c = `<div class="rejilla dos-col"><div class="rejilla" style="align-content:start">
@@ -604,7 +608,8 @@ function hojaSeguimiento(x, d) {
    <div class="acc"><button class="btn sec" data-cerrar>Cerrar</button><a class="btn prim" id="wa" target="_blank" rel="noopener">${I('wa')} Abrir en WhatsApp</a></div>`,
   h => { const pl = h.querySelector('#pl'), tx = h.querySelector('#txt'), wa = h.querySelector('#wa'), est = h.querySelector('#est');
     const set = () => { tx.value = rellenar(SEGUIMIENTO[+pl.value][1], x, d.nombre.split(' ')[0]); wa.href = waLink(tx.value, d.telefono); }; set(); pl.onchange = set; tx.oninput = () => wa.href = waLink(tx.value, d.telefono);
-    const guardarEstado = async nuevo => { if (nuevo === d.estado) return; const bt = fs.writeBatch(db); bt.update(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'interesados', d.id), { estado: nuevo, ultimo: fs.serverTimestamp() });
+    const guardarEstado = async nuevo => { if (nuevo === d.estado) return; const bt = fs.writeBatch(db); const dias = { Contactado: 2, 'Visita agendada': 0, 'Visita hecha': 1, Oferta: 1 }[nuevo];
+      bt.update(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'interesados', d.id), { estado: nuevo, ultimo: fs.serverTimestamp(), proxima: dias == null ? null : fs.Timestamp.fromMillis(Date.now() + Math.max(dias, 0.5) * 864e5) });
       await bt.commit(); };
     est.onchange = () => guardarEstado(est.value).then(() => aviso('Estado actualizado'));
     wa.onclick = () => { if (d.estado === 'Nuevo' && est.value === 'Nuevo') guardarEstado('Contactado'); setTimeout(cerrarHoja, 300); }; });
@@ -738,6 +743,36 @@ VV.cuenta = () => `<div class="vista"><div class="eyebrow">Tu cuenta</div><h1 cl
   <div class="rejilla dos-col seccion"><a class="tarjeta" href="#/escuela" style="text-decoration:none"><h2>${I('escuela')} Escuela</h2><p class="sub">Lecciones de 60 segundos.</p></a><a class="tarjeta" href="#/equipo" style="text-decoration:none"><h2>${I('torre')} Equipo</h2><p class="sub">Tu equipo y la Torre de control.</p></a>${esAdmin() ? `<a class="tarjeta" href="#/ajustes" style="text-decoration:none"><h2>${I('web')} Ajustes de la inmobiliaria</h2><p class="sub">Nombre, reparto, catálogo y dominio propio.</p></a>` : ''}</div></div>`;
 VV.cuenta.activar = () => { $('#salirC').onclick = () => fa.signOut(auth); $('#guardarTel').onclick = async () => { const t = $('#telC').value.trim(); await fs.updateDoc(fs.doc(db, 'usuarios', S.user.uid), { telefono: t }); S.perfil.telefono = t; aviso('WhatsApp guardado'); }; };
 
+
+
+/* ============ Interesados: todos los contactos de mi cartera en una sola bandeja ============ */
+const ESTADOS_INT = ['Nuevo', 'Contactado', 'Visita agendada', 'Visita hecha', 'Oferta', 'Descartado'];
+function todosInteresados() {
+  const r = [];
+  for (const x of misInm()) for (const d of S.interesados[x.id] || []) r.push({ x, d });
+  const ahora = Date.now(), peso = ({ d }) => d.estado === 'Nuevo' ? 0 : d.proxima?.toMillis && d.proxima.toMillis() <= ahora && d.estado !== 'Descartado' ? 1 : d.estado === 'Descartado' ? 3 : 2;
+  return r.sort((a, b) => peso(a) - peso(b) || (b.d.creado?.toMillis?.() || 0) - (a.d.creado?.toMillis?.() || 0));
+}
+VV.interesados = q => {
+  const f = q.get('e') || 'activos', todos = todosInteresados();
+  const lista = todos.filter(({ d }) => f === 'activos' ? d.estado !== 'Descartado' : d.estado === f);
+  const n = e => todos.filter(({ d }) => e === 'activos' ? d.estado !== 'Descartado' : d.estado === e).length;
+  const venc = todos.filter(({ d }) => d.estado !== 'Nuevo' && d.estado !== 'Descartado' && d.proxima?.toMillis && d.proxima.toMillis() <= Date.now()).length;
+  return `<div class="vista"><div class="eyebrow">Interesados</div><h1 class="saludo">${n('Nuevo') ? `${n('Nuevo')} sin responder` : 'Bandeja al día'}${venc ? ` · ${venc} por seguir` : ''}</h1>
+  <p class="sub">Todos tus contactos de la landing, portales y redes. Los más urgentes, arriba.</p>
+  <div class="filtros" style="margin-top:16px">${['activos', ...ESTADOS_INT].map(e => `<a href="#/interesados?e=${encodeURIComponent(e)}" class="${f === e ? 'on' : ''}">${e === 'activos' ? 'Activos' : e}<b>${n(e)}</b></a>`).join('')}</div>
+  <div class="tarjeta seccion">${lista.length ? lista.map(({ x, d }, i) => `<div class="lead int"><span class="avatar">${esc(d.nombre.split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div class="tx"><b>${esc(d.nombre)}</b> <span class="chip ${d.estado === 'Nuevo' ? 'mal' : d.estado === 'Oferta' ? 'oro' : ''}">${esc(d.estado)}</span>
+    <small><a href="#/inmueble/${x.id}?t=int">${esc(x.titulo)}</a> · ${esc(d.origen || '')}${d.creado?.toDate ? ' · ' + haceCuanto(d.creado.toDate()) : ''}</small>
+    <small>${[d.telefono && esc(d.telefono), d.email && `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`].filter(Boolean).join(' · ') || 'Sin contacto'}${d.oferta ? ` · <b>Oferta ${eur(d.oferta, x.moneda)}</b>` : ''}</small>
+    ${d.proxima?.toDate && d.estado !== 'Descartado' ? `<small class="nota">${I('reloj')} Seguimiento: ${d.proxima.toDate().toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}</small>` : ''}</div>
+    <button class="btn prim mini" data-gi="${i}">${I('wa')} Seguimiento</button></div>`).join('')
+    : `<p class="sub">${todos.length ? 'Nada en este filtro.' : 'Aún no hay interesados. Publica la landing de un inmueble y llegarán solos.'}</p>`}</div></div>`;
+};
+VV.interesados.activar = q => {
+  const f = q.get('e') || 'activos';
+  const lista = todosInteresados().filter(({ d }) => f === 'activos' ? d.estado !== 'Descartado' : d.estado === f);
+  document.querySelectorAll('[data-gi]').forEach(b => b.onclick = () => { const { x, d } = lista[+b.dataset.gi]; hojaSeguimiento(x, d); });
+};
 
 /* ============ Ajustes de la inmobiliaria (solo dirección) ============ */
 const urlCatalogo = () => S.inmo?.dominio?.estado === 'activo' ? `https://${S.inmo.dominio.nombre}/` : `https://inmobiliaria.despegue.io/c/${S.tid}`;
@@ -933,7 +968,11 @@ async function publicar(x, destacados, tel) {
   await bt.commit();
   for (let i = 3; i < fts.length; i += 3) { const b2 = fs.writeBatch(db); fts.slice(i, i + 3).forEach((f, k) => b2.set(fs.doc(db, 'publico', slug, 'fotos', String(i + k).padStart(2, '0')), { src: f.src, orden: i + k, ambiente: f.ambiente || '' })); await b2.commit(); }
   await fs.updateDoc(refInm(x.id), { landing: { slug, publicada: true, destacados, publicadaEn: fs.serverTimestamp() }, actualizado: fs.serverTimestamp() });
-  await marcarPaso({ ...x, ...inmDe(x.id) }, 'Landing publicada').catch(() => {});
+  const y = { ...x, ...inmDe(x.id) };
+  if ((y.etapa || 0) < 2) {
+    await fs.updateDoc(refInm(x.id), { etapa: 2, etapaDesde: fs.serverTimestamp(), pasos: PASOS[2].map(t => ({ t, hecho: t === 'Landing publicada' })), siguiente: 'Video principal publicado' });
+    setTimeout(() => aviso(`${x.titulo} avanza a ${ETAPAS[2]}`), 300);
+  } else await marcarPaso(y, 'Landing publicada').catch(() => {});
 }
 async function despublicar(x) {
   await fs.updateDoc(fs.doc(db, 'publico', x.landing.slug), { publicado: false, actualizado: fs.serverTimestamp() });
@@ -951,7 +990,7 @@ function render() {
   $('#vista').innerHTML = v(q, partes[2]); v.activar && v.activar(q, partes[2]);
   if (foco && $('#' + foco) && /INPUT|TEXTAREA|SELECT/.test($('#' + foco).tagName)) $('#' + foco).focus();
   const pt = document.querySelector('.pestanas a.on'); if (pt) pt.parentNode.scrollLeft = pt.offsetLeft - pt.parentNode.clientWidth / 2 + pt.clientWidth / 2;
-  document.title = ({ hoy: 'Hoy', inmuebles: 'Inmuebles', inmueble: inmDe(partes[2])?.titulo || 'Inmueble', nuevo: 'Nuevo inmueble', escuela: 'Escuela', equipo: 'Equipo', videos: 'Videos', cuenta: 'Tu cuenta', ajustes: 'Ajustes' }[clave] || 'Hoy') + ' · Despegue';
+  document.title = ({ hoy: 'Hoy', inmuebles: 'Inmuebles', inmueble: inmDe(partes[2])?.titulo || 'Inmueble', nuevo: 'Nuevo inmueble', escuela: 'Escuela', equipo: 'Equipo', videos: 'Videos', cuenta: 'Tu cuenta', ajustes: 'Ajustes', interesados: 'Interesados' }[clave] || 'Hoy') + ' · Despegue';
 }
 addEventListener('hashchange', () => { render(); scrollTo({ top: 0 }); });
 addEventListener('scroll', () => $('#top').classList.toggle('sombra', scrollY > 8), { passive: true });
