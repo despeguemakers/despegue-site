@@ -58,6 +58,12 @@
             }
           ]
         }
+      ],
+      "rewrites": [
+        {
+          "source": "/inmobiliaria/l/**",
+          "destination": "/inmobiliaria/l/index.html"
+        }
       ]
     },
     {
@@ -144,6 +150,16 @@
           "source": "/prueba/",
           "destination": "/inmobiliaria/prueba/",
           "type": 302
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "/l/**",
+          "destination": "/inmobiliaria/l/index.html"
+        },
+        {
+          "source": "/inmobiliaria/l/**",
+          "destination": "/inmobiliaria/l/index.html"
         }
       ]
     }

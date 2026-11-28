@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E1838">
+<title>Inmueble · Despegue</title>
+<meta name="description" content="Fotos, precio y visita de este inmueble.">
+<link rel="icon" href="/inmobiliaria/app/icon-192.png">
+<style>
+@font-face{font-family:"Instrument Serif";src:url(/assets/fonts/instrument-serif.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url(/assets/fonts/instrument-serif-italic.woff2) format("woff2");font-style:italic;font-display:swap}
+@font-face{font-family:"Geist";src:url(/assets/fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--marino:#0E1838;--marino-2:#1E305E;--marfil:#F6F1E7;--hueso:#FFFDF8;--arena:#EDE6D8;--arena-2:#E2D8C5;--laton:#C9A45C;--laton-osc:#8F6E33;--champan:#E3C58F;--gris:#535A70;--tenue:#6B7186;--salvia:#2F7D5B;--arcilla:#B4452F;--serif:"Instrument Serif",Georgia,serif;--sans:"Geist",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:var(--marfil);color:var(--marino);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}button,input,select,textarea{font:inherit;color:inherit}
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;max-width:1120px;margin:0 auto}
+header .ag{font-weight:600;letter-spacing:-.01em}header .ag small{display:block;font-weight:400;color:var(--tenue);font-size:12px}
+.galeria{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;padding:0 18px;scrollbar-width:none;max-width:1120px;margin:0 auto}
+.galeria::-webkit-scrollbar{display:none}
+.galeria img{scroll-snap-align:center;flex:0 0 88%;height:min(62vh,520px);object-fit:cover;border-radius:18px;background:var(--arena)}
+@media (min-width:900px){.galeria img{flex:0 0 60%}}
+.cont{max-width:1120px;margin:0 auto;padding:22px 18px 120px;display:grid;gap:28px}
+@media (min-width:960px){.cont{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start}.lateral{position:sticky;top:20px}}
+.chip{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;background:#E4F0E9;color:var(--salvia)}
+.chip.res{background:#FBEFD9;color:#A86A12}.chip.ven{background:#F8E5E0;color:var(--arcilla)}
+h1{font:400 clamp(34px,6vw,52px)/1.03 var(--serif);margin:12px 0 6px;letter-spacing:-.02em}
+.zona{color:var(--gris);display:flex;gap:6px;align-items:center}
+.precio{font:400 clamp(34px,5vw,44px)/1 var(--serif);color:var(--laton-osc);margin:18px 0 4px}
+.datos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}
+.datos div{background:var(--hueso);border:1px solid var(--arena-2);border-radius:14px;padding:14px;text-align:center}
+.datos b{display:block;font:400 28px/1 var(--serif)}.datos small{color:var(--tenue);font-size:12.5px}
+.desc{font-size:17px;color:#2b3250}
+.dest{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.dest span{background:var(--hueso);border:1px solid var(--arena-2);border-radius:99px;padding:6px 12px;font-size:14px}
+.mosaico{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:22px}
+.mosaico img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;cursor:zoom-in;background:var(--arena)}
+.tarjeta{background:var(--hueso);border:1px solid var(--arena-2);border-radius:20px;padding:22px}
+.tarjeta h2{font:400 30px/1.1 var(--serif);margin:0 0 6px}
+.asesor{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+.asesor .av{width:44px;height:44px;border-radius:50%;background:var(--marino);color:var(--champan);display:grid;place-items:center;font-weight:600}
+.asesor small{display:block;color:var(--tenue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:13px 18px;font-weight:600;cursor:pointer;text-decoration:none;width:100%}
+.btn.wa{background:#1FA855;color:#fff}.btn.prim{background:var(--marino);color:#fff}.btn.prim:disabled{opacity:.6}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--arena);border-radius:12px;padding:4px;margin:14px 0 4px}
+.seg button{border:0;background:none;border-radius:9px;padding:9px 4px;font-weight:600;font-size:14px;color:var(--gris);cursor:pointer}
+.seg button.on{background:var(--hueso);color:var(--marino);box-shadow:0 1px 2px rgba(14,24,56,.12)}
+label{display:block;margin-top:12px}label span{display:block;font-size:13px;font-weight:600;color:var(--gris);margin-bottom:5px}
+input,textarea{width:100%;padding:12px 13px;border:1px solid var(--arena-2);border-radius:11px;background:#fff;font-size:16px}
+input:focus,textarea:focus{outline:none;border-color:var(--marino);box-shadow:0 0 0 3px rgba(14,24,56,.1)}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--gris);margin:14px 0}
+.consent input{width:auto;margin-top:3px}
+.err{color:var(--arcilla);font-size:14px;min-height:1em;margin:6px 0}
+.ok{text-align:center;padding:20px 6px}.ok .serif{font:400 30px/1.1 var(--serif)}
+.barra-movil{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(255,253,248,.95);backdrop-filter:blur(10px);border-top:1px solid var(--arena-2);z-index:20}
+@media (min-width:960px){.barra-movil{display:none}}
+footer{text-align:center;color:var(--tenue);font-size:12.5px;padding:24px 18px 110px}
+footer a{color:var(--gris)}
+.cargando,.nohay{min-height:70vh;display:grid;place-items:center;text-align:center;padding:24px}
+#visor{position:fixed;inset:0;background:rgba(7,13,31,.94);display:none;align-items:center;justify-content:center;z-index:40}
+#visor.ver{display:flex}#visor img{max-width:96vw;max-height:90vh;border-radius:10px}
+</style>
+</head>
+<body>
+<div id="raiz"><div class="cargando"><p>Cargando inmueble…</p></div></div>
+<div id="visor" role="dialog" aria-label="Foto ampliada"><img alt=""></div>
+<script type="module">
+const V = '11.0.2';
+const fb = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+const cfg = await fetch('/__/firebase/init.json').then(r => r.json());
+const db = fs.getFirestore(fb.initializeApp(cfg));
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = n => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(Math.round(n || 0));
+const dinero = (n, m) => m === 'USD' ? '$' + num(n) : num(n) + ' €';
+const I = { wa: '<svg class="ico" viewBox="0 0 24 24"><path d="M20.5 3.5A11 11 0 0 0 3.3 17.2L2 22l4.9-1.3A11 11 0 0 0 20.5 3.5z"/></svg>', pin: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>', cal: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>' };
+const slug = (new URLSearchParams(location.search).get('s') || location.pathname.split('/l/')[1] || '').replace(/\/.*$/, '');
+
+let p;
+try { const d = slug ? await fs.getDoc(fs.doc(db, 'publico', slug)) : null; p = d && d.exists() ? d.data() : null; } catch (e) { p = null; }
+if (!p) { $('#raiz').innerHTML = `<div class="nohay"><div><h1>Este inmueble ya no está publicado</h1><p>Puede que se haya vendido o que el enlace esté incompleto.</p></div></div>`; throw new Error('sin landing'); }
+
+const fotos = (await fs.getDocs(fs.query(fs.collection(db, 'publico', slug, 'fotos'), fs.orderBy('orden')))).docs.map(d => d.data().src);
+document.title = `${p.titulo} · ${p.zona} · ${dinero(p.precio, p.moneda)}`;
+const tel = String(p.asesorTel || '').replace(/[^\d]/g, '');
+const msjWa = `Hola ${p.asesorNombre?.split(' ')[0] || ''}, me interesa «${p.titulo}» en ${p.zona} (${dinero(p.precio, p.moneda)}). ${location.href}`;
+const wa = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(msjWa)}` : '';
+const disp = p.disponibilidad || 'Disponible';
+const iniciales = (p.asesorNombre || p.agencia || '?').split(' ').map(w => w[0]).slice(0, 2).join('');
+
+$('#raiz').innerHTML = `
+ <header><div class="ag">${esc(p.agencia)}<small>${esc(p.asesorNombre)}</small></div><span class="chip ${disp === 'Reservado' ? 'res' : disp === 'Vendido' ? 'ven' : ''}">${esc(disp)}</span></header>
+ <div class="galeria">${fotos.map((f, i) => `<img src="${f}" alt="${esc(p.titulo)} · foto ${i + 1}" ${i > 1 ? 'loading="lazy"' : ''} data-i="${i}">`).join('')}</div>
+ <main class="cont">
+  <section>
+   <h1>${esc(p.titulo)}</h1>
+   <div class="zona">${I.pin} ${esc(p.zona)}</div>
+   <div class="precio">${dinero(p.precio, p.moneda)}${p.operacion === 'alquiler' ? ' <small style="font:500 16px var(--sans);color:var(--tenue)">/ mes</small>' : ''}</div>
+   ${[p.m2, p.hab, p.banos].some(Boolean) ? `<div class="datos">${p.m2 ? `<div><b>${num(p.m2)}</b><small>m²</small></div>` : ''}${p.hab ? `<div><b>${p.hab}</b><small>habitaciones</small></div>` : ''}${p.banos ? `<div><b>${p.banos}</b><small>baños</small></div>` : ''}</div>` : ''}
+   <p class="desc">${esc(p.descripcion)}</p>
+   ${p.destacados?.length ? `<div class="dest">${p.destacados.map(d => `<span>${esc(d)}</span>`).join('')}</div>` : ''}
+   ${fotos.length > 1 ? `<div class="mosaico">${fotos.map((f, i) => `<img src="${f}" alt="Foto ${i + 1}" loading="lazy" data-i="${i}">`).join('')}</div>` : ''}
+  </section>
+  <aside class="lateral"><div class="tarjeta" id="contacto">
+   <div class="asesor"><span class="av">${esc(iniciales)}</span><div><b>${esc(p.asesorNombre)}</b><small>${esc(p.agencia)}</small></div></div>
+   ${wa ? `<a class="btn wa" href="${wa}" target="_blank" rel="noopener">${I.wa} Escribir por WhatsApp</a>` : ''}
+   <div id="form">
+    <h2 style="margin-top:20px">${disp === 'Vendido' ? 'Avísame de inmuebles similares' : '¿Te interesa?'}</h2>
+    <div class="seg" role="radiogroup" aria-label="Qué quieres"><button type="button" data-int="visita" class="on" role="radio" aria-checked="true">Visitarlo</button><button type="button" data-int="info" role="radio" aria-checked="false">Más info</button><button type="button" data-int="oferta" role="radio" aria-checked="false">Ofertar</button></div>
+    <form id="f" novalidate>
+     <label><span>Nombre</span><input id="nom" autocomplete="name" maxlength="80" required></label>
+     <label><span>Teléfono (WhatsApp)</span><input id="tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" required></label>
+     <label><span>Correo (opcional)</span><input id="em" type="email" autocomplete="email" maxlength="120"></label>
+     <label id="lOf" hidden><span>Tu oferta (${p.moneda === 'USD' ? 'US$' : '€'})</span><input id="of" inputmode="numeric"></label>
+     <label><span>Mensaje (opcional)</span><textarea id="msg" rows="3" maxlength="1000" placeholder="Cuándo te viene bien, dudas…"></textarea></label>
+     <div class="consent"><input type="checkbox" id="ok"><label for="ok" style="margin:0">Acepto que ${esc(p.agencia || 'la agencia')} use estos datos solo para contactarme sobre este inmueble. <a href="/politicas-de-privacidad.html" target="_blank" rel="noopener">Privacidad</a>.</label></div>
+     <p class="err" role="alert"></p>
+     <button class="btn prim" type="submit" id="env">${I.cal} Enviar</button>
+    </form>
+   </div>
+  </div></aside>
+ </main>
+ <footer>Datos aproximados; la dirección exacta se comparte al confirmar la visita.<br>Publicado con <a href="https://inmobiliaria.despegue.io/">Despegue Inmobiliario</a></footer>
+ <div class="barra-movil">${wa ? `<a class="btn wa" href="${wa}" target="_blank" rel="noopener">${I.wa} WhatsApp</a>` : ''}<a class="btn prim" href="#contacto">${I.cal} Pedir visita</a></div>`;
+
+let interes = 'visita';
+document.querySelectorAll('[data-int]').forEach(b => b.onclick = () => { interes = b.dataset.int; document.querySelectorAll('[data-int]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); $('#lOf').hidden = interes !== 'oferta'; });
+$('#f').onsubmit = async ev => {
+  ev.preventDefault();
+  const err = m => { $('.err').textContent = m; };
+  const nombre = $('#nom').value.trim(), telefono = $('#tel').value.trim(), email = $('#em').value.trim(), mensaje = $('#msg').value.trim(), oferta = +String($('#of').value).replace(/\D/g, '');
+  if (nombre.length < 2) return err('Escribe tu nombre.');
+  if (telefono.replace(/\D/g, '').length < 7) return err('Escribe un teléfono válido.');
+  if (interes === 'oferta' && !oferta) return err('Indica el importe de tu oferta.');
+  if (!$('#ok').checked) return err('Necesitamos tu permiso para contactarte.');
+  $('#env').disabled = true; err('');
+  const datos = { nombre, telefono, interes, origen: 'Landing', estado: 'Nuevo', slug, consentimiento: true, creado: fs.serverTimestamp() };
+  if (email) datos.email = email; if (mensaje) datos.mensaje = mensaje; if (interes === 'oferta') datos.oferta = oferta;
+  try {
+    await fs.addDoc(fs.collection(db, 'inmobiliarias', p.tid, 'inmuebles', p.iid, 'interesados'), datos);
+    $('#form').innerHTML = `<div class="ok"><div class="serif">¡Recibido, ${esc(nombre.split(' ')[0])}!</div><p>${esc(p.asesorNombre?.split(' ')[0] || 'El asesor')} te escribirá en breve${interes === 'visita' ? ' para confirmar la visita' : ''}.</p>${wa ? `<a class="btn wa" href="${wa}" target="_blank" rel="noopener">${I.wa} Escribir ya por WhatsApp</a>` : ''}</div>`;
+  } catch (e) { console.error(e); $('#env').disabled = false; err('No se pudo enviar. Inténtalo de nuevo o escribe por WhatsApp.'); }
+};
+const visor = $('#visor');
+document.querySelectorAll('img[data-i]').forEach(im => im.onclick = () => { visor.querySelector('img').src = im.src; visor.classList.add('ver'); });
+visor.onclick = () => visor.classList.remove('ver');
+addEventListener('keydown', e => { if (e.key === 'Escape') visor.classList.remove('ver'); });
+</script>
+</body>
+</html>

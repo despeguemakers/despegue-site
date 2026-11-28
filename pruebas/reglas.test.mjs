@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, updateDoc, writeBatch, collection, getDocs } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, writeBatch, collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes } from 'firebase/storage';
 
 const env = await initializeTestEnvironment({
@@ -55,6 +55,19 @@ await caso('Carla (asesora de Ana) ve los inmuebles del equipo', () => assertSuc
 await caso('Carla NO ve el propietario de un inmueble que no captó', () => assertFails(getDoc(doc(C, 'inmobiliarias', 'tA', 'inmuebles', 'i1', 'privado', 'propietario'))));
 await caso('Carla NO cambia la configuración de la agencia', () => assertFails(updateDoc(doc(C, 'inmobiliarias', 'tA'), { reparto: 90 })));
 await caso('Ana (administradora) sí la cambia', () => assertSucceeds(updateDoc(doc(A, 'inmobiliarias', 'tA'), { reparto: 60 })));
+
+console.log('Landing pública e interesados');
+const lead = (db, slug, extra = {}) => addDoc(collection(db, 'inmobiliarias', 'tA', 'inmuebles', 'i1', 'interesados'), { nombre: 'Luis Pérez', telefono: '+58 412 0000000', mensaje: 'Quiero verlo', interes: 'visita', origen: 'Landing', estado: 'Nuevo', slug, creado: serverTimestamp(), consentimiento: true, ...extra });
+await caso('Ana publica la landing de su inmueble', () => assertSucceeds((async () => { const b = writeBatch(A); b.set(doc(A, 'publico', 'atico-a1'), { tid: 'tA', iid: 'i1', asesor: 'ana', titulo: 'Ático', publicado: true }); b.set(doc(A, 'publico', 'atico-a1', 'fotos', '1'), { src: 'data:image/webp;base64,AA', orden: 1 }); await b.commit(); })()));
+await caso('Beto NO publica landings en nombre de Ana', () => assertFails(setDoc(doc(B, 'publico', 'trampa'), { tid: 'tA', iid: 'i1', asesor: 'beto', publicado: true })));
+await caso('Cualquiera ve una landing publicada', () => assertSucceeds(getDoc(doc(anon, 'publico', 'atico-a1'))));
+await caso('Cualquiera ve sus fotos', () => assertSucceeds(getDocs(collection(anon, 'publico', 'atico-a1', 'fotos'))));
+await caso('Un visitante sin sesión deja sus datos en la landing', () => assertSucceeds(lead(anon, 'atico-a1')));
+await caso('Un visitante NO puede leer los interesados', () => assertFails(getDocs(collection(anon, 'inmobiliarias', 'tA', 'inmuebles', 'i1', 'interesados'))));
+await caso('Sin consentimiento no se guarda', () => assertFails(lead(anon, 'atico-a1', { consentimiento: false })));
+await caso('No se pueden colar campos extra', () => assertFails(lead(anon, 'atico-a1', { asesor: 'hacker' })));
+await caso('No se puede escribir en un inmueble sin landing publicada', () => assertFails(lead(anon, 'no-existe')));
+await caso('Al despublicar, la landing deja de aceptar interesados', async () => { await updateDoc(doc(A, 'publico', 'atico-a1'), { publicado: false }); await assertFails(lead(anon, 'atico-a1')); await assertFails(getDoc(doc(anon, 'publico', 'atico-a1'))); });
 
 console.log('Storage');
 const sA = env.authenticatedContext('ana').storage();

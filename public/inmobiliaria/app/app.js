@@ -43,7 +43,10 @@ const P = {
   persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>'
 };
 const I = (n, c = '') => `<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
-const eur = n => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(Math.round(n || 0)) + ' €';
+const num = n => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(Math.round(n || 0));
+const eur = (n, m = 'EUR') => m === 'USD' ? '$' + num(n) : num(n) + ' €';
+/* Suma por moneda: «12.125 € · $9.250» (nunca mezcla euros con dólares). */
+const total = (lista, f) => { const t = {}; lista.forEach(x => { const m = x.moneda || 'EUR'; t[m] = (t[m] || 0) + f(x); }); const k = Object.keys(t); return k.length ? k.map(m => eur(t[m], m)).join(' · ') : eur(0); };
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const aviso = t => { const a = $('#aviso'); a.innerHTML = I('check') + esc(t); a.classList.add('ver'); clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove('ver'), 2800); };
@@ -89,13 +92,16 @@ const ESTRATEGIA = [
 ];
 
 /* ============ Estado ============ */
-const S = { user: null, perfil: null, tid: null, inmo: null, miembro: null, inm: [], videos: {}, interesados: {}, privado: {}, miembros: [], listo: false };
+const S = { user: null, perfil: null, tid: null, inmo: null, miembro: null, inm: [], videos: {}, interesados: {}, fotos: {}, privado: {}, miembros: [], listo: false };
 let desuscribir = [];
 const limpiar = () => { desuscribir.forEach(f => f && f()); desuscribir = []; };
 const reparto = () => (S.inmo?.reparto ?? 50) / 100;
 const comision = x => x.operacion === 'alquiler' ? x.precio * reparto() : x.precio * (x.pct || 0) / 100 * reparto();
 const misInm = () => S.inm.filter(x => x.asesor === S.user.uid);
-const enJuego = () => misInm().filter(x => x.disponibilidad !== 'Vendido').reduce((a, x) => a + comision(x), 0);
+const nuevosDe = id => (S.interesados[id] || []).filter(d => d.estado === 'Nuevo');
+const activos = () => misInm().filter(x => x.disponibilidad !== 'Vendido');
+const enJuego = () => activos().reduce((a, x) => a + comision(x), 0);
+const enJuegoTxt = () => total(activos(), comision);
 const inmDe = id => S.inm.find(y => y.id === id);
 const esAdmin = () => S.miembro?.rol === 'admin';
 const nombreCorto = () => (S.perfil?.nombre || S.user?.displayName || 'asesor').split(' ')[0];
@@ -106,7 +112,9 @@ function suscribirInmuebles() {
   const q = fs.query(fs.collection(db, 'inmobiliarias', S.tid, 'inmuebles'), fs.orderBy('creado', 'desc'));
   desuscribir.push(fs.onSnapshot(q, snap => {
     S.inm = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    S.listo = true; render();
+    S.listo = true;
+    (esAdmin() ? S.inm : S.inm.filter(x => x.asesor === S.user.uid)).forEach(x => suscribirDetalle(x.id));
+    render();
   }, e => { console.error(e); aviso('No se pudieron cargar los inmuebles'); }));
 }
 const subsDetalle = {};
@@ -116,7 +124,12 @@ function suscribirDetalle(id) {
   const base = ['inmobiliarias', S.tid, 'inmuebles', id];
   subsDetalle[id] = [
     fs.onSnapshot(fs.query(fs.collection(db, ...base, 'videos'), fs.orderBy('creado', 'desc')), s => { S.videos[id] = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }),
-    fs.onSnapshot(fs.query(fs.collection(db, ...base, 'interesados'), fs.orderBy('creado', 'desc')), s => { S.interesados[id] = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); })
+    fs.onSnapshot(fs.query(fs.collection(db, ...base, 'interesados'), fs.orderBy('creado', 'desc')), s => {
+      const primera = !(id in S.interesados);
+      S.interesados[id] = s.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (!primera) s.docChanges().filter(c => c.type === 'added' && c.doc.data().origen === 'Landing' && !c.doc.metadata.hasPendingWrites).forEach(c => aviso(`Nuevo interesado desde la landing: ${c.doc.data().nombre} · ${inmDe(id)?.titulo || ''}`));
+      render(); }),
+    fs.onSnapshot(fs.query(fs.collection(db, ...base, 'fotos'), fs.orderBy('orden')), s => { S.fotos[id] = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); })
   ];
   if (x.asesor === S.user.uid || esAdmin()) {
     subsDetalle[id].push(fs.onSnapshot(fs.doc(db, ...base, 'privado', 'propietario'), d => { S.privado[id] = d.exists() ? d.data() : {}; }, () => {}));
@@ -254,7 +267,7 @@ async function cargarPerfil() {
 }
 
 fa.onAuthStateChanged(auth, async u => {
-  limpiar(); Object.assign(S, { user: u, perfil: null, tid: null, inmo: null, miembro: null, inm: [], videos: {}, interesados: {}, privado: {}, miembros: [], listo: false });
+  limpiar(); Object.assign(S, { user: u, perfil: null, tid: null, inmo: null, miembro: null, inm: [], videos: {}, interesados: {}, fotos: {}, privado: {}, miembros: [], listo: false });
   if (!u) return pantallaAcceso();
   try { await cargarPerfil(); } catch (e) { console.error(e); pantallaAcceso('No se pudo cargar tu cuenta. Recarga la página.'); }
 });
@@ -265,7 +278,7 @@ async function crearInmueble(n) {
   const ahora = fs.serverTimestamp();
   const bt = fs.writeBatch(db);
   bt.set(ref, {
-    asesor: S.user.uid, asesorNombre: S.perfil?.nombre || '', titulo: n.titulo, zona: n.zona, precio: +n.precio, operacion: n.op,
+    asesor: S.user.uid, asesorNombre: S.perfil?.nombre || '', titulo: n.titulo, zona: n.zona, precio: +n.precio, moneda: n.moneda || 'USD', operacion: n.op,
     pct: n.op === 'alquiler' ? 100 : n.pct, exclusiva: n.ex, diasContrato: n.ex ? 180 : 90, etapa: 0, disponibilidad: 'Disponible',
     pasos: PASOS[0].map((t, i) => ({ t, hecho: i === 0 })), siguiente: 'Conseguir la firma del contrato',
     metricas: { vistas: 0, interesados: 0, visitas: 0, ofertas: 0 }, m2: +n.m2 || null, hab: +n.hab || null, banos: +n.banos || null,
@@ -296,12 +309,12 @@ function movimientos() {
   for (const x of misInm()) {
     if (x.disponibilidad === 'Vendido') continue;
     const g = comision(x), dias = diasDesde(x.etapaDesde);
-    if ((x.nuevos || 0) > 0) lista.push({ id: 'int-' + x.id, p: 100, inm: x.id, t: `Responde a ${x.ultimoNuevo || 'tu nuevo interesado'} por ${x.titulo}`, d: 'Quien responde en menos de 5 minutos multiplica sus opciones de cerrar la visita. La plantilla está lista.', b: 'Responder', ir: 'int', min: 1, g });
-    if ((x.videosListos || 0) > 0) lista.push({ id: 'pub-' + x.id, p: 80, inm: x.id, t: `Publica el video editado de ${x.titulo}`, d: 'Ya está editado y subtitulado. Publicar 3 a 5 veces por semana es lo que separa a quien vende de quien espera.', b: 'Ver el video', ir: 'videos', min: 1, g });
+    const nv = nuevosDe(x.id); if (nv.length) lista.push({ id: 'int-' + x.id + '-' + nv.length, p: 100, inm: x.id, t: `Responde a ${nv[0].nombre}${nv.length > 1 ? ` y ${nv.length - 1} más` : ''} por ${x.titulo}`, d: 'Quien responde en menos de 5 minutos multiplica sus opciones de cerrar la visita. La plantilla está lista.', b: 'Responder', ir: 'int', min: 1, g, moneda: x.moneda });
+    if ((x.videosListos || 0) > 0) lista.push({ id: 'pub-' + x.id, p: 80, inm: x.id, t: `Publica el video editado de ${x.titulo}`, d: 'Ya está editado y subtitulado. Publicar 3 a 5 veces por semana es lo que separa a quien vende de quien espera.', b: 'Ver el video', ir: 'videos', min: 1, g, moneda: x.moneda });
     const pend = (x.pasos || []).find(p => !p.hecho);
-    if (pend) lista.push({ id: 'paso-' + x.id + '-' + pend.t, p: 60 + (dias > 7 ? 15 : 0), inm: x.id, t: `${pend.t.replace(/^./, c => c.toUpperCase())}: ${x.titulo}`, d: dias > 7 ? `Lleva ${dias} días en ${ETAPAS[x.etapa]}. Este paso lo desatasca.` : `Es el siguiente paso de la etapa ${ETAPAS[x.etapa]}.`, b: 'Hacerlo ahora', ir: x.etapa === 1 ? 'videos' : 'resumen', min: 5, g });
+    if (pend) lista.push({ id: 'paso-' + x.id + '-' + pend.t, p: 60 + (dias > 7 ? 15 : 0), inm: x.id, t: `${pend.t.replace(/^./, c => c.toUpperCase())}: ${x.titulo}`, d: dias > 7 ? `Lleva ${dias} días en ${ETAPAS[x.etapa]}. Este paso lo desatasca.` : `Es el siguiente paso de la etapa ${ETAPAS[x.etapa]}.`, b: 'Hacerlo ahora', ir: x.etapa === 1 ? 'fotos' : x.etapa === 2 ? 'dif' : 'resumen', min: 5, g, moneda: x.moneda });
     const faq = x.faqHechas || 0;
-    if (x.etapa >= 1 && faq < 15) lista.push({ id: 'faq-' + x.id + '-' + faq, p: 40, inm: x.id, t: `Graba «${FAQ[Math.min(faq, 14)]}» para ${x.titulo}`, d: 'Vertical, 20 a 30 segundos. Nosotros editamos, subtitulamos y publicamos.', b: 'Ver el guion', ir: 'videos', min: 5, g });
+    if (x.etapa >= 1 && faq < 15) lista.push({ id: 'faq-' + x.id + '-' + faq, p: 40, inm: x.id, t: `Graba «${FAQ[Math.min(faq, 14)]}» para ${x.titulo}`, d: 'Vertical, 20 a 30 segundos. Nosotros editamos, subtitulamos y publicamos.', b: 'Ver el guion', ir: 'videos', min: 5, g, moneda: x.moneda });
   }
   return lista.sort((a, b) => b.p - a.p || b.g - a.g);
 }
@@ -345,7 +358,7 @@ VV.hoy = () => {
    <div class="tarjeta como seccion"><h2>Cómo funciona Despegue</h2>${pasosGeneracion()}</div></div>`;
   const movHtml = m ? `<div class="tarjeta mov" id="mov">
     <div class="eyebrow">Tu siguiente movimiento</div><h2 class="big">${esc(m.t)}</h2><p>${esc(m.d)}</p>
-    <div class="gana"><b>${eur(m.g)}</b><span style="color:#B9BFD1;font-size:13px">es tu comisión si este inmueble despega</span></div>
+    <div class="gana"><b>${eur(m.g, m.moneda)}</b><span style="color:#B9BFD1;font-size:13px">es tu comisión si este inmueble despega</span></div>
     <div class="acc"><a class="btn oro" id="hacer" href="#/inmueble/${m.inm}?t=${m.ir}">${I('chispa')} ${m.b}</a><button class="btn fant" id="hecho">${I('check')} Ya lo hice</button></div>
     <div class="meta-mov"><span>${I('reloj')} ${m.min} min</span></div></div>`
     : `<div class="tarjeta mov dia-hecho" id="mov"><div class="eyebrow">Día completado</div><div class="serif">Has hecho todo lo que movía tus ventas hoy.</div><p style="margin:0 auto">Una lección de 60 segundos te deja más preparado para mañana.</p><div class="acc" style="justify-content:center;margin-top:16px"><a class="btn oro" href="#/escuela">${I('play')} Ir a la Escuela</a></div></div>`;
@@ -353,15 +366,15 @@ VV.hoy = () => {
   return `<div class="vista">
    <div class="eyebrow">${fecha}</div><h1 class="saludo">Buenos días, ${esc(nombreCorto())}.</h1>
    <p class="sub">${pend.length ? `Tienes <b>${pend.length} ${pend.length === 1 ? 'movimiento' : 'movimientos'}</b> en tu cartera. Empieza por el primero.` : 'Tu día de ventas está hecho.'}</p>
-   <div class="tarjeta meta-linea"><div class="fila entre"><span class="eyebrow">Tu meta mensual</span><span class="tenue" style="font-size:13px"><b class="oro serif" style="font-size:22px">${eur(enJuego())}</b> en juego · meta ${eur(meta)}</span></div>
+   <div class="tarjeta meta-linea"><div class="fila entre"><span class="eyebrow">Tu meta mensual</span><span class="tenue" style="font-size:13px"><b class="oro serif" style="font-size:22px">${enJuegoTxt()}</b> en juego · meta ${eur(meta, S.perfil?.moneda)}</span></div>
     <div class="barra" style="margin-top:10px"><i style="width:${Math.min(100, enJuego() / meta * 100)}%"></i></div><small class="tenue">Comisión potencial de tu cartera activa frente a tu meta.</small></div>
    <div class="progreso-dia"><span>${hech} de ${total} hechos hoy</span><div class="barra"><i style="width:${total ? hech / total * 100 : 0}%"></i></div></div>
    <div class="rejilla dos-col"><div>${movHtml}
     ${pend.length > 1 ? `<div class="tarjeta" style="margin-top:16px"><div class="fila entre" style="margin-bottom:4px"><h2>Después</h2><small class="tenue">ordenado por impacto</small></div>
-     <ul class="cola">${pend.slice(1, 6).map((x, i) => `<li><span class="num">${i + 2}</span><div class="tx"><b><a href="#/inmueble/${x.inm}?t=${x.ir}" style="text-decoration:none">${esc(x.t)}</a></b><small>${I('reloj')} ${x.min} min</small></div><div class="der"><b>${eur(x.g)}</b><small>en juego</small></div></li>`).join('')}</ul></div>` : ''}
+     <ul class="cola">${pend.slice(1, 6).map((x, i) => `<li><span class="num">${i + 2}</span><div class="tx"><b><a href="#/inmueble/${x.inm}?t=${x.ir}" style="text-decoration:none">${esc(x.t)}</a></b><small>${I('reloj')} ${x.min} min</small></div><div class="der"><b>${eur(x.g, x.moneda)}</b><small>en juego</small></div></li>`).join('')}</ul></div>` : ''}
    </div><div class="rejilla" style="align-content:start">
     <div class="meta"><div class="tarjeta"><span class="eyebrow">Inmuebles</span><div class="n">${misInm().length}</div><small class="tenue">${misInm().filter(x => x.etapa >= 2).length} lanzados</small></div>
-     <div class="tarjeta"><span class="eyebrow">Interesados</span><div class="n">${misInm().reduce((a, x) => a + (x.metricas?.interesados || 0), 0)}</div><small class="tenue">${misInm().reduce((a, x) => a + (x.nuevos || 0), 0)} sin responder</small></div></div>
+     <div class="tarjeta"><span class="eyebrow">Interesados</span><div class="n">${misInm().reduce((a, x) => a + (S.interesados[x.id] || []).length, 0)}</div><small class="tenue">${misInm().reduce((a, x) => a + nuevosDe(x.id).length, 0)} sin responder</small></div></div>
     <div class="tarjeta"><span class="eyebrow">Escuela · 60 segundos</span>
      <div class="leccion" style="margin-top:12px"><span class="play">${I('play')}</span><div><h3>El gancho de los 3 primeros segundos</h3><p class="sub" style="font-size:13.5px;margin-top:4px">Precio + pregunta retiene más que cualquier adjetivo.</p><a class="btn sec" style="margin-top:12px;padding:8px 12px" href="#/escuela">Ver lecciones</a></div></div></div>
    </div></div></div>`;
@@ -374,20 +387,20 @@ VV.inmuebles = q => {
   if (S.listo && !todos.length) return `<div class="vista"><div class="eyebrow">Tu cartera</div><h1 class="saludo">Aún <em>vacía.</em></h1><p class="sub">Tu primer inmueble está a 3 minutos.</p><a class="btn prim seccion" href="#/nuevo">${I('mas')} Crear inmueble</a></div>`;
   return `<div class="vista">
    <div class="eyebrow">${esAdmin() && S.inmo?.tipo === 'agencia' ? 'Cartera de la agencia' : 'Tu cartera'}</div>
-   <h1 class="saludo">${eur(enJuego())} <em class="oro">en juego</em></h1>
+   <h1 class="saludo">${enJuegoTxt()} <em class="oro">en juego</em></h1>
    <p class="sub">Cada inmueble avanza por cinco etapas hasta despegar. Tú solo haces lo que marca «Siguiente».</p>
    <div class="filtros" role="group" aria-label="Filtrar por etapa"><button data-e="" class="${f == null ? 'on' : ''}">Todos<b>${todos.length}</b></button>
     ${ETAPAS.map((n, i) => `<button data-e="${i}" class="${f == i ? 'on' : ''}">${n}<b>${todos.filter(x => x.etapa === i).length}</b></button>`).join('')}</div>
    <div class="lista-inm">${lista.map(x => { const dias = diasDesde(x.etapaDesde); return `<a class="inm" href="#/inmueble/${x.id}">
-    <div class="foto" style="background-image:${x.portada ? `url('${esc(x.portada)}')` : tono(x.id)}"><span class="chip ${x.exclusiva ? 'oro' : ''}">${x.exclusiva ? 'Exclusiva' : 'Sin exclusiva'} · ${x.operacion === 'alquiler' ? '1 mes' : x.pct + ' %'}</span>
-     <span class="precio">${eur(x.precio)}${x.operacion === 'alquiler' ? '<small style="font-size:14px"> / mes</small>' : ''}</span></div>
-    <div class="cuerpo"><div class="fila entre"><div><h3>${esc(x.titulo)}</h3><small class="tenue">${esc(x.zona)}${esAdmin() && x.asesor !== S.user.uid ? ' · ' + esc(x.asesorNombre) : ''}</small></div><div style="text-align:right"><div class="gan">${eur(comision(x))}</div><small class="tenue" style="font-size:11.5px">comisión</small></div></div>
+    <div class="foto" style="background-image:${x.portadaMini ? `url('${x.portadaMini}')` : tono(x.id)}"><span class="chip ${x.exclusiva ? 'oro' : ''}">${x.exclusiva ? 'Exclusiva' : 'Sin exclusiva'} · ${x.operacion === 'alquiler' ? '1 mes' : x.pct + ' %'}</span>
+     <span class="precio">${eur(x.precio, x.moneda)}${x.operacion === 'alquiler' ? '<small style="font-size:14px"> / mes</small>' : ''}</span></div>
+    <div class="cuerpo"><div class="fila entre"><div><h3>${esc(x.titulo)}</h3><small class="tenue">${esc(x.zona)}${esAdmin() && x.asesor !== S.user.uid ? ' · ' + esc(x.asesorNombre) : ''}</small></div><div style="text-align:right"><div class="gan">${eur(comision(x), x.moneda)}</div><small class="tenue" style="font-size:11.5px">comisión</small></div></div>
      ${pista(x.etapa)}
      <div class="sig">${I('flecha')}<span><b>Siguiente:</b> ${esc(x.siguiente || '')}</span>${dias > 7 ? `<span class="chip mal" style="margin-left:auto">${dias} días</span>` : ''}</div></div></a>`; }).join('') || '<p class="sub">No hay inmuebles en esta etapa.</p>'}</div></div>`;
 };
 VV.inmuebles.activar = () => document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { location.hash = '#/inmuebles' + (b.dataset.e !== '' ? '?etapa=' + b.dataset.e : ''); });
 
-const PESTANAS = [['resumen', 'Resumen'], ['tareas', 'Tareas'], ['videos', 'Videos'], ['int', 'Interesados'], ['prop', 'Propietario'], ['dif', 'Difusión']];
+const PESTANAS = [['resumen', 'Resumen'], ['tareas', 'Tareas'], ['fotos', 'Fotos'], ['videos', 'Videos'], ['int', 'Interesados'], ['prop', 'Propietario'], ['dif', 'Difusión']];
 function tareasDe(x) {
   const t = [];
   const pend = (x.pasos || []).filter(p => !p.hecho);
@@ -413,14 +426,15 @@ VV.inmueble = (q, id) => {
   const puedeEditar = x.asesor === S.user.uid || esAdmin();
   const cab = `<a href="#/inmuebles" class="fila tenue" style="text-decoration:none;font-size:13.5px;margin-bottom:12px">${I('atras')} Cartera</a>
    <div class="det-cab">
-    <div class="det-foto" style="background-image:${x.portada ? `url('${esc(x.portada)}')` : tono(x.id)}"><span class="chip ${x.disponibilidad === 'Disponible' ? 'ok' : x.disponibilidad === 'Reservado' ? 'av' : 'mal'}" style="position:absolute;left:14px;top:14px">${esc(x.disponibilidad)}</span><div class="over"><div class="serif">${esc(x.titulo)}</div><small>${esc(x.zona)} · ${eur(x.precio)}${x.operacion === 'alquiler' ? ' / mes' : ''}</small></div></div>
+    <div class="det-foto" style="background-image:${x.portadaMini ? `url('${x.portadaMini}')` : tono(x.id)}"><span class="chip ${x.disponibilidad === 'Disponible' ? 'ok' : x.disponibilidad === 'Reservado' ? 'av' : 'mal'}" style="position:absolute;left:14px;top:14px">${esc(x.disponibilidad)}</span><div class="over"><div class="serif">${esc(x.titulo)}</div><small>${esc(x.zona)} · ${eur(x.precio, x.moneda)}${x.operacion === 'alquiler' ? ' / mes' : ''}</small></div></div>
     <div><span class="eyebrow">Si este inmueble despega, ${x.asesor === S.user.uid ? 'ganas' : 'gana ' + esc(x.asesorNombre || 'el asesor')}</span>
-     <div class="serif" style="font-size:54px;line-height:1;color:var(--laton-osc);margin:8px 0 6px">${eur(comision(x))}</div>
+     <div class="serif" style="font-size:54px;line-height:1;color:var(--laton-osc);margin:8px 0 6px">${eur(comision(x), x.moneda)}</div>
      <p class="sub">${x.exclusiva ? 'Exclusiva' : 'Sin exclusiva'} · ${x.operacion === 'alquiler' ? '1 mes de renta' : x.pct + ' %'} · parte del asesor ${Math.round(reparto() * 100)} %</p>
      <div style="margin-top:16px">${pista(x.etapa, true)}</div>
+     <div class="acciones-ficha">${puedeEditar ? `<button class="btn prim mini" id="subirF">${I('foto')} Subir fotos</button>` : ''}${x.landing?.publicada ? `<a class="btn oro mini" href="${urlLanding(x)}" target="_blank" rel="noopener">${I('web')} Ver landing</a>` : puedeEditar ? `<button class="btn oro mini" id="publicarL">${I('web')} Publicar landing</button>` : ''}</div>
      <div class="mini-kpis">${[['Vistas', x.metricas?.vistas || 0], ['Interesados', ints.length], ['Visitas', x.metricas?.visitas || 0], ['Ofertas', x.metricas?.ofertas || 0]].map(k => `<div><b>${k[1].toLocaleString('es-ES')}</b><small>${k[0]}</small></div>`).join('')}</div></div>
    </div>
-   <nav class="pestanas" aria-label="Secciones del inmueble">${PESTANAS.map(p => `<a href="#/inmueble/${id}?t=${p[0]}" class="${tab === p[0] ? 'on' : ''}" ${tab === p[0] ? 'aria-current="page"' : ''}>${p[1]}${p[0] === 'tareas' && pendT ? `<b>${pendT}</b>` : p[0] === 'int' && ints.length ? `<b>${ints.length}</b>` : p[0] === 'videos' ? `<b>${faqHechas}/15</b>` : ''}</a>`).join('')}</nav>`;
+   <nav class="pestanas" aria-label="Secciones del inmueble">${PESTANAS.map(p => `<a href="#/inmueble/${id}?t=${p[0]}" class="${tab === p[0] ? 'on' : ''}" ${tab === p[0] ? 'aria-current="page"' : ''}>${p[1]}${p[0] === 'tareas' && pendT ? `<b>${pendT}</b>` : p[0] === 'int' && ints.length ? `<b>${ints.length}</b>` : p[0] === 'videos' ? `<b>${faqHechas}/15</b>` : p[0] === 'fotos' ? `<b>${(S.fotos[id] || []).length}</b>` : ''}</a>`).join('')}</nav>`;
   let c = '';
   if (tab === 'resumen') c = `<div class="rejilla dos-col"><div class="rejilla" style="align-content:start">
     <div class="tarjeta fase"><div class="fila entre"><div><span class="eyebrow">Etapa ${x.etapa + 1} de 5 · ${ETAPAS[x.etapa]}</span><h2 style="margin-top:4px">${QUE_ES[x.etapa]}</h2></div><span class="chip">${(x.pasos || []).filter(p => p.hecho).length}/${(x.pasos || []).length}</span></div>
@@ -461,10 +475,16 @@ VV.inmueble = (q, id) => {
      ${AL_PROP.filter((_, i) => i < 2 || !x.exclusiva).map(m => `<div class="plantilla-p"><b>${m[0]}</b><p>${esc(rellenar(m[1], x))}</p><a class="btn prim mini" href="${waLink(rellenar(m[1], x), priv.telefono)}" target="_blank" rel="noopener">${I('wa')} Abrir en WhatsApp</a></div>`).join('')}</div>` : ''}
    </div><div class="rejilla" style="align-content:start">
     <div class="tarjeta"><h2>Estrategia de venta</h2>${ESTRATEGIA.map(e => `<div class="estr">${I(e[0])}<div style="flex:1"><b>${e[1]}</b><small>${e[2]}</small><a class="enlace" href="#/inmueble/${id}?t=${e[4]}">${e[3]} →</a></div></div>`).join('')}</div></div></div>`;
-  if (tab === 'dif') { const on = x.etapa >= 2; c = `<div class="rejilla dos-col"><div class="rejilla" style="align-content:start">
-    <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('web')}<h2>Landing del inmueble</h2></div><span class="chip ${on ? 'ok' : ''}">${on ? 'Lista' : 'Pendiente de fotos'}</span></div><p class="sub">Fotos, video, recorrido, formulario de visitas y botón de oferta, con tu marca y sin la dirección exacta.</p></div>
-    <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('cubo')}<h2>Recorrido virtual</h2></div><span class="chip ${on ? 'ok' : ''}">${on ? 'Listo' : 'Faltan fotos 360°'}</span></div><p class="sub">Se genera con 1 foto 360° por ambiente, o con 6 fotos normales girando desde el centro.</p><a class="btn sec mini" href="/inmobiliaria/demo/tour/" target="_blank" rel="noopener">Ver un ejemplo</a></div>
-    <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('mail')}<h2>Email marketing</h2></div><span class="chip oro">Complemento</span></div><p class="sub">Se conecta con tu plataforma de email para enviar el inmueble a los compradores de tu base.</p></div>
+  if (tab === 'fotos') { const fts = S.fotos[id] || []; c = `<div class="rejilla dos-col"><div class="tarjeta"><div class="fila entre" style="flex-wrap:wrap;gap:10px"><div><h2>Fotos del inmueble</h2><small class="tenue">${fts.length ? `${fts.length} fotos · la primera es la portada` : 'Sube 6 a 10 fotos. Con eso montamos la landing.'}</small></div>${puedeEditar ? `<button class="btn prim mini" id="subirF2">${I('subir')} Subir fotos</button>` : ''}</div>
+    ${fts.length ? `<div class="galeria">${fts.map((f, i) => `<figure><img src="${f.src}" alt="Foto ${i + 1}" loading="lazy">${i === 0 ? '<span class="chip oro">Portada</span>' : ''}${f.qc && !f.qc.ok ? `<span class="chip av" title="${esc(f.qc.nota)}">Revisar</span>` : ''}${puedeEditar ? `<button class="quitar" data-quitar="${f.id}" aria-label="Quitar foto ${i + 1}">×</button>` : ''}</figure>`).join('')}</div>` : `<button class="subir" id="subirF3" style="width:100%;margin-top:14px;cursor:pointer">${I('foto')}<h3 style="margin-top:8px">Elegir fotos</h3><small class="tenue">Desde la galería o la cámara del móvil</small></button>`}</div>
+   <div class="tarjeta como"><h2>Cómo hacer las fotos</h2><ol class="flujo"><li><b>Móvil en 0,5× y horizontal</b><span>Desde la esquina o el centro de cada ambiente, a la altura del pecho.</span></li><li><b>Luz natural</b><span>Cortinas abiertas y luces encendidas. Nunca contra la ventana.</span></li><li><b>Orden</b><span>Fachada o vista, salón, cocina, dormitorios, baños y extras.</span></li><li><b>Control automático</b><span>Revisamos resolución, luz y nitidez de cada foto y te avisamos si hay que repetir alguna.</span></li></ol></div></div>`; }
+  if (tab === 'dif') { const L = x.landing || {}; const fts = (S.fotos[id] || []).length; c = `<div class="rejilla dos-col"><div class="rejilla" style="align-content:start">
+    <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('web')}<h2>Landing del inmueble</h2></div><span class="chip ${L.publicada ? 'ok' : ''}">${L.publicada ? 'Publicada' : 'Sin publicar'}</span></div>
+     <p class="sub">Fotos, precio, datos clave, tu WhatsApp y un formulario de visita y oferta. Cada persona que lo rellena entra sola en «Interesados» y te avisa en «Hoy». Nunca muestra la dirección exacta ni los datos del propietario.</p>
+     ${L.publicada ? `<div class="enlace-landing"><code>${esc(urlLanding(x))}</code></div><div class="fila" style="gap:8px;flex-wrap:wrap"><a class="btn prim mini" href="${urlLanding(x)}" target="_blank" rel="noopener">Abrir landing</a><a class="btn sec mini" href="${waLink(`Te comparto este inmueble: ${x.titulo} en ${x.zona} · ${eur(x.precio, x.moneda)}\n${urlLanding(x)}`)}" target="_blank" rel="noopener">${I('wa')} Compartir</a><button class="btn sec mini" id="copiarL">Copiar enlace</button>${puedeEditar ? `<button class="btn sec mini" id="actualizarL">Actualizar</button><button class="btn sec mini" id="despublicarL">Despublicar</button>` : ''}</div>`
+      : puedeEditar ? (fts ? `<button class="btn oro" id="publicarL2">${I('web')} Publicar landing</button>` : `<p class="tenue" style="font-size:13.5px">Primero sube las fotos.</p><button class="btn prim mini" id="subirF4">${I('subir')} Subir fotos</button>`) : ''}</div>
+    <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('cubo')}<h2>Recorrido virtual</h2></div><span class="chip">Pendiente</span></div><p class="sub">Se genera con 1 foto 360° por ambiente (Blaze + proceso en servidor). Mientras tanto puedes enseñar el ejemplo.</p><a class="btn sec mini" href="/inmobiliaria/demo/tour/" target="_blank" rel="noopener">Ver un ejemplo</a></div>
+    <div class="tarjeta canal"><div class="fila entre"><div class="fila">${I('mail')}<h2>Email marketing</h2></div><span class="chip oro">Complemento</span></div><p class="sub">Se conecta con tu plataforma de email para enviar el inmueble a los compradores de tu base. Pendiente de integrar.</p></div>
    </div><div class="rejilla" style="align-content:start"><div class="tarjeta como"><h2>Cómo se genera todo</h2>${pasosGeneracion()}</div></div></div>`; }
   return `<div class="vista">${cab}<div class="seccion">${c}</div></div>`;
 };
@@ -480,6 +500,11 @@ VV.inmueble.activar = (q, id) => {
   document.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => hojaSeguimiento(x, (S.interesados[id] || [])[+b.dataset.seg]));
   const ni = $('#nuevoInt'); if (ni) ni.onclick = () => hojaInteresado(x);
   const ep = $('#editProp'); if (ep) ep.onclick = () => hojaPropietario(x);
+  ['#subirF', '#subirF2', '#subirF3', '#subirF4'].forEach(sel => { const b = $(sel); if (b) b.onclick = () => hojaFotos(x); });
+  ['#publicarL', '#publicarL2', '#actualizarL'].forEach(sel => { const b = $(sel); if (b) b.onclick = () => hojaPublicar(x); });
+  const dl = $('#despublicarL'); if (dl) dl.onclick = async () => { await despublicar(x); aviso('Landing despublicada'); };
+  const cl = $('#copiarL'); if (cl) cl.onclick = () => navigator.clipboard?.writeText(urlLanding(x)).then(() => aviso('Enlace copiado'), () => aviso(urlLanding(x)));
+  document.querySelectorAll('[data-quitar]').forEach(b => b.onclick = async () => { await fs.deleteDoc(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'fotos', b.dataset.quitar)); aviso('Foto quitada'); });
   const br = $('#borrar'); if (br) br.onclick = () => hoja(`<span class="eyebrow">Eliminar</span><h2 class="serif">¿Eliminar «${esc(x.titulo)}»?</h2><p class="sub">Se borra de tu cartera. Esta acción no se puede deshacer.</p><div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn prim" id="ok" style="background:var(--arcilla)">Eliminar</button></div>`, h => h.querySelector('#ok').onclick = async () => { await fs.deleteDoc(refInm(id)); cerrarHoja(); location.hash = '#/inmuebles'; aviso('Inmueble eliminado'); });
 };
 
@@ -564,7 +589,6 @@ function hojaInteresado(x) {
     const ref = fs.doc(fs.collection(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'interesados'));
     const bt = fs.writeBatch(db);
     bt.set(ref, { nombre, telefono: h.querySelector('#iTel').value.trim(), origen: h.querySelector('#iOri').value, nota: h.querySelector('#iNota').value.trim(), estado: 'Nuevo', creado: fs.serverTimestamp() });
-    bt.update(refInm(x.id), { 'metricas.interesados': fs.increment(1), nuevos: fs.increment(1), ultimoNuevo: nombre });
     await bt.commit(); cerrarHoja(); aviso('Interesado guardado. Respóndele ahora.'); });
 }
 function hojaSeguimiento(x, d) {
@@ -577,7 +601,6 @@ function hojaSeguimiento(x, d) {
   h => { const pl = h.querySelector('#pl'), tx = h.querySelector('#txt'), wa = h.querySelector('#wa'), est = h.querySelector('#est');
     const set = () => { tx.value = rellenar(SEGUIMIENTO[+pl.value][1], x, d.nombre.split(' ')[0]); wa.href = waLink(tx.value, d.telefono); }; set(); pl.onchange = set; tx.oninput = () => wa.href = waLink(tx.value, d.telefono);
     const guardarEstado = async nuevo => { if (nuevo === d.estado) return; const bt = fs.writeBatch(db); bt.update(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'interesados', d.id), { estado: nuevo, ultimo: fs.serverTimestamp() });
-      if (d.estado === 'Nuevo') bt.update(refInm(x.id), { nuevos: fs.increment(-1) });
       if (nuevo === 'Visita hecha') bt.update(refInm(x.id), { 'metricas.visitas': fs.increment(1) });
       if (nuevo === 'Oferta') bt.update(refInm(x.id), { 'metricas.ofertas': fs.increment(1) });
       await bt.commit(); };
@@ -601,7 +624,7 @@ function hojaCrear() {
   h => { h.querySelector('#mcV').onclick = () => { cerrarHoja(); hojaSubirVideo((misInm()[0] || {}).id); }; });
 }
 
-let nuevo = { ex: true, pct: 5, precio: '', op: 'venta', paso: 1, email: '', titulo: '', zona: '', m2: '', hab: '', banos: '', propNombre: '', propTel: '', direccion: '' };
+let nuevo = { moneda: leerLocal('moneda', 'USD'), ex: true, pct: 5, precio: '', op: 'venta', paso: 1, email: '', titulo: '', zona: '', m2: '', hab: '', banos: '', propNombre: '', propTel: '', direccion: '' };
 VV.nuevo = () => {
   const g = nuevo.precio ? (nuevo.op === 'alquiler' ? +nuevo.precio * reparto() : +nuevo.precio * nuevo.pct / 100 * reparto()) : 0;
   return `<div class="vista">
@@ -612,14 +635,15 @@ VV.nuevo = () => {
    <div class="rejilla dos-col"><div class="tarjeta">
     ${nuevo.paso === 1 ? `<h2>Contrato de servicio</h2>
     <div class="opciones" role="radiogroup" aria-label="Tipo de contrato">${[[true, 5], [true, 6], [false, 5], [false, 6]].map(o => `<button class="opcion ${nuevo.ex === o[0] && nuevo.pct === o[1] ? 'on' : ''}" role="radio" aria-checked="${nuevo.ex === o[0] && nuevo.pct === o[1]}" data-ex="${o[0]}" data-pct="${o[1]}"><span class="pct">${o[1]} %</span><b>${o[0] ? 'Exclusiva' : 'Sin exclusiva'}</b><small>${o[0] ? '180 días · comisión blindada' : '90 días · compites con otros'}</small></button>`).join('')}</div>
-    <label class="campo"><span>Operación</span><select id="op"><option value="venta" ${nuevo.op === 'venta' ? 'selected' : ''}>Venta</option><option value="alquiler" ${nuevo.op === 'alquiler' ? 'selected' : ''}>Alquiler</option></select></label>
-    <label class="campo"><span>Precio ${nuevo.op === 'alquiler' ? 'mensual ' : ''}(€)</span><input id="precio" inputmode="numeric" autocomplete="off" placeholder="Ej.: 350.000" value="${nuevo.precio ? Number(nuevo.precio).toLocaleString('es-ES') : ''}"></label>
+    <div class="rejilla" style="grid-template-columns:1fr 1fr;gap:10px"><label class="campo"><span>Moneda</span><select id="moneda"><option value="USD" ${nuevo.moneda === 'USD' ? 'selected' : ''}>Dólares (US$)</option><option value="EUR" ${nuevo.moneda === 'EUR' ? 'selected' : ''}>Euros (€)</option></select></label>
+    <label class="campo"><span>Operación</span><select id="op"><option value="venta" ${nuevo.op === 'venta' ? 'selected' : ''}>Venta</option><option value="alquiler" ${nuevo.op === 'alquiler' ? 'selected' : ''}>Alquiler</option></select></label></div>
+    <label class="campo"><span>Precio ${nuevo.op === 'alquiler' ? 'mensual ' : ''}(${nuevo.moneda === 'USD' ? 'US$' : '€'})</span><input id="precio" inputmode="numeric" autocomplete="off" placeholder="Ej.: 350.000" value="${nuevo.precio ? Number(nuevo.precio).toLocaleString('es-ES') : ''}"></label>
     <label class="campo"><span>Nombre del propietario</span><input id="propNombre" autocomplete="off" value="${esc(nuevo.propNombre)}"></label>
     <label class="campo"><span>Correo del propietario</span><input id="email" type="email" autocomplete="off" placeholder="propietario@correo.com" value="${esc(nuevo.email)}"></label>
     <label class="campo"><span>Teléfono del propietario (opcional)</span><input id="propTel" type="tel" autocomplete="off" value="${esc(nuevo.propTel)}"></label>`
     : `<h2>Datos básicos</h2>
-    <label class="campo"><span>Título del anuncio</span><input id="titulo" placeholder="Ej.: Ático con terraza" autocomplete="off" value="${esc(nuevo.titulo)}"></label>
-    <label class="campo"><span>Zona (pública)</span><input id="zona" placeholder="Ej.: Chamberí, Madrid" autocomplete="off" value="${esc(nuevo.zona)}"></label>
+    <label class="campo"><span>Título del anuncio</span><input id="titulo" placeholder="Ej.: Apartamento con vista al Ávila" autocomplete="off" value="${esc(nuevo.titulo)}"></label>
+    <label class="campo"><span>Zona (pública)</span><input id="zona" placeholder="Ej.: Altamira, Caracas" autocomplete="off" value="${esc(nuevo.zona)}"></label>
     <label class="campo"><span>Dirección exacta (privada)</span><input id="direccion" placeholder="Calle, número, piso" autocomplete="off" value="${esc(nuevo.direccion)}"></label>
     <div class="rejilla" style="grid-template-columns:1fr 1fr 1fr;gap:10px"><label class="campo"><span>m²</span><input id="m2" inputmode="numeric" value="${esc(nuevo.m2)}"></label><label class="campo"><span>Habitaciones</span><input id="hab" inputmode="numeric" value="${esc(nuevo.hab)}"></label><label class="campo"><span>Baños</span><input id="banos" inputmode="numeric" value="${esc(nuevo.banos)}"></label></div>`}
     ${nuevo.err ? `<p class="error" role="alert">${esc(nuevo.err)}</p>` : ''}
@@ -627,7 +651,7 @@ VV.nuevo = () => {
     ${nuevo.paso > 1 ? `<button class="btn sec" style="width:100%;margin-top:10px" id="atras">${I('atras')} Volver</button>` : ''}
    </div>
    <div class="ganancia-viva" aria-live="polite"><span class="eyebrow" style="color:var(--champan)">Tu comisión estimada</span>
-    <div class="n">${g ? eur(g) : '—'}</div><p>${g ? `${nuevo.ex ? 'Exclusiva' : 'Sin exclusiva'} · ${nuevo.op === 'alquiler' ? '1 mes' : nuevo.pct + ' %'} · tu parte del ${Math.round(reparto() * 100)} %` : 'Escribe el precio y la verás crecer.'}</p>
+    <div class="n">${g ? eur(g, nuevo.moneda) : '—'}</div><p>${g ? `${nuevo.ex ? 'Exclusiva' : 'Sin exclusiva'} · ${nuevo.op === 'alquiler' ? '1 mes' : nuevo.pct + ' %'} · tu parte del ${Math.round(reparto() * 100)} %` : 'Escribe el precio y la verás crecer.'}</p>
     <ul class="entrega"><li>${I('doc')} Contrato con tu comisión</li><li>${I('video')} Plan de 15 videos con guion</li><li>${I('cubo')} Recorrido 3D</li><li>${I('web')} Landing con ofertas y visitas</li><li>${I('chat')} Seguimiento por WhatsApp</li></ul></div>
    </div></div>`;
 };
@@ -635,9 +659,10 @@ VV.nuevo.activar = () => {
   const lee = () => ['titulo', 'zona', 'direccion', 'm2', 'hab', 'banos', 'email', 'propNombre', 'propTel'].forEach(k => { const e = $('#' + k); if (e) nuevo[k] = e.value.trim(); });
   document.querySelectorAll('.opcion[data-pct]').forEach(b => b.onclick = () => { lee(); nuevo.ex = b.dataset.ex === 'true'; nuevo.pct = +b.dataset.pct; render(); });
   const p = $('#precio'); if (p) p.oninput = () => { nuevo.precio = p.value.replace(/\D/g, '').slice(0, 9); nuevo.err = '';
-    const g = nuevo.precio ? (nuevo.op === 'alquiler' ? +nuevo.precio * reparto() : +nuevo.precio * nuevo.pct / 100 * reparto()) : 0; $('.ganancia-viva .n').textContent = g ? eur(g) : '—'; };
+    const g = nuevo.precio ? (nuevo.op === 'alquiler' ? +nuevo.precio * reparto() : +nuevo.precio * nuevo.pct / 100 * reparto()) : 0; $('.ganancia-viva .n').textContent = g ? eur(g, nuevo.moneda) : '—'; };
   if (p) p.onblur = () => { if (nuevo.precio) p.value = Number(nuevo.precio).toLocaleString('es-ES'); };
   const o = $('#op'); if (o) o.onchange = () => { lee(); nuevo.op = o.value; render(); };
+  const mo = $('#moneda'); if (mo) mo.onchange = () => { lee(); nuevo.moneda = mo.value; guardarLocal('moneda', mo.value); render(); };
   const at = $('#atras'); if (at) at.onclick = () => { lee(); nuevo.paso = 1; nuevo.err = ''; render(); };
   $('#sig').onclick = async () => {
     lee(); nuevo.err = '';
@@ -650,7 +675,7 @@ VV.nuevo.activar = () => {
     if (nuevo.titulo.length < 3) { nuevo.err = 'Escribe un título para el anuncio.'; return render(); }
     if (nuevo.zona.length < 2) { nuevo.err = 'Escribe la zona.'; return render(); }
     $('#sig').disabled = true;
-    try { const id = await crearInmueble(nuevo); nuevo = { ex: true, pct: 5, precio: '', op: 'venta', paso: 1, email: '', titulo: '', zona: '', m2: '', hab: '', banos: '', propNombre: '', propTel: '', direccion: '' }; aviso('Inmueble creado. Siguiente: la firma del contrato.'); location.hash = '#/inmueble/' + id; }
+    try { const id = await crearInmueble(nuevo); nuevo = { moneda: leerLocal('moneda', 'USD'), ex: true, pct: 5, precio: '', op: 'venta', paso: 1, email: '', titulo: '', zona: '', m2: '', hab: '', banos: '', propNombre: '', propTel: '', direccion: '' }; aviso('Inmueble creado. Siguiente: la firma del contrato.'); location.hash = '#/inmueble/' + id; }
     catch (e) { console.error(e); nuevo.err = 'No se pudo crear. Revisa tu conexión e inténtalo de nuevo.'; render(); }
   };
 };
@@ -687,17 +712,17 @@ VV.escuela = () => `<div class="vista"><div class="eyebrow">Escuela Despegue</di
 VV.equipo = () => {
   if (!(esAdmin() && S.inmo?.tipo === 'agencia')) return `<div class="vista"><div class="eyebrow">Equipo</div><h1 class="saludo">Trabajas <em>por tu cuenta.</em></h1>
    <p class="sub">La Torre de control (ver a todo el equipo, quién está atascado y quién lleva ritmo) es del plan Agencia.</p><a class="btn prim seccion" href="/inmobiliaria/#planes">Ver el plan Agencia</a></div>`;
-  const porAsesor = S.miembros.map(m => { const xs = S.inm.filter(x => x.asesor === m.id); return { ...m, n: xs.length, juego: xs.reduce((a, x) => a + comision(x), 0), atasc: xs.filter(x => diasDesde(x.etapaDesde) > 7).length, nuevos: xs.reduce((a, x) => a + (x.nuevos || 0), 0) }; });
+  const porAsesor = S.miembros.map(m => { const xs = S.inm.filter(x => x.asesor === m.id); return { ...m, n: xs.length, juego: xs.reduce((a, x) => a + comision(x), 0), juegoTxt: total(xs, comision), atasc: xs.filter(x => diasDesde(x.etapaDesde) > 7).length, nuevos: xs.reduce((a, x) => a + nuevosDe(x.id).length, 0) }; });
   const et = ETAPAS.map((_, i) => S.inm.filter(x => x.etapa === i).length), sum = Math.max(1, et.reduce((a, b) => a + b, 0)), col = ['#C9BFAE', '#A68B5B', '#2A4078', '#0E1838', '#2F7D5B'];
   const atascados = S.inm.filter(x => diasDesde(x.etapaDesde) > 7).sort((a, b) => diasDesde(b.etapaDesde) - diasDesde(a.etapaDesde)).slice(0, 5);
   return `<div class="vista"><div class="eyebrow">Torre de control · ${esc(S.inmo.nombre)}</div>
-   <h1 class="saludo">${eur(S.inm.reduce((a, x) => a + comision(x), 0))} <em class="oro">en juego.</em></h1>
+   <h1 class="saludo">${total(S.inm, comision)} <em class="oro">en juego.</em></h1>
    <p class="sub">Lo que importa del equipo, sin informes que nadie lee.</p>
-   <div class="kpis seccion">${[['Inmuebles', S.inm.length, 'en la cartera'], ['Exclusivas', S.inm.length ? Math.round(S.inm.filter(x => x.exclusiva).length / S.inm.length * 100) + ' %' : '—', 'de la cartera'], ['Sin responder', S.inm.reduce((a, x) => a + (x.nuevos || 0), 0), 'interesados nuevos'], ['Atascados', atascados.length, 'más de 7 días']].map(k => `<div class="tarjeta"><span class="eyebrow">${k[0]}</span><div class="n">${k[1]}</div><small>${k[2]}</small></div>`).join('')}</div>
+   <div class="kpis seccion">${[['Inmuebles', S.inm.length, 'en la cartera'], ['Exclusivas', S.inm.length ? Math.round(S.inm.filter(x => x.exclusiva).length / S.inm.length * 100) + ' %' : '—', 'de la cartera'], ['Sin responder', S.inm.reduce((a, x) => a + nuevosDe(x.id).length, 0), 'interesados nuevos'], ['Atascados', atascados.length, 'más de 7 días']].map(k => `<div class="tarjeta"><span class="eyebrow">${k[0]}</span><div class="n">${k[1]}</div><small>${k[2]}</small></div>`).join('')}</div>
    <div class="tarjeta seccion"><h2>Dónde está cada inmueble</h2><div class="reparto">${et.map((n, i) => n ? `<div style="width:${n / sum * 100}%;background:${col[i]}">${n}</div>` : '').join('') || '<div style="width:100%;background:var(--arena);color:var(--gris)">Sin inmuebles</div>'}</div>
     <div class="leyenda">${ETAPAS.map((n, i) => `<span><i style="background:${col[i]}"></i>${n}</span>`).join('')}</div></div>
    <div class="rejilla dos-col seccion"><div class="tarjeta"><h2 style="margin-bottom:12px">Equipo</h2><div class="scroll-x"><table class="equipo"><thead><tr><th>Persona</th><th>En juego</th><th class="opc">Inmuebles</th><th>Sin responder</th></tr></thead>
-    <tbody>${porAsesor.sort((a, b) => b.juego - a.juego).map(a => `<tr><td><div class="fila"><span class="avatar">${esc((a.nombre || '?').split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div><b>${esc(a.nombre)}</b><br><small class="tenue">${a.rol === 'admin' ? 'Dirección' : 'Asesor'}</small></div></div></td><td class="num">${eur(a.juego)}</td><td class="num opc">${a.n}</td><td><span class="chip ${a.nuevos ? 'mal' : 'ok'}">${a.nuevos}</span></td></tr>`).join('')}</tbody></table></div>
+    <tbody>${porAsesor.sort((a, b) => b.juego - a.juego).map(a => `<tr><td><div class="fila"><span class="avatar">${esc((a.nombre || '?').split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div><b>${esc(a.nombre)}</b><br><small class="tenue">${a.rol === 'admin' ? 'Dirección' : 'Asesor'}</small></div></div></td><td class="num">${a.juegoTxt}</td><td class="num opc">${a.n}</td><td><span class="chip ${a.nuevos ? 'mal' : 'ok'}">${a.nuevos}</span></td></tr>`).join('')}</tbody></table></div>
     <p class="tenue" style="font-size:13px;margin-top:12px">Invitar asesores: lo activamos en el siguiente bloque.</p></div>
     <div class="tarjeta"><h2>Necesitan un empujón</h2><small class="tenue">Más de 7 días en la misma etapa.</small>
      <ul class="cola" style="margin-top:8px">${atascados.map(x => `<li><span class="num" style="border-color:var(--arcilla);color:var(--arcilla)">${I('alerta')}</span><div class="tx"><b><a href="#/inmueble/${x.id}" style="text-decoration:none">${esc(x.titulo)}</a></b><small>${esc(x.asesorNombre || '')} · ${ETAPAS[x.etapa]}</small></div><span class="chip mal">${diasDesde(x.etapaDesde)} días</span></li>`).join('') || '<li><div class="tx"><b>Nada atascado.</b><small>Buen ritmo.</small></div></li>'}</ul></div></div></div>`;
@@ -706,9 +731,125 @@ VV.equipo = () => {
 VV.cuenta = () => `<div class="vista"><div class="eyebrow">Tu cuenta</div><h1 class="saludo">${esc(S.perfil?.nombre || '')}</h1>
   <p class="sub">${esc(S.user?.email || '')} · ${esc(S.inmo?.nombre || '')} · ${esAdmin() ? 'Dirección' : 'Asesor'}</p>
   <div class="rejilla dos-col seccion"><div class="tarjeta"><h2>Plan</h2><p class="sub" style="margin-top:6px">${S.inmo?.plan === 'prueba' ? 'Prueba gratis de 14 días.' : 'Plan ' + esc(S.inmo?.plan)}</p><a class="btn prim" style="margin-top:12px" href="/inmobiliaria/#planes">Ver planes</a></div>
+  <div class="tarjeta"><h2>Tu WhatsApp</h2><p class="sub" style="margin-top:6px">Aparece en tus landings para que los interesados te escriban.</p><div class="fila" style="gap:8px;margin-top:10px"><input id="telC" type="tel" value="${esc(S.perfil?.telefono || '')}" placeholder="+58 412 000 0000" style="flex:1;padding:10px 12px;border:1px solid var(--arena-2);border-radius:10px"><button class="btn prim mini" id="guardarTel">Guardar</button></div></div>
   <div class="tarjeta"><h2>Sesión</h2><p class="sub" style="margin-top:6px">Cierra la sesión en este dispositivo.</p><button class="btn sec" style="margin-top:12px" id="salirC">${I('salir')} Cerrar sesión</button></div></div>
   <div class="rejilla dos-col seccion"><a class="tarjeta" href="#/escuela" style="text-decoration:none"><h2>${I('escuela')} Escuela</h2><p class="sub">Lecciones de 60 segundos.</p></a><a class="tarjeta" href="#/equipo" style="text-decoration:none"><h2>${I('torre')} Equipo</h2><p class="sub">Tu equipo y la Torre de control.</p></a></div></div>`;
-VV.cuenta.activar = () => { $('#salirC').onclick = () => fa.signOut(auth); };
+VV.cuenta.activar = () => { $('#salirC').onclick = () => fa.signOut(auth); $('#guardarTel').onclick = async () => { const t = $('#telC').value.trim(); await fs.updateDoc(fs.doc(db, 'usuarios', S.user.uid), { telefono: t }); S.perfil.telefono = t; aviso('WhatsApp guardado'); }; };
+
+/* ============ Fotos: compresión y control de calidad en el móvil ============ */
+/* Mientras el proyecto esté en el plan gratuito (sin Storage), cada foto se guarda comprimida (WebP, ~1280 px)
+   dentro de Firestore. Con Blaze activo se subirá a Storage y aquí solo cambiará el campo «src». */
+async function prepararFoto(archivo) {
+  const bmp = await createImageBitmap(archivo);
+  const lado = (max, w, h) => { const k = Math.min(1, max / Math.max(w, h)); return [Math.round(w * k), Math.round(h * k)]; };
+  const pintar = (max) => { const [w, h] = lado(max, bmp.width, bmp.height); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(bmp, 0, 0, w, h); return c; };
+  // Control de calidad: resolución, luz media y nitidez (varianza del laplaciano sobre una copia pequeña).
+  const pq = pintar(320), g = pq.getContext('2d').getImageData(0, 0, pq.width, pq.height).data, W = pq.width, H = pq.height;
+  const gris = new Float32Array(W * H); let suma = 0;
+  for (let i = 0; i < W * H; i++) { const v = 0.299 * g[i * 4] + 0.587 * g[i * 4 + 1] + 0.114 * g[i * 4 + 2]; gris[i] = v; suma += v; }
+  const media = suma / (W * H); let lap = 0, n = 0;
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; const l = 4 * gris[i] - gris[i - 1] - gris[i + 1] - gris[i - W] - gris[i + W]; lap += l * l; n++; }
+  const nitidez = lap / n, notas = [];
+  if (Math.max(bmp.width, bmp.height) < 1000) notas.push('resolución baja');
+  if (media < 60) notas.push('muy oscura'); else if (media > 225) notas.push('sobreexpuesta');
+  if (nitidez < 40) notas.push('poco nítida');
+  const aBlob = (c, q) => new Promise(r => c.toBlob(r, 'image/webp', q));
+  const aURL = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+  let c = pintar(1280), b = await aBlob(c, 0.78);
+  if (b.size > 600000) { c = pintar(1024); b = await aBlob(c, 0.7); }
+  const mini = await aURL(await aBlob(pintar(480), 0.7));
+  return { src: await aURL(b), mini, ancho: c.width, alto: c.height, qc: { ok: !notas.length, nota: notas.join(', '), luz: Math.round(media), nitidez: Math.round(nitidez) } };
+}
+function hojaFotos(x) {
+  hoja(`<span class="eyebrow">${esc(x.titulo)}</span><h2 class="serif">Subir fotos</h2>
+   <p class="sub" style="font-size:14px">Elige 6 a 10 fotos. Revisamos cada una (resolución, luz y nitidez) antes de guardarla.</p>
+   <label class="subir" style="display:block;cursor:pointer">${I('foto')}<h3 style="margin-top:8px" id="nomF">Elegir fotos</h3><small class="tenue">JPG, PNG, HEIC o WebP · desde la galería o la cámara</small><input type="file" accept="image/*" multiple id="fileF" hidden></label>
+   <div id="resF"></div>
+   <div class="acc"><button class="btn sec" data-cerrar>Cerrar</button><button class="btn prim" id="okF" disabled>Guardar fotos</button></div>`,
+  h => { const inp = h.querySelector('#fileF'), ok = h.querySelector('#okF'), res = h.querySelector('#resF'); let listas = [];
+    inp.onchange = async () => {
+      const arch = [...inp.files].filter(f => f.type.startsWith('image/')).slice(0, 15);
+      if (!arch.length) return;
+      h.querySelector('#nomF').textContent = `Procesando ${arch.length} fotos…`; ok.disabled = true;
+      listas = [];
+      for (const a of arch) { try { listas.push(await prepararFoto(a)); } catch (e) { console.error(e); } }
+      const malas = listas.filter(f => !f.qc.ok);
+      res.innerHTML = `<div class="miniaturas">${listas.map(f => `<div style="background-image:url('${f.mini}');background-size:cover;background-position:center">${f.qc.ok ? `<span>${I('check')}</span>` : `<span style="background:var(--ambar)">!</span>`}</div>`).join('')}</div>
+        <div class="qc" style="${malas.length ? 'color:var(--ambar)' : ''}">${I(malas.length ? 'alerta' : 'check')} ${listas.length - malas.length} de ${listas.length} superan el control de calidad${malas.length ? ': ' + [...new Set(malas.map(m => m.qc.nota))].join('; ') + '. Puedes guardarlas igual o repetirlas.' : '.'}</div>`;
+      h.querySelector('#nomF').textContent = `${listas.length} fotos listas`; ok.disabled = !listas.length;
+    };
+    ok.onclick = async () => { ok.disabled = true; ok.textContent = 'Guardando…';
+      try { await guardarFotos(x, listas); cerrarHoja(); aviso(`${listas.length} fotos guardadas. Ya puedes publicar la landing.`); }
+      catch (e) { console.error(e); ok.disabled = false; ok.textContent = 'Guardar fotos'; aviso('No se pudieron guardar las fotos'); } };
+  });
+}
+async function guardarFotos(x, listas) {
+  const ya = (S.fotos[x.id] || []).length;
+  for (let i = 0; i < listas.length; i += 4) {   // lotes pequeños: cada foto pesa hasta ~0,8 MB
+    const bt = fs.writeBatch(db);
+    listas.slice(i, i + 4).forEach((f, k) => bt.set(fs.doc(fs.collection(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'fotos')), { src: f.src, ancho: f.ancho, alto: f.alto, qc: f.qc, orden: ya + i + k, creado: fs.serverTimestamp() }));
+    await bt.commit();
+  }
+  const cambios = { actualizado: fs.serverTimestamp() };
+  if (!ya && listas[0]) cambios.portadaMini = listas[0].mini;
+  await fs.updateDoc(refInm(x.id), cambios);
+  if (ya + listas.length >= 3) await marcarPaso({ ...x, ...inmDe(x.id) }, 'Fotos del inmueble subidas').catch(() => {});
+}
+
+/* ============ Landing pública ============ */
+const urlLanding = x => `${location.origin}${location.hostname === 'inmobiliaria.despegue.io' ? '' : '/inmobiliaria'}/l/${x.landing?.slug || ''}`;
+const slugDe = t => (t || 'inmueble').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + Math.random().toString(36).slice(2, 6);
+function descripcionDe(x, destacados) {
+  const tipo = /apartamento|piso|ático|atico|dúplex|duplex|casa|chalet|estudio|local|oficina|terreno|quinta|townhouse|penthouse/i.exec(x.titulo || '')?.[0] || 'Inmueble';
+  const partes = [`${tipo.charAt(0).toUpperCase() + tipo.slice(1)} en ${x.operacion === 'alquiler' ? 'alquiler' : 'venta'} en ${x.zona}`];
+  const datos = [x.m2 && `${x.m2} m²`, x.hab && `${x.hab} ${x.hab == 1 ? 'habitación' : 'habitaciones'}`, x.banos && `${x.banos} ${x.banos == 1 ? 'baño' : 'baños'}`].filter(Boolean);
+  if (datos.length) partes.push(`con ${datos.join(', ')}`);
+  let d = partes.join(' ') + '.';
+  if (destacados.length) d += ` Lo que lo hace especial: ${destacados.join(', ').toLowerCase()}.`;
+  d += ' Pide tu visita o haz tu oferta desde esta página y te respondo personalmente.';
+  return d;
+}
+function hojaPublicar(x) {
+  const L = x.landing || {};
+  hoja(`<span class="eyebrow">${L.publicada ? 'Actualizar' : 'Publicar'} landing</span><h2 class="serif">${esc(x.titulo)}</h2>
+   <label class="campo"><span>Lo mejor del inmueble (separado por comas)</span><input id="dest" value="${esc((L.destacados || []).join(', '))}" placeholder="Ej.: vista al Ávila, terraza, pozo de agua, planta eléctrica" autocomplete="off"></label>
+   <label class="campo"><span>Tu WhatsApp para los interesados</span><input id="telA" type="tel" value="${esc(S.perfil?.telefono || '')}" placeholder="+58 412 000 0000" autocomplete="tel"></label>
+   <p class="tenue" style="font-size:13px">La descripción se redacta sola con los datos del inmueble y lo que escribas arriba. No se publican la dirección exacta ni los datos del propietario.</p>
+   <p class="error" id="errP" role="alert"></p>
+   <div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn oro" id="okP">${I('web')} ${L.publicada ? 'Actualizar' : 'Publicar'}</button></div>`,
+  h => h.querySelector('#okP').onclick = async () => {
+    const fts = S.fotos[x.id] || []; if (!fts.length) { h.querySelector('#errP').textContent = 'Sube al menos una foto.'; return; }
+    const b = h.querySelector('#okP'); b.disabled = true; b.textContent = 'Publicando…';
+    const tel = h.querySelector('#telA').value.trim();
+    try {
+      if (tel !== (S.perfil?.telefono || '')) { await fs.updateDoc(fs.doc(db, 'usuarios', S.user.uid), { telefono: tel }); S.perfil.telefono = tel; }
+      await publicar(x, h.querySelector('#dest').value.split(',').map(t => t.trim()).filter(Boolean), tel);
+      cerrarHoja(); aviso('Landing publicada. Compártela y los interesados llegarán solos.');
+    } catch (e) { console.error(e); b.disabled = false; b.textContent = 'Publicar'; h.querySelector('#errP').textContent = 'No se pudo publicar. Inténtalo de nuevo.'; }
+  });
+}
+async function publicar(x, destacados, tel) {
+  const slug = x.landing?.slug || slugDe(x.titulo);
+  const fts = S.fotos[x.id] || [];
+  const pub = {
+    tid: S.tid, iid: x.id, asesor: x.asesor, asesorNombre: x.asesorNombre || S.perfil?.nombre || '', asesorTel: tel || '', agencia: S.inmo?.nombre || '',
+    titulo: x.titulo, zona: x.zona, precio: x.precio, moneda: x.moneda || 'USD', operacion: x.operacion, m2: x.m2 || null, hab: x.hab || null, banos: x.banos || null,
+    descripcion: descripcionDe(x, destacados), destacados, disponibilidad: x.disponibilidad || 'Disponible', portada: x.portadaMini || fts[0]?.src || '',
+    nFotos: fts.length, publicado: true, actualizado: fs.serverTimestamp()
+  };
+  const ref = fs.doc(db, 'publico', slug);
+  const bt = fs.writeBatch(db);
+  bt.set(ref, pub, { merge: true });
+  fts.slice(0, 3).forEach((f, i) => bt.set(fs.doc(db, 'publico', slug, 'fotos', String(i).padStart(2, '0')), { src: f.src, orden: i }));
+  await bt.commit();
+  for (let i = 3; i < fts.length; i += 3) { const b2 = fs.writeBatch(db); fts.slice(i, i + 3).forEach((f, k) => b2.set(fs.doc(db, 'publico', slug, 'fotos', String(i + k).padStart(2, '0')), { src: f.src, orden: i + k })); await b2.commit(); }
+  await fs.updateDoc(refInm(x.id), { landing: { slug, publicada: true, destacados, publicadaEn: fs.serverTimestamp() }, actualizado: fs.serverTimestamp() });
+  await marcarPaso({ ...x, ...inmDe(x.id) }, 'Landing publicada').catch(() => {});
+}
+async function despublicar(x) {
+  await fs.updateDoc(fs.doc(db, 'publico', x.landing.slug), { publicado: false, actualizado: fs.serverTimestamp() });
+  await fs.updateDoc(refInm(x.id), { 'landing.publicada': false });
+}
 
 /* ============ Enrutador ============ */
 function render() {
