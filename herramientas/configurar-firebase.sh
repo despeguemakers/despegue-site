@@ -8,17 +8,19 @@ BUCKET=$P-media
 TOKEN=$(gcloud auth print-access-token)
 api(){ curl -sS -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $P" -H "Content-Type: application/json" "$@"; }
 echo "→ APIs"
-gcloud services enable firestore.googleapis.com firebasestorage.googleapis.com storage.googleapis.com identitytoolkit.googleapis.com firebaserules.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --project $P -q
+gcloud services enable firestore.googleapis.com firebasestorage.googleapis.com identitytoolkit.googleapis.com firebaserules.googleapis.com --project $P -q
+FACTURACION=1
+gcloud services enable storage.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --project $P -q >/dev/null 2>&1 || { FACTURACION=0; echo "  (aviso) sin cuenta de facturación: Storage y Cloud Run quedan pendientes (plan Blaze)"; }
 echo "→ Firestore"
-if gcloud firestore databases describe --database='(default)' --project $P >/dev/null 2>&1; then
-  echo "  ya existe: $(gcloud firestore databases describe --database='(default)' --project $P --format='value(locationId,type)')"
+if gcloud firestore databases describe --quiet --database='(default)' --project $P >/dev/null 2>&1; then
+  echo "  ya existe: $(gcloud firestore databases describe --quiet --database='(default)' --project $P --format='value(locationId,type)')"
 else
   gcloud firestore databases create --database='(default)' --location=$LOC --type=firestore-native --project $P -q && echo "  creada en $LOC"
 fi
 echo "→ Storage"
-if gcloud storage buckets describe gs://$BUCKET >/dev/null 2>&1; then echo "  ya existe gs://$BUCKET"; else
+if [ "$FACTURACION" = 0 ]; then echo "  pendiente: necesita el plan Blaze"; elif gcloud storage buckets describe gs://$BUCKET >/dev/null 2>&1; then echo "  ya existe gs://$BUCKET"; else
   gcloud storage buckets create gs://$BUCKET --project $P --location=$LOC --uniform-bucket-level-access --public-access-prevention -q && echo "  creado gs://$BUCKET"; fi
-api -X POST "https://firebasestorage.googleapis.com/v1beta/projects/$P/buckets/$BUCKET:addFirebase" -d '{}' | grep -E '"name"|"message"' | head -2
+[ "$FACTURACION" = 1 ] && api -X POST "https://firebasestorage.googleapis.com/v1beta/projects/$P/buckets/$BUCKET:addFirebase" -d '{}' | grep -E '"name"|"message"' | head -2
 echo "→ Firebase Auth (correo + contraseña, dominios autorizados)"
 api -X POST "https://identitytoolkit.googleapis.com/v2/projects/$P/identityPlatform:initializeAuth" -d '{}' >/dev/null 2>&1
 api -X PATCH "https://identitytoolkit.googleapis.com/admin/v2/projects/$P/config?updateMask=signIn.email,authorizedDomains" \
