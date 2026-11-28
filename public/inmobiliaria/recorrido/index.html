@@ -9,9 +9,9 @@
 <style>
 @font-face{font-family:"Instrument Serif";src:url(/assets/fonts/instrument-serif.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Geist;src:url(/assets/fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
-*{box-sizing:border-box;margin:0}html,body{height:100%;background:#070b1a;color:#fff;font-family:Geist,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}html,body{height:100%;background:#070b1a;color:#fff;font-family:Geist,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #escena{position:fixed;inset:0;cursor:grab;touch-action:pan-y}#escena.arrastra{cursor:grabbing}
-.capa{position:absolute;top:50%;left:50%;height:118vh;will-change:transform,opacity;transform-origin:50% 55%;user-select:none;-webkit-user-drag:none;pointer-events:none;opacity:0}
+.capa{position:absolute;top:50%;left:50%;height:118vh;min-width:118vw;object-fit:cover;will-change:transform,opacity;transform-origin:50% 55%;user-select:none;-webkit-user-drag:none;pointer-events:none;opacity:0}
 .capa.ver{opacity:1}
 .velo{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(7,11,26,.55)),linear-gradient(180deg,rgba(7,11,26,.6),transparent 22%,transparent 70%,rgba(7,11,26,.75))}
 .top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:max(16px,env(safe-area-inset-top)) 18px 0;gap:12px;z-index:3}
@@ -95,7 +95,7 @@ const precarga = new Map();
 function cargar(src) { if (!precarga.has(src)) precarga.set(src, new Promise(ok => { const im = new Image(); im.decoding = 'async'; im.onload = () => ok(im); im.onerror = () => ok(im); im.src = src; })); return precarga.get(src); }
 
 function pintar() {
-  const el = $('#c' + capa), w = el.naturalWidth ? el.naturalWidth / el.naturalHeight * innerHeight * 1.18 : innerWidth * 1.3;
+  const el = $('#c' + capa), w = Math.max(innerWidth * 1.18, el.naturalWidth ? el.naturalWidth / el.naturalHeight * innerHeight * 1.18 : innerWidth * 1.3);
   const sobra = Math.max(0, (w - innerWidth) / 2);
   pan += (panObj - pan) * 0.08; tilt += (tiltObj - tilt) * 0.08;
   el.style.transform = `translate(calc(-50% + ${(-pan * sobra).toFixed(1)}px), calc(-50% + ${(-tilt * innerHeight * 0.06).toFixed(1)}px)) scale(${zoom.toFixed(4)})`;
