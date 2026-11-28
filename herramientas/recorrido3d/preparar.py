@@ -336,9 +336,7 @@ def registrar(fotos, Ks, informe):
             informe.setdefault("por_protocolo", []).append(i)
             informe["avisos"].append(f"{informe['fotos'][i]['archivo']} no encajó con ninguna: se colocó según el protocolo (60°). Revisa el solape.")
             pendientes.remove(i)
-    for i in pendientes:
-        informe["avisos"].append(f"{informe['fotos'][i]['archivo']} no encajó y se descartó"
-                                 + (" (si es la del techo, incluye el borde superior de las paredes: molduras, cortinas o lámparas)." if i >= 6 else "."))
+    sueltas = list(pendientes)
     # cierre del giro: si la última toma horizontal ve la primera, se reparte el error acumulado
     anillo = [i for i in range(n) if Rs[i] is not None and abs(Rs[i][:, 2] @ up) < .5]
     if len(anillo) >= 4:
@@ -359,11 +357,56 @@ def registrar(fotos, Ks, informe):
     z /= np.linalg.norm(z)
     x = np.cross(y, z)
     Rw = np.stack([x, y, z])                                      # mundo viejo -> nivelado
+    Rs = [None if R is None else Rw @ R for R in Rs]
+    # Techo y suelo: se encajan contra una vista virtual del mosaico ya unido mirando en su dirección
+    # (entre la foto y esa vista el cambio de perspectiva es pequeño y los rasgos coinciden).
+    if sueltas:
+        ok = [i for i in range(n) if Rs[i] is not None]
+        mos, mcob, _, _ = proyectar([fotos[i] for i in ok], [Ks[i] for i in ok], [Rs[i] for i in ok], W=2048)
+        for i in list(sueltas):
+            mejor = (None, 0)
+            for pitch in (70, -70, 45, -45):
+                for yaw in range(0, 360, 60):
+                    Rv = matriz_vista(math.radians(yaw), math.radians(pitch))
+                    v, vc = render_vista(mos, mcob, Ks[i], fotos[i].shape, Rv)
+                    if vc < .35:
+                        continue
+                    R, inl = rotacion_relativa(rasgos(v), R_[i], Ks[i], Ks[i], rng, 0.8, 20)
+                    if R is not None and inl > mejor[1]:
+                        mejor = (Rv @ R, inl)
+            if mejor[0] is not None:
+                Rs[i] = mejor[0]; sueltas.remove(i)
+    for i in sueltas:
+        informe["avisos"].append(f"{informe['fotos'][i]['archivo']} no encajó y se descartó"
+                                 + (" (si es la del techo, incluye el borde superior de las paredes: molduras, cortinas o lámparas)." if i >= 6 else "."))
     informe["encajes"] = calidad
     for i, R in enumerate(Rs):
         if R is not None:
-            informe["fotos"][i]["inclinacion"] = round(math.degrees(math.asin(float(np.clip(-(Rw @ R)[1, 2], -1, 1)))), 1)
-    return [None if R is None else Rw @ R for R in Rs]
+            informe["fotos"][i]["inclinacion"] = round(math.degrees(math.asin(float(np.clip(-R[1, 2], -1, 1)))), 1)
+    return Rs
+
+
+def matriz_vista(yaw, pitch):
+    """Cámara (ejes OpenCV) que mira con ese rumbo e inclinación (arriba +) en el mundo nivelado."""
+    f = np.array([math.sin(yaw) * math.cos(pitch), -math.sin(pitch), math.cos(yaw) * math.cos(pitch)])
+    r = np.array([math.cos(yaw), 0.0, -math.sin(yaw)])
+    d = np.cross(f, r)
+    return np.stack([r, d, f], 1)
+
+
+def render_vista(eq, cob, K, forma, R):
+    """Imagen que vería una cámara K con rotación R dentro de la equirectangular (y fracción con contenido)."""
+    import cv2
+    h, w = forma[:2]
+    xs, ys = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    ray = np.stack([(xs - K[0, 2]) / K[0, 0], (ys - K[1, 2]) / K[1, 1], np.ones_like(xs)], -1) @ R.T
+    lon = np.arctan2(ray[..., 0], ray[..., 2])
+    lat = np.arcsin(np.clip(-ray[..., 1] / np.linalg.norm(ray, axis=-1), -1, 1))
+    H, W = eq.shape[:2]
+    mx = ((lon / (2 * math.pi) + .5) * W - .5).astype(np.float32); my = ((.5 - lat / math.pi) * H - .5).astype(np.float32)
+    img = cv2.remap(eq, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+    c = cv2.remap(cob, mx, my, cv2.INTER_NEAREST, borderMode=cv2.BORDER_WRAP)
+    return img * c[..., None], float(c.mean())
 
 
 def unir_fotos(rutas: list[str], informe: dict):
@@ -714,7 +757,7 @@ def procesar_ambiente(amb, cache, prof, h_cam, sal):
         q = informe.get("fotos", [])
         if len(q) > 1:
             med = float(np.median([y["nitidez"] for y in q]))
-            anillo = [x for x in q if abs(x.get("inclinacion", 0)) < 35]      # techos lisos no cuentan
+            anillo = [x for x in q if "inclinacion" in x and abs(x["inclinacion"]) < 35]   # techos lisos no cuentan
             med = float(np.median([y["nitidez"] for y in anillo])) if anillo else med
             borrosas = [x["archivo"] for x in anillo if x["nitidez"] < 0.35 * med]
             if borrosas:
