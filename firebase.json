@@ -134,6 +134,16 @@
           "source": "/app/",
           "destination": "/inmobiliaria/app/",
           "type": 301
+        },
+        {
+          "source": "/prueba",
+          "destination": "/inmobiliaria/prueba/",
+          "type": 302
+        },
+        {
+          "source": "/prueba/",
+          "destination": "/inmobiliaria/prueba/",
+          "type": 302
         }
       ]
     }
