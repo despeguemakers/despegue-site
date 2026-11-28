@@ -460,8 +460,13 @@ def mejorar(img: np.ndarray, intensidad: float = 1.0, mascara: np.ndarray | None
     lv = lum[val]
     sel = val & (lum > np.percentile(lv, 20)) & (lum < np.percentile(lv, 92))
     medias = x[sel].mean(0) if sel.any() else x.reshape(-1, 3).mean(0)
-    gan = (medias.mean() / np.maximum(medias, 1e-4)) ** (0.35 * intensidad)
-    x = x * gan * np.array([1.025, 1.0, 0.965], np.float32) ** intensidad
+    # Balance de blancos adaptativo: corrige poco una luz natural y mucho una dominante fuerte
+    # (bombillas cálidas de noche, fluorescentes verdosos). Siempre deja un punto de calidez.
+    dominante = float(np.log(max(medias[0], 1e-4) / max(medias[2], 1e-4)))   # >0 cálida, <0 fría
+    fuerza = 0.35 + min(0.5, max(0.0, abs(dominante) - 0.12) * 1.6)
+    gan = (medias.mean() / np.maximum(medias, 1e-4)) ** (fuerza * intensidad)
+    calidez = np.array([1.025, 1.0, 0.965], np.float32) if dominante < 0.25 else np.array([1.012, 1.0, 0.985], np.float32)
+    x = x * gan * calidez ** intensidad
     lum = luminancia(x)
     med = float(np.median(lum[val]))
     g = math.log(0.43) / math.log(min(max(med, 0.05), 0.9))
