@@ -575,12 +575,17 @@ def balance_blancos(x: np.ndarray, val: np.ndarray, intensidad: float = 1.0) -> 
         c = p
     sat = (c.max(1) - c.min(1)) / np.maximum(c.max(1), 1e-4)
     neutros = c[sat <= np.percentile(sat, 35)]
-    luz = np.median(neutros, 0) if len(neutros) > 50 else c.mean(0)
+    e1 = np.median(neutros, 0) if len(neutros) > 50 else c.mean(0)         # zonas claras casi neutras
+    e2 = np.array([np.percentile(p[:, k], 98) for k in range(3)])          # «parche blanco» (máximos)
+    e3 = p.mean(0)                                                          # mundo gris
+    ests = [e / max(float(e.mean()), 1e-4) for e in (e1, e2, e3)]
+    luz = np.exp(np.array([.5, .25, .25]) @ np.log(np.maximum(np.array(ests), 1e-4)))   # media geométrica ponderada
     luz = luz / max(float(luz.mean()), 1e-4)
     dominante = float(np.log(max(luz[0], 1e-4) / max(luz[2], 1e-4)))      # >0 cálida, <0 fría
-    fuerza = (0.45 + min(0.4, max(0.0, abs(dominante) - 0.08) * 1.2)) * intensidad
+    fuerza = (0.45 + min(0.45, max(0.0, abs(dominante) - 0.08) * 1.3)) * intensidad
     gan = (1 / np.maximum(luz, 1e-4)) ** fuerza
     gan = gan / float(gan @ np.array([.2126, .7152, .0722]))                   # sin cambiar el brillo
+    balance_blancos.ultima = round(dominante, 3)
     return (gan * np.array([1.02, 1.0, 0.975]) ** intensidad).astype(np.float32)
 
 
@@ -605,7 +610,8 @@ def mejorar(img: np.ndarray, intensidad: float = 1.0, mascara: np.ndarray | None
     fino = cv2.GaussianBlur(x, (0, 0), 1.1)
     x = x + 0.28 * intensidad * (x - fino)
     gris = luminancia(x)[..., None]
-    x = gris + (x - gris) * (1 + 0.10 * intensidad)
+    extra = 0.10 if abs(getattr(balance_blancos, "ultima", 0) or 0) < 0.35 else -0.04
+    x = gris + (x - gris) * (1 + extra * intensidad)
     return np.clip(x, 0, 1)
 
 
@@ -857,6 +863,7 @@ def procesar_ambiente(amb, cache, prof, h_cam, sal):
     if informe["avisos"] and informe["estado"] == "ok":
         informe["estado"] = "aceptable"
     eq = rellenar(mejorar(eq, float(amb.get("mejora", 1.0)), cob), cob)
+    informe["dominante_luz"] = getattr(balance_blancos, "ultima", None)
     dist = profundidad_equirect(eq, prof, h_cam, cob)
     aid = amb["id"]
     guardar_jpg(eq, sal / f"{aid}.jpg", ANCHO_EQ, 86)
