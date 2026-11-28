@@ -171,7 +171,7 @@ def dirs_cv(W, H, y0=0, y1=None):
     return np.stack([d[..., 0], -d[..., 1], d[..., 2]], -1)      # mundo OpenCV: y hacia abajo
 
 
-def proyectar(fotos, Ks, Rs, W=ANCHO_EQ):
+def proyectar(fotos, Ks, Rs, W=ANCHO_EQ, confianza=None):
     """Proyecta las fotos (cámaras K, R de OpenCV) en una equirectangular W×W/2, compensando exposición.
     Devuelve imagen, cobertura (0/1), residuo medio en las zonas compartidas y ganancias."""
     import cv2
@@ -201,17 +201,18 @@ def proyectar(fotos, Ks, Rs, W=ANCHO_EQ):
             sel = (pes[i] > .1) & (pes[j] > .1)
             if sel.sum() > 300:
                 res.append(float(np.abs(mues[i][sel] * g[i] - mues[j][sel] * g[j]).mean()))
+    conf = confianza if confianza is not None else [1.0] * n     # fotos sin encaje: solo rellenan huecos
     acum = np.zeros((H, W, 3), np.float32)
     peso = np.zeros((H, W), np.float32)
     for y0 in range(0, H, 256):                                  # por franjas: memoria acotada
         y1 = min(H, y0 + 256)
         d = dirs_cv(W, H, y0, y1)
-        for img, K, R, gi in zip(fotos, Ks, Rs, g):
+        for img, K, R, gi, cf in zip(fotos, Ks, Rs, g, conf):
             m, w = mapa(img, K, R, d)
             if not (w > 0).any():
                 continue
             c = cv2.remap(img, m[0], m[1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
-            w3 = w ** 3
+            w3 = w ** 3 * cf
             acum[y0:y1] += c * (w3 * gi)[..., None]
             peso[y0:y1] += w3
     eq = acum / np.maximum(peso, 1e-6)[..., None]
@@ -332,6 +333,7 @@ def registrar(fotos, Ks, informe):
     for i in list(pendientes):
         if i < 6 and Rs[i - 1] is not None and abs(Rs[i - 1][:, 2] @ up) < .5:
             Rs[i] = rot_eje(-up, sentido * math.radians(60)) @ Rs[i - 1]
+            informe.setdefault("por_protocolo", []).append(i)
             informe["avisos"].append(f"{informe['fotos'][i]['archivo']} no encajó con ninguna: se colocó según el protocolo (60°). Revisa el solape.")
             pendientes.remove(i)
     for i in pendientes:
@@ -395,7 +397,11 @@ def unir_fotos(rutas: list[str], informe: dict):
         mejor = int(np.argmax([q["nitidez"] for q in informe["fotos"]]))
         eq, cob, _, _ = proyectar([fotos[mejor]], [Ks[mejor]], [np.eye(3)])
         return eq, cob
-    eq, cob, residuo, gan = proyectar([fotos[i] for i in usados], [Ks[i] for i in usados], [Rs[i] for i in usados])
+    protocolo = set(informe.get("por_protocolo", []))
+    eq, cob, residuo, gan = proyectar([fotos[i] for i in usados], [Ks[i] for i in usados], [Rs[i] for i in usados],
+                                      confianza=[1e-4 if i in protocolo else 1.0 for i in usados])
+    if len(protocolo) >= 2:
+        informe["estado"] = "repetir"
     informe["residuo_union"] = round(residuo, 4)
     informe["ganancias"] = [round(float(x), 2) for x in gan]
     if residuo > 0.05:
@@ -754,6 +760,7 @@ def main() -> int:
     ap.add_argument("--carpeta", help="carpeta del inmueble con una subcarpeta por ambiente")
     ap.add_argument("--cache", default=str(Path.home() / ".cache" / "despegue-recorrido3d"))
     ap.add_argument("--sin-ia", action="store_true")
+    ap.add_argument("--publicar-todo", action="store_true", help="incluye también los ambientes marcados «repetir»")
     a = ap.parse_args()
     if a.carpeta:
         salida = a.salida or a.entrada
@@ -772,8 +779,22 @@ def main() -> int:
     for amb in cfg["ambientes"]:
         print(f"· {amb['nombre']}", flush=True)
         info, inf = procesar_ambiente(amb, cache, prof, h_cam, sal)
-        man["ambientes"].append(info); informes.append(inf)
+        informes.append(inf)
+        if inf["estado"] == "repetir" and not a.publicar_todo:
+            inf["publicado"] = False
+            print("  ↳ no se publica: se devuelve al asesor con las indicaciones", flush=True)
+        else:
+            inf["publicado"] = True
+            man["ambientes"].append(info)
         print(f"  {inf['estado'].upper()}  " + (" | ".join(inf["avisos"]) or "sin observaciones"), flush=True)
+    if not man["ambientes"]:
+        print("Ningún ambiente apto para publicar.", flush=True)
+    ids = {x["id"] for x in man["ambientes"]}
+    for x in man["ambientes"]:                       # puertas hacia ambientes no publicados: fuera
+        if "salidas" in x:
+            x["salidas"] = [s_ for s_ in x["salidas"] if s_["a"] in ids]
+    if man.get("inicio") not in ids and man["ambientes"]:
+        man["inicio"] = man["ambientes"][0]["id"]
     man["codificacion"] = {"d_min": D_MIN, "d_max": D_MAX}
     (sal / "manifiesto.json").write_text(json.dumps(man, ensure_ascii=False, indent=1), encoding="utf-8")
     estados = [i["estado"] for i in informes]
