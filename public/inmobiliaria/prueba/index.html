@@ -14,7 +14,7 @@
   --marino:#0E1838;--marino-2:#1E305E;--noche:#070D1F;
   --marfil:#F6F1E7;--hueso:#FFFDF8;--arena:#EDE6D8;--arena-2:#E2D8C5;
   --laton:#C9A45C;--laton-osc:#8F6E33;--champan:#E3C58F;
-  --tinta:#0E1838;--gris:#5A6178;--tenue:#8B90A1;
+  --tinta:#0E1838;--gris:#535A70;--tenue:#6B7186;
   --salvia:#2F7D5B;--salvia-bg:#E4F0E9;--ambar:#A86A12;--ambar-bg:#FBEFD9;--arcilla:#B4452F;--arcilla-bg:#F8E5E0;
   --serif:"Instrument Serif",Georgia,serif;--sans:"Geist",system-ui,-apple-system,sans-serif;
   --r:14px;--borde:1px solid var(--arena-2);
@@ -126,6 +126,7 @@ h3{font:600 15px/1.3 var(--sans);margin:0}
 .cola{list-style:none;margin:0;padding:0}
 .cola li{display:flex;align-items:center;gap:14px;padding:14px 4px;border-top:1px solid var(--arena)}
 .cola li:first-child{border-top:0}
+.cola .num .ico{width:14px;height:14px}
 .cola .num{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--arena-2);display:grid;place-items:center;font-size:12px;font-weight:650;color:var(--gris);flex:none}
 .cola .tx{flex:1;min-width:0}.cola .tx b{display:block;font-weight:600;font-size:14.5px}
 .cola .tx small{color:var(--tenue);font-size:12.5px}
@@ -269,10 +270,58 @@ table.equipo td.num{font-variant-numeric:tabular-nums}
 @media (min-width:1000px){#aviso{bottom:28px}}
 .banda-prueba{background:var(--marino);color:var(--champan);text-align:center;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;padding:6px}
 .vista{animation:entra .45s var(--mov)}
+/* ---- v4.1: accesibilidad, hoja, bandeja, avances ---- */
+:focus-visible{outline:2px solid var(--laton);outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+button.c{padding:0}
+.campana{position:relative;border:var(--borde);background:var(--hueso);width:40px;height:40px;border-radius:12px;display:grid;place-items:center;cursor:pointer}
+.campana b{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;border-radius:99px;background:var(--arcilla);color:#fff;font-size:11px;display:grid;place-items:center;padding:0 5px}
+.top-der{display:flex;gap:10px;align-items:center}
+#hoja{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:rgba(7,13,31,.45);backdrop-filter:blur(3px);animation:fondo .25s}
+#hoja[hidden]{display:none}
+@keyframes fondo{from{opacity:0}}
+#hoja .panel{background:var(--hueso);width:100%;max-width:620px;max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));animation:sube .35s var(--mov)}
+@keyframes sube{from{transform:translateY(40px);opacity:0}}
+@media (min-width:760px){#hoja{align-items:center}#hoja .panel{border-radius:20px}}
+#hoja .agarre{width:40px;height:4px;border-radius:2px;background:var(--arena-2);margin:-8px auto 14px}
+#hoja h2.serif{font:400 28px/1.1 var(--serif);margin:6px 0 8px}
+#hoja textarea{width:100%;min-height:170px;border:1px solid var(--arena-2);border-radius:12px;padding:14px;font:15px/1.55 var(--sans);background:#fff;resize:vertical}
+#hoja textarea:focus{outline:none;border-color:var(--marino);box-shadow:0 0 0 3px rgba(14,24,56,.1)}
+#hoja .acc{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.para{display:flex;gap:10px;align-items:center;font-size:13.5px;color:var(--gris);margin:8px 0 12px}
+.ia{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:600;color:var(--laton-osc);background:#F5EAD3;border-radius:99px;padding:3px 9px}
+.progreso-dia{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--gris);margin:18px 0 10px}
+.progreso-dia .barra{flex:1;height:6px}
+.progreso-dia .barra>i{background:var(--salvia)}
+.urgente{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;font-weight:650;color:#FFD9CF;background:rgba(180,69,47,.35);border-radius:99px;padding:4px 10px;margin-bottom:4px}
+.urgente i{width:7px;height:7px;border-radius:50%;background:#FF8A70;animation:late 1.2s infinite}
+@keyframes late{50%{opacity:.3}}
+.dia-hecho{text-align:center;padding:34px 24px}
+.dia-hecho .serif{font-size:34px;line-height:1.1;color:#fff;margin:10px 0}
+.lead{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--arena)}
+.lead:first-child{border-top:0}
+.lead .tx{flex:1;min-width:0}.lead .tx small{color:var(--tenue);display:block}
+.informe{border:var(--borde);border-radius:14px;background:#fff;overflow:hidden}
+.informe .cab{background:var(--marino);color:#fff;padding:16px 18px}
+.informe .cab .serif{font-size:24px}
+.informe .cuerpo{padding:16px 18px;font-size:14px}
+.informe .cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 14px;text-align:center}
+.informe .cifras b{display:block;font:400 26px/1 var(--serif)}
+.informe .cifras small{color:var(--tenue);font-size:11.5px}
+.miniaturas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.miniaturas div{aspect-ratio:4/3;border-radius:10px;position:relative}
+.miniaturas div span{position:absolute;right:6px;bottom:6px;background:var(--salvia);border-radius:50%;width:20px;height:20px;display:grid;place-items:center}
+.miniaturas div span .ico{stroke:#fff;width:12px;height:12px}
+.qc{margin-top:12px;font-size:13.5px;display:flex;gap:8px;align-items:center;color:var(--salvia);font-weight:600}
+.pieza .btn{padding:7px 11px;font-size:12.5px}
+.semana{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.semana span{height:26px;border-radius:7px;background:var(--arena);display:grid;place-items:center;font-size:11px;color:var(--tenue);font-weight:600}
+.semana span.si{background:var(--marino);color:var(--champan)}
+.semana span.hoy{outline:1.5px solid var(--laton);outline-offset:1px}
 </style>
 </head>
 <body>
-<div class="banda-prueba">Prueba de producto v4 · datos de ejemplo</div>
+<div class="banda-prueba">Prueba de producto v4.1 · datos de ejemplo</div>
 <aside id="rail"></aside>
 <div id="raiz">
   <header class="top" id="top"></header>
@@ -281,6 +330,7 @@ table.equipo td.num{font-variant-numeric:tabular-nums}
 <nav id="abajo"></nav>
 <div id="aviso" role="status"></div>
 <div id="bienvenida" hidden></div>
+<div id="hoja" hidden role="dialog" aria-modal="true"><div class="panel"></div></div>
 
 <script>
 /* ============ Iconos ============ */
@@ -296,151 +346,228 @@ const P={
  play:'<path d="M8 5.5v13l11-6.5z"/>',
  reloj:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
  chispa:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
- ojo:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
- cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
  doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
  subir:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
  avion:'<path d="M2 16l20-8-6 12-3-5z"/><path d="M13 15l-4 4v-6"/>',
  alerta:'<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/>',
- euro:'<path d="M17 6a7 7 0 1 0 0 12"/><path d="M4 10h10M4 14h10"/>',
  video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>',
  cubo:'<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/>',
- web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/>'
+ web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/>',
+ campana:'<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+ x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ enviar:'<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>'
 };
-const I=(n,c='')=>`<svg class="ico ${c}" viewBox="0 0 24 24">${P[n]||''}</svg>`;
+const I=(n,c='')=>`<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}</svg>`;
 const eur=n=>new Intl.NumberFormat('es-ES',{maximumFractionDigits:0,useGrouping:'always'}).format(Math.round(n))+' €';
 const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* ============ Datos de ejemplo ============ */
 const ETAPAS=['Contrato','Producción','Lanzamiento','Demanda','Cierre'];
-const QUE_ES=[
- 'Firma del propietario: tu comisión queda blindada.',
- 'Fotos, video y recorrido 3D: los editamos por ti.',
- 'Landing, portales y redes: tu inmueble se ve.',
- 'Interesados, visitas y ofertas: la demanda trabaja.',
- 'Arras, notaría y cobro: el inmueble despega.'];
+const QUE_ES=['Firma del propietario: tu comisión queda blindada.','Fotos, video y recorrido 3D: los editamos por ti.','Landing, portales y redes: tu inmueble se ve.','Interesados, visitas y ofertas: la demanda trabaja.','Arras, notaría y cobro: el inmueble despega.'];
 const REPARTO=.5;
-const S={rol:'asesor',meta:6000,ganado:2150,nombre:'Carolina',
+const S={rol:'asesor',meta:6000,ganado:2150,nombre:'Carolina',pub:3,resp:4,visitas:4,
  inm:[
-  {id:'atico',t:'Ático con terraza',z:'Chamberí, Madrid',p:485000,op:'venta',pct:5,ex:true,e:3,
-   f:'linear-gradient(135deg,#C8B79A,#7D6B52)',vistas:1240,int:9,vis:3,of:1,dias:4,
-   sig:'Responder la oferta de Marta Ruiz',
+  {id:'atico',t:'Ático con terraza',z:'Chamberí, Madrid',p:485000,op:'venta',pct:5,ex:true,e:3,f:'linear-gradient(135deg,#C8B79A,#7D6B52)',vistas:1240,int:9,vis:3,of:1,dias:4,sig:'Responder la oferta de Marta Ruiz',
    check:[['Landing publicada',1],['Video principal publicado',1],['3 visitas realizadas',1],['Oferta presentada al propietario',0],['Informe semanal enviado al propietario',0]],
    piezas:[['Recorrido en 30 segundos','«Entra conmigo a este ático»','ok','Publicado · 812 vistas'],['Gran oportunidad','«¿485.000 € por esto en Chamberí?»','ok','Publicado · 304 vistas'],['Lo que más me enamoró','«Este detalle no lo tiene ningún otro»','av','Listo para publicar'],['Vivir en Chamberí','«3 cosas que nadie te cuenta del barrio»','','Por grabar · 45 s'],['Última oportunidad','«Este fin de semana lo enseño por última vez»','','Por grabar · 20 s']]},
-  {id:'dplx',t:'Dúplex junto al Retiro',z:'Retiro, Madrid',p:640000,op:'venta',pct:5,ex:true,e:4,
-   f:'linear-gradient(135deg,#B9C3C9,#5D6E79)',vistas:2310,int:14,vis:6,of:2,dias:2,
-   sig:'Confirmar fecha de notaría (12 dic)',
+  {id:'dplx',t:'Dúplex junto al Retiro',z:'Retiro, Madrid',p:640000,op:'venta',pct:5,ex:true,e:4,f:'linear-gradient(135deg,#B9C3C9,#5D6E79)',vistas:2310,int:14,vis:6,of:2,dias:2,sig:'Confirmar fecha de notaría (12 dic)',
    check:[['Arras firmadas',1],['Tasación del banco',1],['Fecha de notaría confirmada',0],['Factura de honorarios preparada',0]],
    piezas:[['Recorrido en 30 segundos','«Dúplex a un paso del Retiro»','ok','Publicado · 1.420 vistas'],['Vendido','«Así cerramos en 31 días»','','Por grabar · 25 s']]},
-  {id:'piso',t:'Piso reformado con luz',z:'Lavapiés, Madrid',p:289000,op:'venta',pct:6,ex:true,e:2,
-   f:'linear-gradient(135deg,#D9C7B0,#9A7F63)',vistas:312,int:2,vis:0,of:0,dias:6,
-   sig:'Publicar el segundo video (ya está editado)',
+  {id:'piso',t:'Piso reformado con luz',z:'Lavapiés, Madrid',p:289000,op:'venta',pct:6,ex:true,e:2,f:'linear-gradient(135deg,#D9C7B0,#9A7F63)',vistas:312,int:2,vis:0,of:0,dias:6,sig:'Publicar el segundo video (ya está editado)',
    check:[['Landing publicada',1],['Video principal publicado',1],['Segundo video publicado',0],['Publicado en Idealista',0]],
-   piezas:[['Recorrido en 30 segundos','«Luz natural todo el día»','ok','Publicado · 288 vistas'],['Gran oportunidad','«Reformado y por debajo de mercado»','av','Editado · listo'],['Vivir en Lavapiés','«El barrio que más se revaloriza»','','Por grabar · 40 s']]},
-  {id:'chalet',t:'Chalet con jardín y piscina',z:'Pozuelo de Alarcón',p:1150000,op:'venta',pct:5,ex:false,e:1,
-   f:'linear-gradient(135deg,#A9B89A,#56684A)',vistas:0,int:0,vis:0,of:0,dias:11,
-   sig:'Subir las fotos 360° para el recorrido 3D',
+   piezas:[['Recorrido en 30 segundos','«Luz natural todo el día»','ok','Publicado · 288 vistas'],['Gran oportunidad','«Reformado y por debajo de mercado»','av','Listo para publicar'],['Vivir en Lavapiés','«El barrio que más se revaloriza»','','Por grabar · 40 s']]},
+  {id:'chalet',t:'Chalet con jardín y piscina',z:'Pozuelo de Alarcón',p:1150000,op:'venta',pct:5,ex:false,e:1,f:'linear-gradient(135deg,#A9B89A,#56684A)',vistas:0,int:0,vis:0,of:0,dias:11,sig:'Subir las fotos 360° para el recorrido 3D',
    check:[['Fotos del inmueble subidas',1],['Fotos 360° de cada ambiente',0],['Video crudo grabado',0]],
    piezas:[['Recorrido en 30 segundos','«El jardín que buscabas»','','Por grabar · 30 s']]},
-  {id:'estudio',t:'Estudio luminoso',z:'Malasaña, Madrid',p:1100,op:'alquiler',pct:100,ex:false,e:0,
-   f:'linear-gradient(135deg,#C9B8C4,#6E5A6A)',vistas:0,int:0,vis:0,of:0,dias:1,
-   sig:'Recordar la firma al propietario',
+  {id:'estudio',t:'Estudio luminoso',z:'Malasaña, Madrid',p:1100,op:'alquiler',pct:100,ex:false,e:0,f:'linear-gradient(135deg,#C9B8C4,#6E5A6A)',vistas:0,int:0,vis:0,of:0,dias:1,sig:'Recordar la firma al propietario',
    check:[['Contrato enviado',1],['Contrato firmado',0]],piezas:[]}
  ],
- equipo:[
-  {n:'Carolina Méndez',i:'CM',inm:5,juego:66095,pub:3,resp:4,cer:2150},
-  {n:'Javier Ortega',i:'JO',inm:7,juego:84300,pub:5,resp:3,cer:6400},
-  {n:'Lucía Prieto',i:'LP',inm:4,juego:31200,pub:1,resp:38,cer:0},
-  {n:'Andrés Vidal',i:'AV',inm:6,juego:52800,pub:4,resp:7,cer:3900}
- ]};
+ leads:[{n:'Andrés Silva',inm:'atico',m:'¿Se puede ver este sábado?',hace:'hace 2 h',resp:true}],
+ equipo:[{n:'Carolina Méndez',i:'CM',inm:5,juego:66095,pub:3,resp:4,cer:2150},{n:'Javier Ortega',i:'JO',inm:7,juego:84300,pub:5,resp:3,cer:6400},{n:'Lucía Prieto',i:'LP',inm:4,juego:31200,pub:1,resp:38,cer:0},{n:'Andrés Vidal',i:'AV',inm:6,juego:52800,pub:4,resp:7,cer:3900}]};
+const inmDe=id=>S.inm.find(y=>y.id===id)||S.inm[0];
 const comision=x=>x.op==='alquiler'?x.p*REPARTO:x.p*x.pct/100*REPARTO;
 const enJuego=()=>S.inm.reduce((a,x)=>a+comision(x),0);
+const pulso=()=>Math.round(Math.min(S.pub/5,1)*40+(S.resp<=5?30:S.resp<=10?18:6)+Math.min(S.visitas/6,1)*30);
 
-const MOVS=[
- {t:'Responde a Marta Ruiz: ofertó 470.000 € por el ático de Chamberí',p:'Una oferta sin respuesta en 24 horas se enfría. Te dejamos un borrador listo: agradece, presenta la oferta al propietario y fija un plazo.',g:comision(S.inm[0]),min:2,inm:'atico',b:'Abrir borrador'},
- {t:'Publica el segundo video del piso de Lavapiés',p:'Ya está editado. Publicar 3 a 5 veces por semana es lo que separa a quien vende de quien espera: hoy llevas 3 de 5.',g:comision(S.inm[2]),min:1,inm:'piso',b:'Publicar ahora'},
- {t:'Sube las fotos 360° del chalet de Pozuelo',p:'Lleva 11 días en Producción. Con 6 fotos 360° generamos el recorrido 3D esta noche y mañana lo lanzas.',g:comision(S.inm[3]),min:10,inm:'chalet',b:'Subir fotos'},
- {t:'Confirma la notaría del dúplex del Retiro',p:'Es el último paso para cobrar. Un mensaje al comprador y otro al notario, ya redactados.',g:comision(S.inm[1]),min:3,inm:'dplx',b:'Enviar mensajes'}
+/* Movimientos del día: cada uno abre una hoja con el trabajo ya preparado */
+let MOVS=[
+ {id:'oferta',t:'Responde a Marta Ruiz: ofertó 470.000 € por el ático de Chamberí',p:'Una oferta sin respuesta en 24 horas se enfría. Te dejamos el mensaje listo: agradece, confirma que la presentas hoy al propietario y fija un plazo.',inm:'atico',min:2,b:'Revisar y enviar',tipo:'msg',para:'Marta Ruiz · marta@ejemplo.com',
+  txt:'Hola Marta:\n\nGracias por tu oferta de 470.000 € por el ático de Chamberí. Hoy mismo la presento al propietario junto con tu forma de pago y te respondo antes del lunes a las 14:00.\n\nSi quieres reforzarla, una carta de preaprobación del banco suele marcar la diferencia.\n\nUn saludo,\nCarolina Méndez'},
+ {id:'video',t:'Publica el segundo video del piso de Lavapiés',p:'Ya está editado y subtitulado. Publicar 3 a 5 veces por semana es lo que separa a quien vende de quien espera.',inm:'piso',min:1,b:'Revisar y publicar',tipo:'pub',para:'Instagram, TikTok y la landing',
+  txt:'¿289.000 € por un piso reformado en Lavapiés? 👀\nLuz natural todo el día, 2 habitaciones y a 3 minutos del metro.\n\nEscríbeme «LAVAPIÉS» y te envío el recorrido 3D completo.\n#Madrid #Lavapiés #PisoEnVenta'},
+ {id:'fotos',t:'Sube las fotos 360° del chalet de Pozuelo',p:'Lleva 11 días en Producción. Con 6 fotos 360° generamos el recorrido 3D esta noche y mañana lo lanzas.',inm:'chalet',min:10,b:'Subir fotos',tipo:'fotos'},
+ {id:'notaria',t:'Confirma la notaría del dúplex del Retiro',p:'Es el último paso para cobrar. Un mensaje al comprador y otro al notario, ya redactados.',inm:'dplx',min:3,b:'Revisar y enviar',tipo:'msg',para:'Comprador y notaría',
+  txt:'Hola:\n\nConfirmo la firma de la compraventa del dúplex de la calle Menéndez Pelayo el 12 de diciembre a las 11:00 en la notaría de Velázquez 21.\n\nOs envío por separado la lista de documentos que hay que llevar.\n\nUn saludo,\nCarolina Méndez'}
 ];
-let movIdx=0;
+const hechos=new Set();
+let leadVivo=null, leadTimer=null;
+const pendientes=()=>MOVS.filter(m=>!hechos.has(m.id));
+const gMov=m=>comision(inmDe(m.inm));
 
 /* ============ Persistencia ligera ============ */
-const guardar=()=>{try{sessionStorage.setItem('dv4',JSON.stringify({rol:S.rol,meta:S.meta,vista:1}))}catch(e){}};
+const guardar=()=>{try{sessionStorage.setItem('dv4',JSON.stringify({rol:S.rol,meta:S.meta}))}catch(e){}};
 const leer=()=>{try{return JSON.parse(sessionStorage.getItem('dv4')||'null')}catch(e){return null}};
 
-/* ============ Marco ============ */
-function marco(ruta){
- const nav=[['hoy','Hoy','#/'],['casas','Inmuebles','#/inmuebles'],['mas','Nuevo','#/nuevo'],['escuela','Escuela','#/escuela'],['torre','Equipo','#/equipo']];
- const act=r=>ruta===r||(r==='#/inmuebles'&&ruta.startsWith('#/inmueble'));
- $('#rail').innerHTML=`<div class="marca"><span class="logo">${I('avion')}</span>Despegue</div>
-  ${nav.filter(n=>n[0]!=='mas').slice(0,1).map(n=>`<a href="${n[2]}" class="${act(n[2])?'on':''}">${I(n[0])}${n[1]}</a>`).join('')}
-  <a href="#/nuevo" class="crear">${I('mas')} Nuevo inmueble</a>
-  ${nav.filter(n=>n[0]!=='mas').slice(1).map(n=>`<a href="${n[2]}" class="${act(n[2])?'on':''}">${I(n[0])}${n[0]==='torre'?(S.rol==='agencia'?'Torre de control':'Equipo'):n[1]}</a>`).join('')}
-  <div class="pie">Inmobiliaria Demo · Plan ${S.rol==='agencia'?'Agencia':'Asesor'}<br>Prueba de producto v4</div>`;
- $('#abajo').innerHTML=nav.map(n=>n[0]==='mas'
-  ?`<a href="${n[2]}" class="crear"><span class="b">${I('mas')}</span>${n[1]}</a>`
-  :`<a href="${n[2]}" class="${act(n[2])?'on':''}">${I(n[0])}${n[1]}</a>`).join('');
- $('#top').innerHTML=`<div class="marca"><span class="logo">${I('avion')}</span>Despegue</div>
-  <div class="modo" role="tablist" aria-label="Vista">
-   <button class="${S.rol==='asesor'?'on':''}" data-rol="asesor">Asesor</button>
-   <button class="${S.rol==='agencia'?'on':''}" data-rol="agencia">Agencia</button></div>`;
- document.querySelectorAll('[data-rol]').forEach(b=>b.onclick=()=>{S.rol=b.dataset.rol;guardar();location.hash=S.rol==='agencia'?'#/equipo':'#/';render()});
+/* ============ Utilidades de interfaz ============ */
+const aviso=t=>{const a=$('#aviso');a.innerHTML=I('check')+esc(t);a.classList.add('ver');clearTimeout(a._t);a._t=setTimeout(()=>a.classList.remove('ver'),2800)};
+const pista=(e,grande)=>`<div class="pista ${grande?'grande':''}" role="img" aria-label="Etapa ${e+1} de 5: ${ETAPAS[e]}">${ETAPAS.map((_,i)=>`<i class="${i<e?'ok':i===e?'act':''}"></i>`).join('')}</div>
+ <div class="pista-et ${grande?'grande':''}" aria-hidden="true">${ETAPAS.map((n,i)=>`<span class="${i===e?'act':''}">${n}</span>`).join('')}</div>`;
+let ultimoFoco=null;
+function hoja(html,activar){
+ const h=$('#hoja');ultimoFoco=document.activeElement;
+ h.querySelector('.panel').innerHTML=`<div class="agarre"></div>${html}`;h.hidden=false;document.body.style.overflow='hidden';
+ h.onclick=e=>{if(e.target===h)cerrarHoja()};
+ h.querySelectorAll('[data-cerrar]').forEach(b=>b.onclick=cerrarHoja);
+ activar&&activar(h);
+ const f=h.querySelector('textarea,button.btn.prim,button.btn.oro,button');f&&f.focus();
 }
-const aviso=t=>{const a=$('#aviso');a.innerHTML=I('check')+t;a.classList.add('ver');clearTimeout(a._t);a._t=setTimeout(()=>a.classList.remove('ver'),2600)};
-const pista=(e,grande)=>`<div class="pista ${grande?'grande':''}">${ETAPAS.map((_,i)=>`<i class="${i<e?'ok':i===e?'act':''}"></i>`).join('')}</div>
- <div class="pista-et ${grande?'grande':''}">${ETAPAS.map((n,i)=>`<span class="${i===e?'act':''}">${n}</span>`).join('')}</div>`;
+function cerrarHoja(){$('#hoja').hidden=true;document.body.style.overflow='';ultimoFoco&&ultimoFoco.focus&&ultimoFoco.focus()}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#hoja').hidden)cerrarHoja()});
+
+/* Hojas de trabajo */
+function hojaMovimiento(m){
+ const x=inmDe(m.inm);
+ if(m.tipo==='fotos')return hojaFotos(x,()=>completar(m,'Fotos recibidas. Esta noche tienes el recorrido 3D.'));
+ hoja(`<span class="eyebrow">${m.tipo==='pub'?'Publicación preparada':'Mensaje preparado'}</span>
+  <h2 class="serif">${esc(m.t.split(':')[0])}</h2>
+  <div class="para">${I(m.tipo==='pub'?'video':'enviar')} Para: <b>${esc(m.para)}</b><span class="ia" style="margin-left:auto">${I('chispa')} Redactado por IA</span></div>
+  ${m.tipo==='pub'?`<div class="pieza" style="margin-bottom:12px"><span class="vid">${I('play')}</span><div class="tx"><b>Gran oportunidad · 25 s</b><small>Vertical 1080×1920 · subtítulos incluidos</small></div></div>`:''}
+  <label class="tenue" style="font-size:12.5px;font-weight:600;display:block;margin-bottom:6px" for="txt">${m.tipo==='pub'?'Texto de la publicación':'Mensaje'} · edítalo si quieres</label>
+  <textarea id="txt">${esc(m.txt)}</textarea>
+  <div class="acc"><button class="btn sec" data-cerrar>Ahora no</button><button class="btn prim" id="ok">${I(m.tipo==='pub'?'subir':'enviar')} ${m.tipo==='pub'?'Publicar':'Enviar'}</button></div>`,
+ h=>h.querySelector('#ok').onclick=()=>{cerrarHoja();
+  if(m.tipo==='pub'){S.pub++;const p=x.piezas.find(z=>z[2]==='av');if(p){p[2]='ok';p[3]='Publicado ahora'}}
+  completar(m,m.tipo==='pub'?'Publicado. Tu Pulso sube.':'Enviado. Lo verás en el historial del inmueble.')});
+}
+function hojaFotos(x,alTerminar){
+ hoja(`<span class="eyebrow">${esc(x.t)}</span><h2 class="serif">Fotos 360° de cada ambiente</h2>
+  <p class="sub" style="font-size:14px">Desde el centro de cada ambiente, el móvil en 0,5× y un giro completo. Revisamos cada foto antes de procesar.</p>
+  <button class="subir" id="elegir" style="width:100%;cursor:pointer">${I('subir')}<h3 style="margin-top:8px">Elegir 6 fotos</h3><small class="tenue">JPG o HEIC · desde la galería o la cámara</small></button>
+  <div id="res"></div>
+  <div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn prim" id="ok" disabled style="opacity:.5">Procesar recorrido</button></div>`,
+ h=>{h.querySelector('#elegir').onclick=()=>{
+   const tonos=['#CBBFA8','#B4A58B','#A9B89A','#C7CFD2','#D6C6AE','#9DA98F'];
+   h.querySelector('#res').innerHTML=`<div class="miniaturas">${tonos.map(t=>`<div style="background:linear-gradient(135deg,${t},#5d5a52)"><span>${I('check')}</span></div>`).join('')}</div>
+    <div class="qc">${I('check')} 6 de 6 fotos superan el control de calidad: nítidas, niveladas y bien expuestas.</div>`;
+   const ok=h.querySelector('#ok');ok.disabled=false;ok.style.opacity=1;ok.focus()};
+  h.querySelector('#ok').onclick=()=>{cerrarHoja();const c=x.check.find(z=>/360/.test(z[0]));if(c)c[1]=1;x.dias=0;alTerminar()}});
+}
+function revisar(x){if(x.check.length&&x.check.every(z=>z[1])&&x.e<4){x.e++;x.dias=0;x.check=[[x.e===4?'Arras firmadas':'Siguiente etapa preparada',0]];setTimeout(()=>aviso(x.t+' avanza a '+ETAPAS[x.e]),900)}}
+function completar(m,txt){hechos.add(m.id);aviso(txt);const i=inmDe(m.inm);
+ if(m.id==='oferta'){const c=i.check.find(z=>/Oferta/.test(z[0]));if(c)c[1]=1;i.sig='Enviar el informe semanal al propietario'}
+ if(m.id==='video'){const c=i.check.find(z=>/Segundo/.test(z[0]));if(c)c[1]=1;i.sig='Publicar en Idealista'}
+ if(m.id==='fotos'){i.sig='Grabar el video crudo (30 s)'}
+ if(m.id==='notaria'){const c=i.check.find(z=>/notaría/.test(z[0]));if(c)c[1]=1;i.sig='Preparar la factura de honorarios'}
+ revisar(i);
+ if(m.id==='lead'){S.resp=Math.min(S.resp,Math.max(1,Math.round((Date.now()-leadVivo.t0)/60000)));leadVivo.resp=true;S.leads.unshift(leadVivo);leadVivo=null}
+ render();const n=$('#mov');n&&n.classList.add('entra')}
+function hojaInforme(x){
+ hoja(`<span class="eyebrow">Informe semanal al propietario</span><h2 class="serif">Así lo verá el propietario</h2>
+  <div class="informe"><div class="cab"><small style="color:var(--champan)">Semana del 23 al 29 de noviembre</small><div class="serif">${esc(x.t)}</div></div>
+   <div class="cuerpo"><div class="cifras">${[['Vistas',x.vistas],['Interesados',x.int],['Visitas',x.vis],['Ofertas',x.of]].map(c=>`<div><b>${c[1].toLocaleString('es-ES')}</b><small>${c[0]}</small></div>`).join('')}</div>
+   <p style="margin:0 0 8px">Esta semana publicamos 2 videos nuevos y recibimos una oferta de 470.000 €, que te presento hoy.</p>
+   <p class="tenue" style="margin:0;font-size:13px">Próximo paso: responder a la oferta antes del lunes a las 14:00.</p></div></div>
+  <div class="acc"><button class="btn sec" data-cerrar>Cerrar</button><button class="btn prim" id="ok">${I('enviar')} Enviar al propietario</button></div>`,
+ h=>h.querySelector('#ok').onclick=()=>{cerrarHoja();const c=x.check.find(z=>/Informe/.test(z[0]));if(c)c[1]=1;revisar(x);aviso('Informe enviado. Menos llamadas de «¿cómo va?».');render()});
+}
+function hojaBandeja(){
+ const l=[...(leadVivo?[leadVivo]:[]),...S.leads];
+ hoja(`<span class="eyebrow">Bandeja</span><h2 class="serif">Interesados</h2>
+  <div>${l.map(d=>`<div class="lead"><span class="avatar">${d.n.split(' ').map(w=>w[0]).join('')}</span><div class="tx"><b>${esc(d.n)}</b><small>${esc(inmDe(d.inm).t)} · «${esc(d.m)}»</small></div>${d.resp?`<span class="chip ok">Respondido</span>`:`<button class="btn prim" style="padding:8px 12px" data-resp>Responder</button>`}</div>`).join('')}</div>
+  <div class="acc"><button class="btn sec" data-cerrar>Cerrar</button></div>`,
+ h=>{const b=h.querySelector('[data-resp]');if(b)b.onclick=()=>{cerrarHoja();const m=MOVS.find(z=>z.id==='lead');m&&hojaMovimiento(m)}});
+}
+
+/* Interesado en vivo: demuestra la respuesta en menos de 5 minutos */
+function programarLead(){
+ if(leadTimer||hechos.has('lead'))return;
+ leadTimer=setTimeout(()=>{
+  leadVivo={n:'José Pinto',inm:'atico',m:'Me interesa visitarlo este sábado',t0:Date.now(),resp:false};
+  MOVS.unshift({id:'lead',t:'José Pinto quiere visitar el ático este sábado',p:'Quien responde en menos de 5 minutos multiplica sus opciones de cerrar la visita. Te proponemos dos horarios libres de tu agenda.',inm:'atico',min:1,b:'Revisar y responder',tipo:'msg',para:'José Pinto · WhatsApp',
+   txt:'Hola José, soy Carolina, la asesora del ático de Chamberí. ¡Encantada!\n\nEste sábado tengo hueco a las 11:00 o a las 13:30. ¿Cuál te viene mejor?\n\nMientras tanto, aquí tienes el recorrido 3D: despegue.io/l/atico'});
+  aviso('Nuevo interesado en el ático. Respóndele en menos de 5 minutos.');
+  if((location.hash||'#/')==='#/')render();else marco(rutaActual());
+  setInterval(()=>{const c=$('#cuenta');if(c&&leadVivo){const s=Math.floor((Date.now()-leadVivo.t0)/1000);c.textContent=`Hace ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`}},1000);
+ },7000);
+}
+
+/* ============ Marco ============ */
+const rutaActual=()=>{const r=(location.hash||'#/').split('?')[0];return r.startsWith('#/inmueble/')?'#/inmueble':r};
+function marco(ruta){
+ const nav=[['hoy','Hoy','#/'],['casas','Inmuebles','#/inmuebles'],['escuela','Escuela','#/escuela'],['torre',S.rol==='agencia'?'Torre de control':'Equipo','#/equipo']];
+ const act=r=>ruta===r||(r==='#/inmuebles'&&ruta==='#/inmueble');
+ const nPend=leadVivo&&!leadVivo.resp?1:0;
+ $('#rail').innerHTML=`<div class="marca"><span class="logo">${I('avion')}</span>Despegue</div>
+  <a href="#/nuevo" class="crear ${ruta==='#/nuevo'?'on':''}">${I('mas')} Nuevo inmueble</a>
+  ${nav.map(n=>`<a href="${n[2]}" class="${act(n[2])?'on':''}" ${act(n[2])?'aria-current="page"':''}>${I(n[0])}${n[1]}</a>`).join('')}
+  <div class="pie">Inmobiliaria Demo · Plan ${S.rol==='agencia'?'Agencia':'Asesor'}<br>Prueba de producto v4.1</div>`;
+ const mov=[nav[0],nav[1],['mas','Nuevo','#/nuevo'],nav[2],['torre','Equipo','#/equipo']];
+ $('#abajo').innerHTML=mov.map(n=>n[0]==='mas'
+  ?`<a href="${n[2]}" class="crear"><span class="b">${I('mas')}</span>${n[1]}</a>`
+  :`<a href="${n[2]}" class="${act(n[2])?'on':''}" ${act(n[2])?'aria-current="page"':''}>${I(n[0])}${n[1]}</a>`).join('');
+ $('#top').innerHTML=`<div class="marca"><span class="logo">${I('avion')}</span>Despegue</div>
+  <div class="top-der"><div class="modo" role="group" aria-label="Ver como">
+   <button class="${S.rol==='asesor'?'on':''}" data-rol="asesor" aria-pressed="${S.rol==='asesor'}">Asesor</button>
+   <button class="${S.rol==='agencia'?'on':''}" data-rol="agencia" aria-pressed="${S.rol==='agencia'}">Agencia</button></div>
+   <button class="campana" id="campana" aria-label="Interesados${nPend?', 1 sin responder':''}">${I('campana')}${nPend?'<b>1</b>':''}</button></div>`;
+ document.querySelectorAll('[data-rol]').forEach(b=>b.onclick=()=>{S.rol=b.dataset.rol;guardar();location.hash=S.rol==='agencia'?'#/equipo':'#/';render()});
+ $('#campana').onclick=hojaBandeja;
+}
 
 /* ============ Vistas ============ */
 const V={};
 V.hoy=()=>{
  const pct=Math.min(100,S.ganado/S.meta*100);
- const m=MOVS[movIdx%MOVS.length];
- const resto=MOVS.filter((_,i)=>i!==movIdx%MOVS.length);
+ const pend=pendientes(), m=pend[0], total=MOVS.length, hech=total-pend.length;
+ const pu=pulso();
+ const movHtml=m?`<div class="tarjeta mov" id="mov">
+    ${m.id==='lead'?`<div class="urgente"><i></i><span id="cuenta">Hace 0:00</span> · responde antes de 5 min</div>`:''}
+    <div class="eyebrow">Tu siguiente movimiento</div>
+    <h2 class="big">${esc(m.t)}</h2>
+    <p>${esc(m.p)}</p>
+    <div class="gana"><b>${eur(gMov(m))}</b><span style="color:#B9BFD1;font-size:13px">es tu comisión si este inmueble despega</span></div>
+    <div class="acc"><button class="btn oro" id="hacer">${I('chispa')} ${m.b}</button><a class="btn fant" href="#/inmueble/${m.inm}">Ver inmueble</a></div>
+    <div class="meta-mov"><span>${I('reloj')} ${m.min} min</span><span>${I('chispa')} Preparado por IA · tú decides</span></div>
+   </div>`
+  :`<div class="tarjeta mov dia-hecho" id="mov"><div class="eyebrow">Día completado</div><div class="serif">Has hecho todo lo que movía tus ventas hoy.</div><p style="margin:0 auto">Mañana a las 8:00 te espera el siguiente movimiento. Mientras tanto, una lección de 60 segundos te deja más preparado.</p><div class="acc" style="justify-content:center;margin-top:16px"><a class="btn oro" href="#/escuela">${I('play')} Ir a la Escuela</a></div></div>`;
  return `<div class="vista">
  <div class="eyebrow">Sábado, 28 de noviembre</div>
  <h1 class="saludo">Buenos días, ${S.nombre}.</h1>
- <p class="sub">Hoy tienes <b>${MOVS.length} movimientos</b> que acercan <b class="oro">${eur(MOVS.reduce((a,x)=>a+x.g,0))}</b> en comisiones. Empieza por el primero.</p>
-
+ <p class="sub">${pend.length?`Hoy tienes <b>${pend.length} ${pend.length===1?'movimiento':'movimientos'}</b> que acercan <b class="oro">${eur([...new Set(pend.map(x=>x.inm))].reduce((a,id)=>a+comision(inmDe(id)),0))}</b> en comisiones. Empieza por el primero.`:'Tu día de ventas está hecho. Buen trabajo.'}</p>
  <div class="tarjeta meta-linea"><div class="fila entre"><span class="eyebrow">Tu meta de noviembre</span><span class="tenue" style="font-size:13px"><b class="oro serif" style="font-size:22px">${eur(S.ganado)}</b> de ${eur(S.meta)}</span></div>
-  <div class="barra" style="margin-top:10px"><i style="width:${pct}%"></i></div>
-  <small class="tenue">Te faltan ${eur(S.meta-S.ganado)}. Cerrar el dúplex del Retiro lo supera.</small></div>
- <div class="seccion rejilla dos-col">
+  <div class="barra" style="margin-top:10px" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="Meta del mes"><i style="width:${pct}%"></i></div>
+  <small class="tenue">${S.ganado>=S.meta?'¡Meta superada!':`Te faltan ${eur(S.meta-S.ganado)}. Cerrar el dúplex del Retiro (${eur(comision(inmDe('dplx')))}) lo supera.`}</small></div>
+ <div class="progreso-dia"><span>${hech} de ${total} hechos hoy</span><div class="barra"><i style="width:${total?hech/total*100:0}%"></i></div></div>
+ <div class="rejilla dos-col">
   <div>
-   <div class="tarjeta mov" id="mov">
-    <div class="eyebrow">Tu siguiente movimiento</div>
-    <h2 class="big">${m.t}</h2>
-    <p>${m.p}</p>
-    <div class="gana"><b>${eur(m.g)}</b><span style="color:#B9BFD1;font-size:13px">es tu comisión si este inmueble despega</span></div>
-    <div class="acc"><button class="btn oro" id="hacer">${I('chispa')} ${m.b}</button><a class="btn fant" href="#/inmueble/${m.inm}">Ver inmueble</a></div>
-    <div class="meta-mov"><span>${I('reloj')} ${m.min} min</span><span>${I('chispa')} Borrador preparado por IA, tú decides</span></div>
-   </div>
-   <div class="tarjeta" style="margin-top:16px">
+   ${movHtml}
+   ${pend.length>1?`<div class="tarjeta" style="margin-top:16px">
     <div class="fila entre" style="margin-bottom:4px"><h2>Después</h2><small class="tenue">ordenado por impacto</small></div>
-    <ul class="cola">${resto.map((x,i)=>`<li><span class="num">${i+2}</span><div class="tx"><b>${x.t.split(':')[0]}</b><small>${I('reloj')} ${x.min} min · ${S.inm.find(y=>y.id===x.inm).t}</small></div><div class="der"><b>${eur(x.g)}</b><small>en juego</small></div></li>`).join('')}</ul>
-   </div>
+    <ul class="cola">${pend.slice(1).map((x,i)=>`<li><span class="num">${i+2}</span><div class="tx"><b>${esc(x.t.split(':')[0])}</b><small>${I('reloj')} ${x.min} min · ${esc(inmDe(x.inm).t)}</small></div><div class="der"><b>${eur(gMov(x))}</b><small>en juego</small></div></li>`).join('')}</ul>
+   </div>`:''}
+   ${hech?`<div class="tarjeta" style="margin-top:16px"><div class="fila entre" style="margin-bottom:4px"><h2>Lo que hiciste hoy</h2><span class="chip ok">${hech} ${hech===1?'hecho':'hechos'}</span></div>
+    <ul class="cola">${MOVS.filter(x=>hechos.has(x.id)).map(x=>`<li><span class="num" style="background:var(--salvia);border-color:var(--salvia);color:#fff">${I('check')}</span><div class="tx"><b>${esc(x.t.split(':')[0])}</b><small>${esc(inmDe(x.inm).t)}</small></div></li>`).join('')}</ul></div>`:''}
   </div>
   <div class="rejilla" style="align-content:start">
    <div class="meta"><div class="tarjeta"><span class="eyebrow">En juego</span><div class="n">${eur(enJuego())}</div><small class="tenue">${S.inm.length} inmuebles</small></div>
     <div class="tarjeta"><span class="eyebrow">Vistas · semana</span><div class="n">3.862</div><small class="tenue">+41 % frente a la anterior</small></div></div>
    <div class="tarjeta pulso">
-    <div class="fila entre"><div><span class="eyebrow">Pulso de la semana</span><div class="puntos">78 <small>/ 100</small></div></div><span class="chip ok">Ritmo de venta</span></div>
-    <p class="sub" style="font-size:13.5px;margin:8px 0 6px">Los asesores que mantienen 80+ cierran el doble. Esto es lo que lo mueve:</p>
-    ${[['Publicaciones','3 de 5',60,'Faltan 2 videos'],['Respuesta a interesados','4 min',100,'Objetivo: menos de 5'],['Visitas realizadas','4 de 6',67,'2 agendadas para el lunes']].map(x=>`<div class="item"><div class="fila entre"><b>${x[0]}</b><span>${x[1]}</span></div><div class="barra"><i style="width:${x[2]}%"></i></div><small class="tenue">${x[3]}</small></div>`).join('')}
+    <div class="fila entre"><div><span class="eyebrow">Pulso de la semana</span><div class="puntos">${pu} <small>/ 100</small></div></div><span class="chip ${pu>=80?'ok':'av'}">${pu>=80?'Ritmo de venta':'Casi en ritmo'}</span></div>
+    <div class="semana" aria-label="Días con actividad">${['L','M','X','J','V','S','D'].map((d,i)=>`<span class="${i<5||(i===5&&hech)?'si':''} ${i===5?'hoy':''}">${d}</span>`).join('')}</div>
+    <p class="sub" style="font-size:13.5px;margin:12px 0 6px">Con 80 o más, los asesores cierran el doble. Esto es lo que lo mueve:</p>
+    ${[['Publicaciones',`${S.pub} de 5`,Math.min(100,S.pub/5*100),S.pub>=5?'Semana cumplida':`Faltan ${5-S.pub}`],['Respuesta a interesados',`${S.resp} min`,S.resp<=5?100:40,'Objetivo: menos de 5'],['Visitas realizadas',`${S.visitas} de 6`,S.visitas/6*100,'2 agendadas para el lunes']].map(x=>`<div class="item"><div class="fila entre"><b>${x[0]}</b><span>${x[1]}</span></div><div class="barra"><i style="width:${x[2]}%"></i></div><small class="tenue">${x[3]}</small></div>`).join('')}
    </div>
    <div class="tarjeta">
     <span class="eyebrow">Escuela · 60 segundos</span>
-    <div class="leccion" style="margin-top:12px"><span class="play">${I('play')}</span><div><h3>El gancho de los 3 primeros segundos</h3><p class="sub" style="font-size:13.5px;margin-top:4px">Por qué «¿485.000 € por esto?» retiene 3 veces más que «Bonito ático en venta».</p>
-    <a class="btn sec" style="margin-top:12px;padding:8px 12px" href="#/escuela">Ver y aplicar al ático</a></div></div>
+    <div class="leccion" style="margin-top:12px"><span class="play">${I('play')}</span><div><h3>El gancho de los 3 primeros segundos</h3><p class="sub" style="font-size:13.5px;margin-top:4px">Por qué «¿485.000 € por esto?» retiene más que «Bonito ático en venta».</p>
+    <a class="btn sec" style="margin-top:12px;padding:8px 12px" href="#/inmueble/atico">Aplicarlo al ático</a></div></div>
    </div>
   </div>
  </div></div>`;
 };
-V.hoy.activar=()=>{
- const b=$('#hacer');if(!b)return;
- b.onclick=()=>{const c=$('#mov');c.classList.add('sale');aviso('Hecho. Siguiente movimiento listo.');
-  setTimeout(()=>{movIdx++;render();const n=$('#mov');n&&n.classList.add('entra')},330)};
-};
+V.hoy.activar=()=>{const b=$('#hacer');if(b)b.onclick=()=>hojaMovimiento(pendientes()[0])};
 
 V.inmuebles=(q)=>{
  const f=q.get('etapa');
@@ -449,25 +576,26 @@ V.inmuebles=(q)=>{
  <div class="eyebrow">Tu cartera</div>
  <h1 class="saludo">${eur(enJuego())} <em class="oro">en juego</em></h1>
  <p class="sub">Cada inmueble avanza por cinco etapas hasta despegar. Tú solo haces lo que marca «Siguiente».</p>
- <div class="filtros"><button data-e="" class="${f==null?'on':''}">Todos<b>${S.inm.length}</b></button>
-  ${ETAPAS.map((n,i)=>`<button data-e="${i}" class="${f==i?'on':''}">${n}<b>${S.inm.filter(x=>x.e===i).length}</b></button>`).join('')}</div>
+ <div class="filtros" role="group" aria-label="Filtrar por etapa"><button data-e="" class="${f==null?'on':''}" aria-pressed="${f==null}">Todos<b>${S.inm.length}</b></button>
+  ${ETAPAS.map((n,i)=>`<button data-e="${i}" class="${f==i?'on':''}" aria-pressed="${f==i}">${n}<b>${S.inm.filter(x=>x.e===i).length}</b></button>`).join('')}</div>
  <div class="lista-inm">${lista.map(x=>`<a class="inm" href="#/inmueble/${x.id}">
   <div class="foto" style="background-image:${x.f}"><span class="chip ${x.ex?'oro':''}">${x.ex?'Exclusiva':'Sin exclusiva'} · ${x.op==='alquiler'?'1 mes':x.pct+' %'}</span>
    <span class="precio">${eur(x.p)}${x.op==='alquiler'?'<small style="font-size:14px"> / mes</small>':''}</span></div>
-  <div class="cuerpo"><div class="fila entre"><div><h3>${x.t}</h3><small class="tenue">${x.z}</small></div><div style="text-align:right"><div class="gan">${eur(comision(x))}</div><small class="tenue" style="font-size:11.5px">tu comisión</small></div></div>
+  <div class="cuerpo"><div class="fila entre"><div><h3>${esc(x.t)}</h3><small class="tenue">${esc(x.z)}</small></div><div style="text-align:right"><div class="gan">${eur(comision(x))}</div><small class="tenue" style="font-size:11.5px">tu comisión</small></div></div>
    ${pista(x.e)}
-   <div class="sig">${I('flecha')}<span><b>Siguiente:</b> ${x.sig}</span>${x.dias>7?`<span class="chip mal" style="margin-left:auto">${x.dias} días</span>`:''}</div></div></a>`).join('')}</div></div>`;
+   <div class="sig">${I('flecha')}<span><b>Siguiente:</b> ${esc(x.sig)}</span>${x.dias>7?`<span class="chip mal" style="margin-left:auto">${x.dias} días</span>`:''}</div></div></a>`).join('')||'<p class="sub">No hay inmuebles en esta etapa.</p>'}</div></div>`;
 };
 V.inmuebles.activar=()=>document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{location.hash='#/inmuebles'+(b.dataset.e!==''?'?etapa='+b.dataset.e:'')});
 
 V.inmueble=(q,id)=>{
- const x=S.inm.find(y=>y.id===id)||S.inm[0];
+ const x=inmDe(id);
  const max=Math.max(x.vistas,1);
- const hechos=x.check.filter(c=>c[1]).length;
+ const hechosC=x.check.filter(c=>c[1]).length;
+ const sigI=x.check.findIndex(z=>!z[1]);
  return `<div class="vista">
  <a href="#/inmuebles" class="fila tenue" style="text-decoration:none;font-size:13.5px;margin-bottom:12px">${I('atras')} Cartera</a>
  <div class="det-cab">
-  <div class="det-foto" style="background-image:${x.f}"><div class="over"><div class="serif">${x.t}</div><small>${x.z} · ${eur(x.p)}${x.op==='alquiler'?' / mes':''}</small></div></div>
+  <div class="det-foto" style="background-image:${x.f}"><div class="over"><div class="serif">${esc(x.t)}</div><small>${esc(x.z)} · ${eur(x.p)}${x.op==='alquiler'?' / mes':''}</small></div></div>
   <div>
    <span class="eyebrow">Si este inmueble despega, ganas</span>
    <div class="serif" style="font-size:54px;line-height:1;color:var(--laton-osc);margin:8px 0 6px">${eur(comision(x))}</div>
@@ -478,53 +606,70 @@ V.inmueble=(q,id)=>{
  <div class="seccion rejilla dos-col">
   <div class="rejilla" style="align-content:start">
    <div class="tarjeta fase">
-    <div class="fila entre"><div><span class="eyebrow">Etapa ${x.e+1} de 5 · ${ETAPAS[x.e]}</span><h2 style="margin-top:4px">${QUE_ES[x.e]}</h2></div><span class="chip">${hechos}/${x.check.length}</span></div>
-    <ul class="check" id="check">${x.check.map((c,i)=>`<li class="${c[1]?'hecho':''}" data-i="${i}"><span class="c">${c[1]?I('check'):''}</span><div><b>${c[0]}</b>${!c[1]&&i===x.check.findIndex(z=>!z[1])?`<small>Siguiente paso · lo dejamos preparado</small>`:''}</div></li>`).join('')}</ul>
+    <div class="fila entre"><div><span class="eyebrow">Etapa ${x.e+1} de 5 · ${ETAPAS[x.e]}</span><h2 style="margin-top:4px">${QUE_ES[x.e]}</h2></div><span class="chip">${hechosC}/${x.check.length}</span></div>
+    <ul class="check" id="check">${x.check.map((c,i)=>`<li class="${c[1]?'hecho':''}"><button class="c" data-i="${i}" aria-pressed="${!!c[1]}" aria-label="${c[1]?'Desmarcar':'Marcar como hecho'}: ${esc(c[0])}">${c[1]?I('check'):''}</button><div><b>${esc(c[0])}</b>${i===sigI?`<small>Siguiente paso · lo dejamos preparado</small>`:''}</div></li>`).join('')}</ul>
+    ${x.e<4?`<small class="tenue" style="display:block;margin-top:10px">Al completar la lista, el inmueble pasa a ${ETAPAS[x.e+1]}.</small>`:''}
    </div>
    ${x.piezas.length?`<div class="tarjeta"><div class="fila entre" style="margin-bottom:12px"><div><h2>Plan de contenido</h2><small class="tenue">Graba con el móvil; nosotros editamos, subtitulamos y montamos.</small></div></div>
-    <div class="piezas">${x.piezas.map(p=>`<div class="pieza"><span class="vid">${I(p[2]==='ok'?'check':'play')}</span><div class="tx"><b>${p[0]}</b><small>${p[1]}</small></div><span class="chip ${p[2]}">${p[3]}</span></div>`).join('')}</div></div>`:''}
+    <div class="piezas">${x.piezas.map((p,i)=>`<div class="pieza"><span class="vid">${I(p[2]==='ok'?'check':'play')}</span><div class="tx"><b>${esc(p[0])}</b><small>${esc(p[1])}</small></div>${p[2]==='av'?`<button class="btn prim" data-pub="${i}">Publicar</button>`:`<span class="chip ${p[2]}">${p[3]}</span>`}</div>`).join('')}</div></div>`:''}
   </div>
   <div class="rejilla" style="align-content:start">
    <div class="tarjeta embudo"><h2>Demanda</h2><small class="tenue">De quien lo ve a quien firma.</small>
     <div style="margin-top:12px">${[['Vistas',x.vistas],['Interesados',x.int],['Visitas',x.vis],['Ofertas',x.of]].map(r=>`<div class="paso"><span class="gris">${r[0]}</span><div class="barra"><i style="width:${r[1]?Math.max(4,Math.sqrt(r[1]/max)*100):0}%"></i></div><b>${r[1].toLocaleString('es-ES')}</b></div>`).join('')}</div>
-    ${x.vistas?`<p class="sub" style="font-size:13px;margin-top:10px">${I('chispa')} Los videos aportan el 72 % de tus vistas. Publicar el tercero suele traer 3 o 4 interesados más.</p>`:'<p class="sub" style="font-size:13px;margin-top:10px">Empieza a medir en cuanto publiques la landing.</p>'}</div>
-   <div class="tarjeta"><div class="contrato"><span class="doc">${I('doc')}</span><div style="flex:1"><h3>Contrato de servicio</h3><small class="tenue">${x.ex?'Exclusiva':'Sin exclusiva'} · ${x.op==='alquiler'?'1 mes':x.pct+' %'} · ${x.ex?180:90} días</small></div><span class="chip ${x.e>0?'ok':'av'}">${x.e>0?'Firmado':'Pendiente de firma'}</span></div></div>
+    ${x.vistas?`<p class="sub" style="font-size:13px;margin-top:10px">${I('chispa')} Los videos aportan la mayoría de tus vistas. Publicar el siguiente suele traer nuevos interesados en 48 horas.</p>`:'<p class="sub" style="font-size:13px;margin-top:10px">Empezamos a medir en cuanto publiques la landing.</p>'}
+    ${x.e>=3?`<button class="btn sec" style="width:100%;margin-top:12px" id="informe">${I('doc')} Ver y enviar el informe al propietario</button>`:''}</div>
+   <div class="tarjeta"><div class="contrato"><span class="doc">${I('doc')}</span><div style="flex:1"><h3>Contrato de servicio</h3><small class="tenue">${x.ex?'Exclusiva':'Sin exclusiva'} · ${x.op==='alquiler'?'1 mes':x.pct+' %'} · ${x.ex?180:90} días</small></div><span class="chip ${x.e>0?'ok':'av'}">${x.e>0?'Firmado':'Pendiente de firma'}</span></div>
+    ${x.e===0?`<button class="btn sec" style="width:100%;margin-top:12px" id="recordar">${I('enviar')} Recordar al propietario</button>`:''}</div>
    <div class="tarjeta"><h2>Lo que hacemos por ti</h2>
     <div class="rejilla" style="grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-     ${[['video','Video editado',x.e>=2],['cubo','Recorrido 3D',x.e>=2],['web','Landing con ofertas',x.e>=2],['chat','Informe al propietario',x.e>=3]].map(s=>`<div class="fila" style="font-size:13.5px">${I(s[0])}<span>${s[1]}</span>${s[2]?`<span class="chip ok" style="margin-left:auto;padding:2px 6px">${I('check')}</span>`:''}</div>`).join('')}
-    </div></div>
+     ${[['video','Video editado',x.e>=2],['cubo','Recorrido 3D',x.e>=2],['web','Landing con ofertas',x.e>=2],['chat','Informe al propietario',x.e>=3]].map(s=>`<div class="fila" style="font-size:13.5px">${I(s[0])}<span>${s[1]}</span>${s[2]?`<span class="chip ok" style="margin-left:auto;padding:2px 6px" aria-label="Activo">${I('check')}</span>`:`<span class="chip" style="margin-left:auto;padding:2px 7px">Pronto</span>`}</div>`).join('')}
+    </div>
+    ${x.e===1?`<button class="btn prim" style="width:100%;margin-top:14px" id="fotos360">${I('subir')} Subir fotos 360°</button>`:''}</div>
   </div>
  </div></div>`;
 };
-V.inmueble.activar=()=>document.querySelectorAll('#check li').forEach(li=>li.querySelector('.c').onclick=()=>{
- const id=location.hash.split('/')[2];const x=S.inm.find(y=>y.id===id)||S.inm[0];const c=x.check[+li.dataset.i];c[1]=c[1]?0:1;
- if(x.check.every(z=>z[1])&&x.e<4){x.e++;x.check=[['Siguiente etapa preparada',0]];aviso('¡Avanza a '+ETAPAS[x.e]+'!')}else aviso(c[1]?'Marcado como hecho':'Desmarcado');render()});
+V.inmueble.activar=(q,id)=>{
+ const x=inmDe(id);
+ document.querySelectorAll('#check .c').forEach(b=>b.onclick=()=>{const c=x.check[+b.dataset.i];c[1]=c[1]?0:1;
+  const e0=x.e;revisar(x);if(x.e===e0)aviso(c[1]?'Marcado como hecho':'Desmarcado');render()});
+ document.querySelectorAll('[data-pub]').forEach(b=>b.onclick=()=>{const m=MOVS.find(z=>z.tipo==='pub'&&z.inm===x.id&&!hechos.has(z.id));
+  if(m)hojaMovimiento(m);else{const p=x.piezas[+b.dataset.pub];hojaMovimiento({id:'pub-'+x.id+b.dataset.pub,t:'Publicar: '+p[0],inm:x.id,tipo:'pub',para:'Instagram, TikTok y la landing',txt:p[1].replace(/[«»]/g,'')+'\n\nEscríbeme y te envío el recorrido 3D completo.',min:1});}});
+ const inf=$('#informe');if(inf)inf.onclick=()=>hojaInforme(x);
+ const f=$('#fotos360');if(f)f.onclick=()=>hojaFotos(x,()=>{hechos.add('fotos');x.sig='Grabar el video crudo (30 s)';aviso('Fotos recibidas. Esta noche tienes el recorrido 3D.');render()});
+ const r=$('#recordar');if(r)r.onclick=()=>aviso('Recordatorio enviado al propietario por correo y WhatsApp.');
+};
 
-let nuevo={ex:true,pct:5,precio:'',op:'venta',paso:1};
+let nuevo={ex:true,pct:5,precio:'',op:'venta',paso:1,email:'',fotos:false};
 V.nuevo=()=>{
  const g=nuevo.precio?(nuevo.op==='alquiler'?+nuevo.precio*REPARTO:+nuevo.precio*nuevo.pct/100*REPARTO):0;
+ const err=nuevo.err||'';
  return `<div class="vista">
- <div class="eyebrow">Nuevo inmueble · 3 minutos</div>
- <h1 class="saludo">Primero, <em>tu comisión.</em></h1>
- <p class="sub">El contrato es el paso uno. Lo demás lo preparamos nosotros.</p>
- <div class="pasos"><span class="on"></span><span class="${nuevo.paso>1?'on':''}"></span><span class="${nuevo.paso>2?'on':''}"></span></div>
+ <div class="eyebrow">Nuevo inmueble · paso ${nuevo.paso} de 3</div>
+ <h1 class="saludo">${nuevo.paso===1?'Primero, <em>tu comisión.</em>':nuevo.paso===2?'Ahora, <em>el inmueble.</em>':'Por último, <em>las fotos.</em>'}</h1>
+ <p class="sub">${nuevo.paso===1?'El contrato es el paso uno. Lo demás lo preparamos nosotros.':nuevo.paso===2?'Solo lo imprescindible: el título y la descripción los redacta la IA.':'Seis fotos bastan para tu video, tu landing y tu recorrido.'}</p>
+ <div class="pasos" aria-hidden="true"><span class="on"></span><span class="${nuevo.paso>1?'on':''}"></span><span class="${nuevo.paso>2?'on':''}"></span></div>
  <div class="rejilla dos-col">
   <div class="tarjeta">
-   ${nuevo.paso===1?`<h2>1 · Contrato de servicio</h2>
-   <div class="opciones">${[[true,5],[true,6],[false,5],[false,6]].map(o=>`<button class="opcion ${nuevo.ex===o[0]&&nuevo.pct===o[1]?'on':''}" data-ex="${o[0]}" data-pct="${o[1]}"><span class="pct">${o[1]} %</span><b>${o[0]?'Exclusiva':'Sin exclusiva'}</b><small>${o[0]?'180 días · comisión blindada':'90 días · compites con otros'}</small></button>`).join('')}</div>
+   ${nuevo.paso===1?`<h2>Contrato de servicio</h2>
+   <div class="opciones" role="radiogroup" aria-label="Tipo de contrato">${[[true,5],[true,6],[false,5],[false,6]].map(o=>`<button class="opcion ${nuevo.ex===o[0]&&nuevo.pct===o[1]?'on':''}" role="radio" aria-checked="${nuevo.ex===o[0]&&nuevo.pct===o[1]}" data-ex="${o[0]}" data-pct="${o[1]}"><span class="pct">${o[1]} %</span><b>${o[0]?'Exclusiva':'Sin exclusiva'}</b><small>${o[0]?'180 días · comisión blindada':'90 días · compites con otros'}</small></button>`).join('')}</div>
    <label class="campo"><span>Operación</span><select id="op"><option value="venta" ${nuevo.op==='venta'?'selected':''}>Venta</option><option value="alquiler" ${nuevo.op==='alquiler'?'selected':''}>Alquiler</option></select></label>
-   <label class="campo"><span>Precio ${nuevo.op==='alquiler'?'mensual':''} (€)</span><input id="precio" inputmode="numeric" placeholder="Ej.: 350000" value="${nuevo.precio}"></label>
-   <label class="campo"><span>Correo del propietario</span><input type="email" placeholder="propietario@correo.com"></label>
+   <label class="campo"><span>Precio ${nuevo.op==='alquiler'?'mensual ':''}(€)</span><input id="precio" inputmode="numeric" autocomplete="off" placeholder="Ej.: 350.000" value="${nuevo.precio?Number(nuevo.precio).toLocaleString('es-ES'):''}"></label>
+   <label class="campo"><span>Correo del propietario</span><input id="email" type="email" autocomplete="off" placeholder="propietario@correo.com" value="${esc(nuevo.email)}"></label>
+   ${err?`<p style="color:var(--arcilla);font-size:13.5px;margin:10px 0 0" role="alert">${err}</p>`:''}
    <button class="btn prim" style="margin-top:18px;width:100%" id="sig">Enviar contrato para firma digital ${I('flecha')}</button>`
-   :nuevo.paso===2?`<h2>2 · El inmueble</h2>
-   <label class="campo"><span>Dirección (privada, solo la ves tú)</span><input placeholder="Calle, número, piso"></label>
+   :nuevo.paso===2?`<h2>Datos básicos</h2>
+   <label class="campo"><span>Dirección (privada, solo la ves tú)</span><input placeholder="Calle, número, piso" autocomplete="off"></label>
    <div class="rejilla" style="grid-template-columns:1fr 1fr 1fr;gap:10px"><label class="campo"><span>m²</span><input inputmode="numeric" placeholder="95"></label><label class="campo"><span>Habitaciones</span><input inputmode="numeric" placeholder="3"></label><label class="campo"><span>Baños</span><input inputmode="numeric" placeholder="2"></label></div>
-   <p class="sub" style="font-size:13px;margin-top:12px">${I('chispa')} El título y la descripción los redacta la IA; los editas si quieres.</p>
+   <p class="sub" style="font-size:13px;margin-top:12px">${I('chispa')} Si ya lo tienes en Idealista, pega el enlace y rellenamos todo por ti.</p>
+   <label class="campo"><span>Enlace de Idealista (opcional)</span><input placeholder="https://www.idealista.com/inmueble/…" autocomplete="off"></label>
    <button class="btn prim" style="margin-top:18px;width:100%" id="sig">Continuar ${I('flecha')}</button>`
-   :`<h2>3 · Fotos</h2><div class="subir">${I('subir')}<h3 style="margin-top:8px">Arrastra o elige 6 fotos</h3><small class="tenue">Con el móvil en 0,5×, girando desde el centro de cada ambiente. Las 360° van aparte.</small></div>
-   <button class="btn prim" style="margin-top:18px;width:100%" id="sig">Crear y despegar ${I('avion')}</button>`}
+   :`<h2>Fotos del inmueble</h2>
+   <button class="subir" id="elegir" style="width:100%;cursor:pointer">${I('subir')}<h3 style="margin-top:8px">${nuevo.fotos?'6 fotos listas':'Elegir 6 fotos'}</h3><small class="tenue">Con el móvil en 0,5×, desde el centro de cada ambiente.</small></button>
+   ${nuevo.fotos?`<div class="miniaturas">${['#CBBFA8','#B4A58B','#A9B89A','#C7CFD2','#D6C6AE','#9DA98F'].map(t=>`<div style="background:linear-gradient(135deg,${t},#5d5a52)"><span>${I('check')}</span></div>`).join('')}</div><div class="qc">${I('check')} 6 de 6 superan el control de calidad</div>`:''}
+   <button class="btn prim" style="margin-top:18px;width:100%;${nuevo.fotos?'':'opacity:.5'}" id="sig" ${nuevo.fotos?'':'disabled'}>Crear y despegar ${I('avion')}</button>`}
+   ${nuevo.paso>1?`<button class="btn sec" style="width:100%;margin-top:10px" id="atras">${I('atras')} Volver</button>`:''}
   </div>
-  <div class="ganancia-viva">
+  <div class="ganancia-viva" aria-live="polite">
    <span class="eyebrow" style="color:var(--champan)">Tu comisión estimada</span>
    <div class="n">${g?eur(g):'—'}</div>
    <p>${g?`${nuevo.ex?'Exclusiva':'Sin exclusiva'} · ${nuevo.op==='alquiler'?'1 mes':nuevo.pct+' %'} · tu parte del 50 %`:'Escribe el precio y la verás crecer.'}</p>
@@ -534,30 +679,45 @@ V.nuevo=()=>{
 };
 V.nuevo.activar=()=>{
  document.querySelectorAll('.opcion[data-pct]').forEach(b=>b.onclick=()=>{nuevo.ex=b.dataset.ex==='true';nuevo.pct=+b.dataset.pct;render()});
- const p=$('#precio');if(p)p.oninput=()=>{nuevo.precio=p.value.replace(/\D/g,'');const pos=p.selectionStart;render();const q=$('#precio');q.focus();q.setSelectionRange(pos,pos)};
+ const p=$('#precio');if(p)p.oninput=()=>{const crudo=p.value.replace(/\D/g,'').slice(0,9);nuevo.precio=crudo;nuevo.err='';
+  const g=crudo?(nuevo.op==='alquiler'?+crudo*REPARTO:+crudo*nuevo.pct/100*REPARTO):0;
+  document.querySelector('.ganancia-viva .n').textContent=g?eur(g):'—';
+  document.querySelector('.ganancia-viva p').textContent=g?`${nuevo.ex?'Exclusiva':'Sin exclusiva'} · ${nuevo.op==='alquiler'?'1 mes':nuevo.pct+' %'} · tu parte del 50 %`:'Escribe el precio y la verás crecer.'};
+ if(p)p.onblur=()=>{if(nuevo.precio)p.value=Number(nuevo.precio).toLocaleString('es-ES')};
+ const em=$('#email');if(em)em.oninput=()=>{nuevo.email=em.value};
  const o=$('#op');if(o)o.onchange=()=>{nuevo.op=o.value;render()};
- $('#sig').onclick=()=>{if(nuevo.paso<3){nuevo.paso++;aviso(nuevo.paso===2?'Contrato enviado. Te avisamos al firmarse.':'Datos guardados');render()}else{nuevo={ex:true,pct:5,precio:'',op:'venta',paso:1};aviso('Inmueble creado. Esta noche tienes video y recorrido.');location.hash='#/inmuebles'}};
+ const el=$('#elegir');if(el)el.onclick=()=>{nuevo.fotos=true;render()};
+ const at=$('#atras');if(at)at.onclick=()=>{nuevo.paso--;render()};
+ $('#sig').onclick=()=>{
+  if(nuevo.paso===1){
+   if(!nuevo.precio){nuevo.err='Escribe el precio para calcular tu comisión y preparar el contrato.';render();$('#precio').focus();return}
+   if(!/^\S+@\S+\.\S+$/.test(nuevo.email)){nuevo.err='Necesitamos el correo del propietario para enviarle el contrato.';render();$('#email').focus();return}
+  }
+  if(nuevo.paso<3){nuevo.paso++;aviso(nuevo.paso===2?'Contrato enviado. Te avisamos cuando lo firme.':'Datos guardados');render()}
+  else{S.inm.push({id:'n'+Date.now(),t:nuevo.op==='alquiler'?'Nuevo alquiler':'Nuevo inmueble',z:'Madrid',p:+nuevo.precio,op:nuevo.op,pct:nuevo.op==='alquiler'?100:nuevo.pct,ex:nuevo.ex,e:0,f:'linear-gradient(135deg,#D3C6B4,#8C7A62)',vistas:0,int:0,vis:0,of:0,dias:0,sig:'Esperar la firma del propietario (te avisamos)',check:[['Contrato enviado',1],['Contrato firmado',0]],piezas:[]});
+   nuevo={ex:true,pct:5,precio:'',op:'venta',paso:1,email:'',fotos:false};aviso('Inmueble creado. Esta noche tienes video y landing.');location.hash='#/inmuebles'}};
 };
 
+const LECC=[
+ ['Contrato','Cómo pedir la exclusiva sin sonar a vendedor','Enseña lo que harás: video, 3D e informe semanal. La exclusiva se pide sola.','#/inmueble/estudio','Usar en el estudio de Malasaña'],
+ ['Producción','Las 6 fotos que hacen el recorrido 3D','Centro del ambiente, 0,5×, giro completo y una al techo.','#/inmueble/chalet','Aplicar al chalet de Pozuelo'],
+ ['Lanzamiento','El gancho de los 3 primeros segundos','Precio + pregunta retiene más que cualquier adjetivo.','#/inmueble/atico','Aplicar al ático'],
+ ['Lanzamiento','Publicar 3 a 5 veces por semana','La constancia vence a la producción perfecta.','#/inmueble/piso','Publicar el video de Lavapiés'],
+ ['Demanda','Responder en menos de 5 minutos','Cada minuto de espera enfría al interesado.','#/','Ver mis movimientos de hoy'],
+ ['Cierre','Presentar una oferta al propietario','Ordena precio, forma de pago y plazos, sin opinar.','#/inmueble/atico','Usar con la oferta de Marta Ruiz']];
 V.escuela=()=>`<div class="vista">
  <div class="eyebrow">Escuela Despegue</div>
  <h1 class="saludo">Aprende en 60 segundos, <em>aplícalo hoy.</em></h1>
  <p class="sub">Nada de cursos eternos: cada lección termina en un botón que la aplica a uno de tus inmuebles.</p>
- <div class="rejilla tres seccion">${[
-  ['Contrato','Cómo pedir la exclusiva sin sonar a vendedor','El argumento de los 73 %: la mayoría de propietarios prefiere al asesor que usa video.','Usar en el estudio de Malasaña'],
-  ['Producción','Las 6 fotos que hacen el recorrido 3D','Centro del ambiente, 0,5×, giro completo y una al techo.','Aplicar al chalet de Pozuelo'],
-  ['Lanzamiento','El gancho de los 3 primeros segundos','Precio + pregunta retiene más que cualquier adjetivo.','Aplicar al ático'],
-  ['Lanzamiento','Publicar 3 a 5 veces por semana','La constancia vence a la producción perfecta.','Programar la semana'],
-  ['Demanda','Responder en menos de 5 minutos','Cada hora de espera reduce la probabilidad de contacto.','Ver interesados sin responder'],
-  ['Cierre','Presentar una oferta al propietario','Ordena precio, forma de pago y plazos; sin opinar.','Usar con la oferta de Marta Ruiz']
- ].map(l=>`<div class="tarjeta"><span class="chip">${l[0]}</span><div class="leccion" style="margin-top:14px"><span class="play">${I('play')}</span><div><h3>${l[1]}</h3><p class="sub" style="font-size:13.5px;margin-top:4px">${l[2]}</p></div></div><button class="btn sec" style="margin-top:14px;width:100%" data-ap>${l[3]} ${I('flecha')}</button></div>`).join('')}</div></div>`;
-V.escuela.activar=()=>document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>aviso('Aplicado. Lo tienes en «Hoy».'));
+ <div class="rejilla tres seccion">${LECC.map(l=>`<div class="tarjeta"><span class="chip">${l[0]}</span><div class="leccion" style="margin-top:14px"><span class="play">${I('play')}</span><div><h3>${l[1]}</h3><p class="sub" style="font-size:13.5px;margin-top:4px">${l[2]}</p></div></div><a class="btn sec" style="margin-top:14px;width:100%" href="${l[3]}">${l[4]} ${I('flecha')}</a></div>`).join('')}</div></div>`;
 
 V.equipo=()=>{
  const tot=S.equipo.reduce((a,x)=>a+x.cer,0),jg=S.equipo.reduce((a,x)=>a+x.juego,0);
  const et=[5,4,7,3,3],col=['#C9BFAE','#A68B5B','#2A4078','#0E1838','#2F7D5B'],sum=et.reduce((a,b)=>a+b,0);
- if(S.rol!=='agencia')return `<div class="vista"><div class="eyebrow">Equipo</div><h1 class="saludo">Tu equipo, <em>de un vistazo.</em></h1>
-  <p class="sub">La Torre de control es para el plan Agencia: ves cada inmueble, quién está atascado y quién lleva ritmo.</p>
+ if(S.rol!=='agencia')return `<div class="vista"><div class="eyebrow">Equipo</div><h1 class="saludo">Tu ritmo, <em>frente al equipo.</em></h1>
+  <p class="sub">Como asesor ves tu posición. La Torre de control completa es del plan Agencia.</p>
+  <div class="tarjeta seccion"><div class="fila entre"><div><span class="eyebrow">Tu puesto esta semana</span><div class="serif" style="font-size:44px;line-height:1;margin-top:6px">2.º <small class="tenue" style="font:500 14px var(--sans)">de 4 asesores</small></div></div><span class="chip ok">Pulso ${pulso()}</span></div>
+  <p class="sub" style="margin-top:10px">Te separan 2 publicaciones del primer puesto.</p></div>
   <button class="btn prim seccion" data-rol2>Ver como Agencia ${I('flecha')}</button></div>`;
  return `<div class="vista">
  <div class="eyebrow">Torre de control · Inmobiliaria Demo</div>
@@ -567,7 +727,7 @@ V.equipo=()=>{
   ${[['Inmuebles activos',sum,'+3 este mes'],['Exclusivas','68 %','objetivo 70 %'],['Respuesta media','13 min','Lucía tarda 38 min'],['Publicaciones','13 / 20','esta semana']].map(k=>`<div class="tarjeta"><span class="eyebrow">${k[0]}</span><div class="n">${k[1]}</div><small>${k[2]}</small></div>`).join('')}
  </div>
  <div class="tarjeta seccion"><h2>Dónde está cada inmueble</h2>
-  <div class="reparto">${et.map((n,i)=>`<div style="width:${n/sum*100}%;background:${col[i]}">${n}</div>`).join('')}</div>
+  <div class="reparto" role="img" aria-label="${ETAPAS.map((n,i)=>n+': '+et[i]).join(', ')}">${et.map((n,i)=>`<div style="width:${n/sum*100}%;background:${col[i]}">${n}</div>`).join('')}</div>
   <div class="leyenda">${ETAPAS.map((n,i)=>`<span><i style="background:${col[i]}"></i>${n}</span>`).join('')}</div></div>
  <div class="rejilla dos-col seccion">
   <div class="tarjeta"><h2 style="margin-bottom:12px">Asesores</h2><div class="scroll-x"><table class="equipo">
@@ -579,32 +739,33 @@ V.equipo=()=>{
    <button class="btn sec" style="width:100%;margin-top:10px" data-ap>Enviar recordatorio a cada asesor</button></div>
  </div></div>`;
 };
-V.equipo.activar=()=>{const b=$('[data-rol2]');if(b)b.onclick=()=>{S.rol='agencia';guardar();render()};document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>aviso('Recordatorios enviados'))};
+V.equipo.activar=()=>{const b=$('[data-rol2]');if(b)b.onclick=()=>{S.rol='agencia';guardar();render()};document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>{b.disabled=true;b.textContent='Recordatorios enviados';aviso('Recordatorios enviados a Carolina y Lucía')})};
 
 /* ============ Bienvenida (primer acceso) ============ */
 let bvPaso=1;
 function bienvenida(){
  const b=$('#bienvenida');b.hidden=false;
- const pie=`<div class="pie"><div class="puntos-p">${[1,2,3].map(i=>`<i class="${i<=bvPaso?'on':''}"></i>`).join('')}</div><div class="fila"><button class="saltar" id="bvSaltar">Saltar</button><button class="btn oro" id="bvSig">${bvPaso<3?'Continuar':'Ver mi día'} ${I('flecha')}</button></div></div>`;
+ const pie=`<div class="pie"><div class="puntos-p" aria-label="Paso ${bvPaso} de 3">${[1,2,3].map(i=>`<i class="${i<=bvPaso?'on':''}"></i>`).join('')}</div><div class="fila"><button class="saltar" id="bvSaltar">Saltar</button><button class="btn oro" id="bvSig">${bvPaso<3?'Continuar':'Ver mi día'} ${I('flecha')}</button></div></div>`;
  b.innerHTML=`<div class="bv vista">${bvPaso===1?`
   <span class="eyebrow">Bienvenido a Despegue</span>
   <h1>Vende más. <em>Trabaja menos.</em></h1>
   <p>Cada día te decimos el movimiento que más comisión acerca, y hacemos por ti el video, el recorrido 3D y la landing. ¿Cómo trabajas?</p>
-  <div class="opciones"><button class="opcion ${S.rol==='asesor'?'on':''}" data-r="asesor"><b>Soy asesor</b><small>Gestiono mi cartera</small></button><button class="opcion ${S.rol==='agencia'?'on':''}" data-r="agencia"><b>Dirijo una agencia</b><small>Quiero ver a mi equipo</small></button></div>`
+  <div class="opciones" role="radiogroup"><button class="opcion ${S.rol==='asesor'?'on':''}" role="radio" aria-checked="${S.rol==='asesor'}" data-r="asesor"><b>Soy asesor</b><small>Gestiono mi cartera</small></button><button class="opcion ${S.rol==='agencia'?'on':''}" role="radio" aria-checked="${S.rol==='agencia'}" data-r="agencia"><b>Dirijo una agencia</b><small>Quiero ver a mi equipo</small></button></div>`
  :bvPaso===2?`<span class="eyebrow">Tu meta</span>
   <h1>¿Cuánto quieres <em>ganar al mes?</em></h1>
   <p>La usamos para ordenar tu día: primero lo que más te acerca.</p>
-  <div class="meta-n" id="bvMeta">${eur(S.meta)}</div>
-  <input type="range" min="2000" max="20000" step="500" value="${S.meta}" id="bvRango" aria-label="Meta mensual">`
+  <div class="meta-n" id="bvMeta" aria-live="polite">${eur(S.meta)}</div>
+  <input type="range" min="2000" max="20000" step="500" value="${S.meta}" id="bvRango" aria-label="Meta mensual en euros">`
  :`<span class="eyebrow">Tu plan para esta semana</span>
   <h1>Así llegas a <em>${eur(S.meta)}.</em></h1>
   <ul class="plan"><li><span class="d">Hoy</span><div>Responde la oferta del ático · <b style="color:var(--champan)">${eur(comision(S.inm[0]))}</b></div></li><li><span class="d">Lun</span><div>Publica 2 videos ya editados</div></li><li><span class="d">Mar</span><div>Sube las 360° del chalet</div></li><li><span class="d">Vie</span><div>Notaría del dúplex · cobras ${eur(comision(S.inm[1]))}</div></li></ul>`}
   ${pie}</div>`;
  b.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{S.rol=x.dataset.r;bienvenida()});
  const r=$('#bvRango');if(r)r.oninput=()=>{S.meta=+r.value;$('#bvMeta').textContent=eur(S.meta)};
- const fin=()=>{b.hidden=true;guardar();location.hash=S.rol==='agencia'?'#/equipo':'#/';render()};
+ const fin=()=>{b.hidden=true;guardar();location.hash=S.rol==='agencia'?'#/equipo':'#/';render();programarLead()};
  $('#bvSaltar').onclick=fin;
  $('#bvSig').onclick=()=>{if(bvPaso<3){bvPaso++;bienvenida()}else fin()};
+ $('#bvSig').focus();
 }
 
 /* ============ Enrutador ============ */
@@ -612,14 +773,16 @@ function render(){
  const h=location.hash||'#/';const [ruta,qs]=h.split('?');const q=new URLSearchParams(qs||'');
  const partes=ruta.split('/');const clave=partes[1]||'hoy';
  const v=V[clave]||V.hoy;
- marco(ruta==='#/'?'#/':ruta.startsWith('#/inmueble/')?'#/inmueble':ruta);
- $('#vista').innerHTML=v(q,partes[2]);v.activar&&v.activar();
+ marco(rutaActual());
+ $('#vista').innerHTML=v(q,partes[2]);v.activar&&v.activar(q,partes[2]);
+ document.title=({hoy:'Hoy',inmuebles:'Inmuebles',inmueble:'Inmueble',nuevo:'Nuevo inmueble',escuela:'Escuela',equipo:'Equipo'}[clave]||'Hoy')+' · Despegue';
 }
-addEventListener('hashchange',()=>{render();scrollTo({top:0})});
+addEventListener('hashchange',()=>{render();scrollTo({top:0});$('#vista').focus({preventScroll:true})});
 addEventListener('scroll',()=>$('#top').classList.toggle('sombra',scrollY>8),{passive:true});
+$('#vista').tabIndex=-1;
 const prev=leer();if(prev){S.rol=prev.rol;S.meta=prev.meta}
 render();
-if(!prev||new URLSearchParams(location.search).has('inicio'))bienvenida();
+if(!prev||new URLSearchParams(location.search).has('inicio'))bienvenida();else programarLead();
 </script>
 </body>
 </html>
