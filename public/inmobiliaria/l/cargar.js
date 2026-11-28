@@ -38,10 +38,13 @@ function escenas(fotos) {
 function noPublicada() {
   document.body.innerHTML = `<main style="min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px;font-family:Geist,system-ui;background:#F4EFE6;color:#0E1838"><div><h1 style="font:400 40px/1.1 'Instrument Serif',Georgia,serif;margin:0 0 10px">Este inmueble ya no está publicado</h1><p>Puede que se haya vendido o que el enlace esté incompleto.</p></div></main>`;
 }
-let p = null;
-try { const d = slug ? await fs.getDoc(fs.doc(db, 'publico', slug)) : null; p = d && d.exists() ? d.data() : null; } catch (e) { p = null; }
+// El servidor entrega los datos dentro de la página cuando las fotos están en Storage: cero esperas.
+let p = window.__PUB?.p || null, fotos = window.__PUB?.fotos || null;
+if (!p) {
+  try { const d = slug ? await fs.getDoc(fs.doc(db, 'publico', slug)) : null; p = d && d.exists() ? d.data() : null; } catch (e) { p = null; }
+}
 if (!p) { noPublicada(); throw new Error('landing no publicada'); }
-const fotos = (await fs.getDocs(fs.query(fs.collection(db, 'publico', slug, 'fotos'), fs.orderBy('orden')))).docs.map(d => d.data());
+if (!fotos) fotos = (await fs.getDocs(fs.query(fs.collection(db, 'publico', slug, 'fotos'), fs.orderBy('orden')))).docs.map(d => d.data());
 const [zona, ciudad] = String(p.zona || '').split(',').map(t => t.trim());
 const tipo = /apartamento|piso|ático|atico|dúplex|duplex|casa|chalet|estudio|local|oficina|terreno|quinta|townhouse|penthouse|galpón|galpon/i.exec(p.titulo || '')?.[0] || 'Inmueble';
 const Tipo = tipo.charAt(0).toUpperCase() + tipo.slice(1).toLowerCase();
@@ -58,7 +61,7 @@ const D = {
 document.getElementById('datos').textContent = JSON.stringify(D);
 const meta = (k, v, prop) => { const m = document.createElement('meta'); m.setAttribute(prop ? 'property' : 'name', k); m.content = v; document.head.appendChild(m); };
 document.title = `${p.titulo} · ${D.precio}`;
-meta('og:title', `${p.titulo} — ${D.precio}`, true); meta('og:description', `${Tipo} ${D.operacion} en ${p.zona}`, true);
+if (!document.querySelector('meta[property="og:title"]')) { meta('og:title', `${p.titulo} — ${D.precio}`, true); meta('og:description', `${Tipo} ${D.operacion} en ${p.zona}`, true); }
 
 window.despegueEnviar = async (tipoForm, datos) => {
   const d = { nombre: String(datos.nombre || '').trim().slice(0, 80), origen: 'Landing', estado: 'Nuevo', slug, consentimiento: true, creado: fs.serverTimestamp(), interes: tipoForm === 'oferta' ? 'oferta' : 'visita' };

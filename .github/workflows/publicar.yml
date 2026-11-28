@@ -57,7 +57,7 @@ jobs:
           service_account: github-publicar@despegue-labs.iam.gserviceaccount.com
       - name: Publicar
         run: |
-          npm i -g firebase-tools@13 >/dev/null
+          npm i -g firebase-tools@14 >/dev/null
           FIREBASE_PROJECT=despegue-labs ./deploy.sh
       - name: Comprobar en vivo
         run: |
@@ -65,3 +65,7 @@ jobs:
           for u in https://despegue.io/ https://inmobiliaria.despegue.io/ https://inmobiliaria.despegue.io/app/ https://inmobiliaria.despegue.io/prueba/; do
             c=$(curl -s -o /dev/null -w '%{http_code}' -L "$u"); echo "$c $u"; [ "$c" = 200 ] || exit 1
           done
+          # Servidor: la landing llega con vista previa para WhatsApp y su imagen se genera.
+          L=https://inmobiliaria.despegue.io/l/apartamento-con-vista-al-avila-y4z5
+          curl -s "$L" | grep -q 'og:image' && echo "200 vista previa $L" || { echo "Falta og:image en $L"; exit 1; }
+          c=$(curl -s -o /dev/null -w '%{http_code}' -L "$L/og.jpg"); echo "$c $L/og.jpg"; [ "$c" = 200 ] || exit 1

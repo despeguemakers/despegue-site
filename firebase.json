@@ -57,30 +57,50 @@
               "value": "strict-origin-when-cross-origin"
             }
           ]
-        },
-        {
-          "source": "/l/**",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache"
-            }
-          ]
-        },
-        {
-          "source": "/inmobiliaria/l/**",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache"
-            }
-          ]
         }
       ],
       "rewrites": [
         {
+          "source": "/l/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
           "source": "/inmobiliaria/l/**",
-          "destination": "/inmobiliaria/l/index.html"
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/c",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/c/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/inmobiliaria/c",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/inmobiliaria/c/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
         }
       ]
     },
@@ -141,24 +161,6 @@
               "value": "strict-origin-when-cross-origin"
             }
           ]
-        },
-        {
-          "source": "/l/**",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache"
-            }
-          ]
-        },
-        {
-          "source": "/inmobiliaria/l/**",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache"
-            }
-          ]
         }
       ],
       "redirects": [
@@ -191,11 +193,45 @@
       "rewrites": [
         {
           "source": "/l/**",
-          "destination": "/inmobiliaria/l/index.html"
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
         },
         {
           "source": "/inmobiliaria/l/**",
-          "destination": "/inmobiliaria/l/index.html"
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/c",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/c/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/inmobiliaria/c",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/inmobiliaria/c/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
         }
       ]
     }
@@ -216,5 +252,18 @@
   },
   "storage": {
     "rules": "storage.rules"
-  }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.log",
+        "firebase-debug.log"
+      ]
+    }
+  ]
 }

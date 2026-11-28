@@ -13,6 +13,8 @@ const auth = fa.getAuth(app);
 auth.languageCode = 'es';
 const db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
 let storage = null; try { storage = fst.getStorage(app); } catch (e) { storage = null; }
+const ffn = await import(`https://www.gstatic.com/firebasejs/${V_SDK}/firebase-functions.js`);
+const servidor = (nombre, datos) => ffn.httpsCallable(ffn.getFunctions(app, 'europe-southwest1'), nombre)(datos).then(r => r.data);
 
 /* ============ Utilidades ============ */
 const P = {
@@ -130,7 +132,7 @@ function suscribirDetalle(id) {
       S.interesados[id] = s.docs.map(d => ({ id: d.id, ...d.data() }));
       if (!primera) s.docChanges().filter(c => c.type === 'added' && c.doc.data().origen === 'Landing' && !c.doc.metadata.hasPendingWrites).forEach(c => aviso(`Nuevo interesado desde la landing: ${c.doc.data().nombre} · ${inmDe(id)?.titulo || ''}`));
       render(); }),
-    fs.onSnapshot(fs.query(fs.collection(db, ...base, 'fotos'), fs.orderBy('orden')), s => { S.fotos[id] = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); })
+    fs.onSnapshot(fs.query(fs.collection(db, ...base, 'fotos'), fs.orderBy('orden')), s => { S.fotos[id] = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); migrarFotos(id); })
   ];
   if (x.asesor === S.user.uid || esAdmin()) {
     subsDetalle[id].push(fs.onSnapshot(fs.doc(db, ...base, 'privado', 'propietario'), d => { S.privado[id] = d.exists() ? d.data() : {}; }, () => {}));
@@ -733,12 +735,65 @@ VV.cuenta = () => `<div class="vista"><div class="eyebrow">Tu cuenta</div><h1 cl
   <div class="rejilla dos-col seccion"><div class="tarjeta"><h2>Plan</h2><p class="sub" style="margin-top:6px">${S.inmo?.plan === 'prueba' ? 'Prueba gratis de 14 días.' : 'Plan ' + esc(S.inmo?.plan)}</p><a class="btn prim" style="margin-top:12px" href="/inmobiliaria/#planes">Ver planes</a></div>
   <div class="tarjeta"><h2>Tu WhatsApp</h2><p class="sub" style="margin-top:6px">Aparece en tus landings para que los interesados te escriban.</p><div class="fila" style="gap:8px;margin-top:10px"><input id="telC" type="tel" value="${esc(S.perfil?.telefono || '')}" placeholder="+58 412 000 0000" style="flex:1;padding:10px 12px;border:1px solid var(--arena-2);border-radius:10px"><button class="btn prim mini" id="guardarTel">Guardar</button></div></div>
   <div class="tarjeta"><h2>Sesión</h2><p class="sub" style="margin-top:6px">Cierra la sesión en este dispositivo.</p><button class="btn sec" style="margin-top:12px" id="salirC">${I('salir')} Cerrar sesión</button></div></div>
-  <div class="rejilla dos-col seccion"><a class="tarjeta" href="#/escuela" style="text-decoration:none"><h2>${I('escuela')} Escuela</h2><p class="sub">Lecciones de 60 segundos.</p></a><a class="tarjeta" href="#/equipo" style="text-decoration:none"><h2>${I('torre')} Equipo</h2><p class="sub">Tu equipo y la Torre de control.</p></a></div></div>`;
+  <div class="rejilla dos-col seccion"><a class="tarjeta" href="#/escuela" style="text-decoration:none"><h2>${I('escuela')} Escuela</h2><p class="sub">Lecciones de 60 segundos.</p></a><a class="tarjeta" href="#/equipo" style="text-decoration:none"><h2>${I('torre')} Equipo</h2><p class="sub">Tu equipo y la Torre de control.</p></a>${esAdmin() ? `<a class="tarjeta" href="#/ajustes" style="text-decoration:none"><h2>${I('web')} Ajustes de la inmobiliaria</h2><p class="sub">Nombre, reparto, catálogo y dominio propio.</p></a>` : ''}</div></div>`;
 VV.cuenta.activar = () => { $('#salirC').onclick = () => fa.signOut(auth); $('#guardarTel').onclick = async () => { const t = $('#telC').value.trim(); await fs.updateDoc(fs.doc(db, 'usuarios', S.user.uid), { telefono: t }); S.perfil.telefono = t; aviso('WhatsApp guardado'); }; };
 
+
+/* ============ Ajustes de la inmobiliaria (solo dirección) ============ */
+const urlCatalogo = () => S.inmo?.dominio?.estado === 'activo' ? `https://${S.inmo.dominio.nombre}/` : `https://inmobiliaria.despegue.io/c/${S.tid}`;
+let estadoDominio = null;
+function tablaDNS(e) {
+  if (!e?.dominio) return '';
+  const est = { activo: ['ok', 'Activo con HTTPS'], certificando: ['av', 'DNS correcto · creando el certificado (hasta 24 h)'], 'esperando-dns': ['av', 'Esperando los registros DNS'] }[e.estado] || ['av', 'Comprobando…'];
+  return `<div class="fila entre" style="flex-wrap:wrap;gap:8px;margin-top:12px"><b>${esc(e.dominio)}</b><span class="chip ${est[0]}">${est[1]}</span></div>
+   ${e.registros?.length ? `<p class="sub" style="margin-top:10px;font-size:14px">En el panel donde compraste el dominio (GoDaddy, Hostinger, Cloudflare…), abre «DNS» y deja estos registros:</p>
+   <div class="dns">${e.registros.map(r => `<div class="dns-f ${r.accion === 'borrar' ? 'borrar' : ''}"><span class="chip ${r.accion === 'borrar' ? 'mal' : 'ok'}">${r.accion === 'borrar' ? 'Borrar' : 'Añadir'}</span><div><small>Tipo</small><b>${esc(r.tipo)}</b></div><div><small>Nombre</small><b>${esc(r.nombre === e.dominio ? '@' : r.nombre.replace('.' + e.dominio.split('.').slice(-2).join('.'), ''))}</b></div><div class="v"><small>Valor</small><code>${esc(r.valor)}</code></div><button class="btn sec mini" data-copiar="${esc(r.valor)}">Copiar</button></div>`).join('')}</div>
+   <p class="tenue" style="font-size:13px">Los cambios de DNS tardan de minutos a unas horas. Pulsa «Comprobar» cuando los hayas guardado.</p>` : ''}
+   <div class="acc" style="justify-content:flex-start;margin-top:10px"><button class="btn sec mini" id="compDom">Comprobar</button><button class="btn sec mini" id="quitarDom">Quitar dominio</button></div>`;
+}
+VV.ajustes = () => {
+  if (!esAdmin()) return `<div class="vista"><h1 class="saludo">Ajustes</h1><p class="sub">Solo la dirección de la inmobiliaria puede cambiar estos ajustes.</p></div>`;
+  const i = S.inmo || {};
+  return `<div class="vista"><div class="eyebrow">Ajustes</div><h1 class="saludo">${esc(i.nombre || 'Tu inmobiliaria')}</h1>
+  <div class="rejilla dos-col seccion">
+   <div class="tarjeta"><h2>Datos de la inmobiliaria</h2>
+    <label class="campo"><span>Nombre comercial</span><input id="ajNom" value="${esc(i.nombre || '')}" maxlength="80"></label>
+    <label class="campo"><span>Comisión para el asesor (%)</span><input id="ajRep" type="number" min="0" max="100" value="${esc(i.reparto ?? 50)}"></label>
+    <button class="btn prim" id="ajGuardar">Guardar</button></div>
+   <div class="tarjeta"><h2>Tu catálogo público</h2><p class="sub" style="margin-top:6px">Todas las landings publicadas por tu equipo, en una sola página que puedes compartir.</p>
+    <div class="fila" style="gap:8px;margin-top:12px;flex-wrap:wrap"><a class="btn prim" target="_blank" rel="noopener" href="${urlCatalogo()}">${I('web')} Ver catálogo</a><button class="btn sec" data-copiar="${urlCatalogo()}">Copiar enlace</button></div></div>
+  </div>
+  <div class="tarjeta seccion"><h2>Dominio propio</h2>
+   <p class="sub" style="margin-top:6px">Usa tu dominio para el catálogo y las landings (por ejemplo <b>propiedades.tuagencia.com</b>). Nosotros creamos el certificado HTTPS; tú solo copias los registros DNS que te mostramos.</p>
+   <div id="domZona">${i.dominio?.nombre ? (estadoDominio ? tablaDNS(estadoDominio) : `<p class="tenue" style="margin-top:10px">Consultando ${esc(i.dominio.nombre)}…</p>`) :
+   `<div class="fila" style="gap:8px;margin-top:12px;flex-wrap:wrap"><input id="domIn" placeholder="propiedades.tuagencia.com" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:220px;padding:12px;border:1px solid var(--arena-2);border-radius:10px"><button class="btn oro" id="domOk">Conectar</button></div>`}</div>
+   <p class="error" id="domErr" role="alert"></p></div></div>`;
+};
+VV.ajustes.activar = () => {
+  if (!esAdmin()) return;
+  document.querySelectorAll('[data-copiar]').forEach(b => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copiar); aviso('Copiado'); });
+  $('#ajGuardar').onclick = async () => {
+    const nombre = $('#ajNom').value.trim().slice(0, 80), reparto = Math.max(0, Math.min(100, Number($('#ajRep').value) || 0));
+    if (!nombre) return aviso('Escribe el nombre');
+    try { await fs.updateDoc(fs.doc(db, 'inmobiliarias', S.tid), { nombre, reparto }); S.inmo = { ...S.inmo, nombre, reparto }; aviso('Ajustes guardados'); render(); } catch (e) { console.error(e); aviso('No se pudo guardar'); }
+  };
+  const err = t => { const e = $('#domErr'); if (e) e.textContent = t || ''; };
+  const llamar = async (datos, boton) => {
+    err(''); if (boton) { boton.disabled = true; boton.dataset.t = boton.textContent; boton.textContent = 'Un momento…'; }
+    try { estadoDominio = await servidor('dominio', datos); S.inmo = { ...S.inmo, dominio: estadoDominio.dominio ? { nombre: estadoDominio.dominio, estado: estadoDominio.estado } : undefined }; if (!estadoDominio.dominio) estadoDominio = null; render(); }
+    catch (e) { console.error(e); err(e.message?.replace(/^.*?: /, '') || 'No se pudo completar. Inténtalo de nuevo.'); if (boton) { boton.disabled = false; boton.textContent = boton.dataset.t; } }
+  };
+  $('#domOk') && ($('#domOk').onclick = () => { const d = $('#domIn').value.trim(); if (!d) return err('Escribe tu dominio'); llamar({ accion: 'conectar', dominio: d }, $('#domOk')); });
+  $('#compDom') && ($('#compDom').onclick = () => llamar({ accion: 'estado' }, $('#compDom')));
+  $('#quitarDom') && ($('#quitarDom').onclick = () => { if (confirmarQuitar()) llamar({ accion: 'quitar' }, $('#quitarDom')); });
+  if (S.inmo?.dominio?.nombre && !estadoDominio) llamar({ accion: 'estado' });
+};
+let confirmaQuitar = 0;
+function confirmarQuitar() { if (Date.now() - confirmaQuitar < 4000) return true; confirmaQuitar = Date.now(); aviso('Pulsa otra vez «Quitar dominio» para confirmar'); return false; }
+
 /* ============ Fotos: compresión y control de calidad en el móvil ============ */
-/* Mientras el proyecto esté en el plan gratuito (sin Storage), cada foto se guarda comprimida (WebP, ~1280 px)
-   dentro de Firestore. Con Blaze activo se subirá a Storage y aquí solo cambiará el campo «src». */
+/* Cada foto se comprime en el móvil (WebP, ~1280 px) y se sube a Storage en Madrid; en Firestore queda solo su URL.
+   Si Storage no respondiera, se guarda comprimida dentro de Firestore para no perder el trabajo del asesor. */
 async function prepararFoto(archivo) {
   const bmp = await createImageBitmap(archivo);
   const lado = (max, w, h) => { const k = Math.min(1, max / Math.max(w, h)); return [Math.round(w * k), Math.round(h * k)]; };
@@ -758,7 +813,7 @@ async function prepararFoto(archivo) {
   let c = pintar(1280), b = await aBlob(c, 0.78);
   if (b.size > 600000) { c = pintar(1024); b = await aBlob(c, 0.7); }
   const mini = await aURL(await aBlob(pintar(480), 0.7));
-  return { src: await aURL(b), mini, ancho: c.width, alto: c.height, qc: { ok: !notas.length, nota: notas.join(', '), luz: Math.round(media), nitidez: Math.round(nitidez) } };
+  return { blob: b, src: null, aURL: () => aURL(b), mini, ancho: c.width, alto: c.height, qc: { ok: !notas.length, nota: notas.join(', '), luz: Math.round(media), nitidez: Math.round(nitidez) } };
 }
 function hojaFotos(x) {
   hoja(`<span class="eyebrow">${esc(x.titulo)}</span><h2 class="serif">Subir fotos</h2>
@@ -783,11 +838,41 @@ function hojaFotos(x) {
       catch (e) { console.error(e); ok.disabled = false; ok.textContent = 'Guardar fotos'; aviso('No se pudieron guardar las fotos'); } };
   });
 }
+async function subirFoto(x, fid, blob) {
+  if (!storage) return null;
+  const ruta = `inmobiliarias/${S.tid}/inmuebles/${x.id}/fotos/${fid}.webp`;
+  const r = fst.ref(storage, ruta);
+  await fst.uploadBytes(r, blob, { contentType: 'image/webp', cacheControl: 'public, max-age=31536000, immutable' });
+  return await fst.getDownloadURL(r);
+}
+/* Fotos antiguas guardadas dentro de Firestore: se pasan a Storage una sola vez y la landing se actualiza sola. */
+const migrando = new Set();
+async function migrarFotos(id) {
+  const x = inmDe(id), fts = (S.fotos[id] || []).filter(f => String(f.src || '').startsWith('data:'));
+  if (!storage || !x || !fts.length || migrando.has(id) || !(x.asesor === S.user.uid || esAdmin())) return;
+  migrando.add(id);
+  try {
+    for (const f of fts) {
+      const blob = await (await fetch(f.src)).blob();
+      const url = await subirFoto(x, f.id, blob);
+      await fs.updateDoc(fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', id, 'fotos', f.id), { src: url });
+    }
+    await new Promise(r => setTimeout(r, 1500));
+    const y = inmDe(id);
+    if (y?.landing?.publicada && (S.fotos[id] || []).every(f => /^https:/.test(f.src))) await publicar(y, y.landing.destacados || [], S.perfil?.telefono || '');
+  } catch (e) { console.warn('migración de fotos pendiente', e); }
+  finally { migrando.delete(id); }
+}
 async function guardarFotos(x, listas) {
   const ya = (S.fotos[x.id] || []).length;
   for (let i = 0; i < listas.length; i += 4) {   // lotes pequeños: cada foto pesa hasta ~0,8 MB
     const bt = fs.writeBatch(db);
-    listas.slice(i, i + 4).forEach((f, k) => bt.set(fs.doc(fs.collection(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'fotos')), { src: f.src, ancho: f.ancho, alto: f.alto, qc: f.qc, orden: ya + i + k, creado: fs.serverTimestamp() }));
+    const lote = listas.slice(i, i + 4);
+    await Promise.all(lote.map(async f => {
+      f.ref = fs.doc(fs.collection(db, 'inmobiliarias', S.tid, 'inmuebles', x.id, 'fotos'));
+      f.src = await subirFoto(x, f.ref.id, f.blob).catch(e => { console.warn('Storage', e); return null; }) || await f.aURL();
+    }));
+    lote.forEach((f, k) => bt.set(f.ref, { src: f.src, ancho: f.ancho, alto: f.alto, qc: f.qc, orden: ya + i + k, creado: fs.serverTimestamp(), ...(f.ruta ? { ruta: f.ruta } : {}) }));
     await bt.commit();
   }
   const cambios = { actualizado: fs.serverTimestamp() };
@@ -813,6 +898,7 @@ function hojaPublicar(x) {
   const L = x.landing || {};
   hoja(`<span class="eyebrow">${L.publicada ? 'Actualizar' : 'Publicar'} landing</span><h2 class="serif">${esc(x.titulo)}</h2>
    <label class="campo"><span>Lo mejor del inmueble (separado por comas)</span><input id="dest" value="${esc((L.destacados || []).join(', '))}" placeholder="Ej.: vista al Ávila, terraza, pozo de agua, planta eléctrica" autocomplete="off"></label>
+   <label class="campo"><span>Código Flex (opcional)</span><input id="flexP" value="${esc(x.codigoFlex || '')}" placeholder="Ej.: 25-8169" autocomplete="off" inputmode="numeric" maxlength="20"></label>
    <label class="campo"><span>Tu WhatsApp para los interesados</span><input id="telA" type="tel" value="${esc(S.perfil?.telefono || '')}" placeholder="+58 412 000 0000" autocomplete="tel"></label>
    <p class="tenue" style="font-size:13px">La descripción se redacta sola con los datos del inmueble y lo que escribas arriba. No se publican la dirección exacta ni los datos del propietario.</p>
    <p class="error" id="errP" role="alert"></p>
@@ -823,6 +909,8 @@ function hojaPublicar(x) {
     const tel = h.querySelector('#telA').value.trim();
     try {
       if (tel !== (S.perfil?.telefono || '')) { await fs.updateDoc(fs.doc(db, 'usuarios', S.user.uid), { telefono: tel }); S.perfil.telefono = tel; }
+      const flex = h.querySelector('#flexP').value.trim().slice(0, 20);
+      if (flex !== (x.codigoFlex || '')) { await fs.updateDoc(refInm(x.id), { codigoFlex: flex }); x = { ...x, codigoFlex: flex }; }
       await publicar(x, h.querySelector('#dest').value.split(',').map(t => t.trim()).filter(Boolean), tel);
       cerrarHoja(); aviso('Landing publicada. Compártela y los interesados llegarán solos.');
     } catch (e) { console.error(e); b.disabled = false; b.textContent = 'Publicar'; h.querySelector('#errP').textContent = 'No se pudo publicar. Inténtalo de nuevo.'; }
@@ -835,7 +923,7 @@ async function publicar(x, destacados, tel) {
     tid: S.tid, iid: x.id, asesor: x.asesor, asesorNombre: x.asesorNombre || S.perfil?.nombre || '', asesorTel: tel || '', agencia: S.inmo?.nombre || '',
     titulo: x.titulo, zona: x.zona, precio: x.precio, moneda: x.moneda || 'USD', operacion: x.operacion, m2: x.m2 || null, hab: x.hab || null, banos: x.banos || null,
     descripcion: descripcionDe(x, destacados), destacados, disponibilidad: x.disponibilidad || 'Disponible', portada: x.portadaMini || fts[0]?.src || '',
-    codigo: x.codigo || ('DSP-' + new Date().getFullYear().toString().slice(2) + '-' + slug.slice(-4).toUpperCase()),
+    codigo: x.codigoFlex ? `Flex ${x.codigoFlex}` : x.codigo || ('DSP-' + new Date().getFullYear().toString().slice(2) + '-' + slug.slice(-4).toUpperCase()),
     nFotos: fts.length, publicado: true, actualizado: fs.serverTimestamp()
   };
   const ref = fs.doc(db, 'publico', slug);
@@ -863,7 +951,7 @@ function render() {
   $('#vista').innerHTML = v(q, partes[2]); v.activar && v.activar(q, partes[2]);
   if (foco && $('#' + foco) && /INPUT|TEXTAREA|SELECT/.test($('#' + foco).tagName)) $('#' + foco).focus();
   const pt = document.querySelector('.pestanas a.on'); if (pt) pt.parentNode.scrollLeft = pt.offsetLeft - pt.parentNode.clientWidth / 2 + pt.clientWidth / 2;
-  document.title = ({ hoy: 'Hoy', inmuebles: 'Inmuebles', inmueble: inmDe(partes[2])?.titulo || 'Inmueble', nuevo: 'Nuevo inmueble', escuela: 'Escuela', equipo: 'Equipo', videos: 'Videos', cuenta: 'Tu cuenta' }[clave] || 'Hoy') + ' · Despegue';
+  document.title = ({ hoy: 'Hoy', inmuebles: 'Inmuebles', inmueble: inmDe(partes[2])?.titulo || 'Inmueble', nuevo: 'Nuevo inmueble', escuela: 'Escuela', equipo: 'Equipo', videos: 'Videos', cuenta: 'Tu cuenta', ajustes: 'Ajustes' }[clave] || 'Hoy') + ' · Despegue';
 }
 addEventListener('hashchange', () => { render(); scrollTo({ top: 0 }); });
 addEventListener('scroll', () => $('#top').classList.toggle('sombra', scrollY > 8), { passive: true });
