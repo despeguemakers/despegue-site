@@ -864,6 +864,10 @@ def procesar_ambiente(amb, cache, prof, h_cam, sal):
         informe["estado"] = "aceptable"
     eq = rellenar(mejorar(eq, float(amb.get("mejora", 1.0)), cob), cob)
     informe["dominante_luz"] = getattr(balance_blancos, "ultima", None)
+    if (informe["dominante_luz"] or 0) > 0.6:
+        informe["avisos"].append("Luz muy cálida (solo bombillas): el color no se puede corregir del todo. Fotografía de día, con cortinas abiertas y las luces encendidas.")
+        if informe["estado"] == "ok":
+            informe["estado"] = "aceptable"
     dist = profundidad_equirect(eq, prof, h_cam, cob)
     aid = amb["id"]
     guardar_jpg(eq, sal / f"{aid}.jpg", ANCHO_EQ, 86)
