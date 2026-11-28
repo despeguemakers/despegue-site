@@ -563,6 +563,27 @@ def limites(cob: np.ndarray) -> dict:
 
 
 # ================================================================ 2. mejora de imagen
+def balance_blancos(x: np.ndarray, val: np.ndarray, intensidad: float = 1.0) -> np.ndarray:
+    """Ganancias RGB. El color de la luz se estima en las zonas claras y casi neutras (techo blanco,
+    sofás y marcos claros), no en la media de la imagen: así una pared crema no se «corrige» hacia el azul.
+    Corrige casi del todo una dominante fuerte (bombillas, fluorescentes) y deja un punto de calidez."""
+    p = x[::3, ::3][val[::3, ::3]]
+    lum = luminancia(p)
+    alto = (lum > np.percentile(lum, 75)) & (lum < np.percentile(lum, 99)) & (p.max(1) < .985)
+    c = p[alto]
+    if len(c) < 200:
+        c = p
+    sat = (c.max(1) - c.min(1)) / np.maximum(c.max(1), 1e-4)
+    neutros = c[sat <= np.percentile(sat, 35)]
+    luz = np.median(neutros, 0) if len(neutros) > 50 else c.mean(0)
+    luz = luz / max(float(luz.mean()), 1e-4)
+    dominante = float(np.log(max(luz[0], 1e-4) / max(luz[2], 1e-4)))      # >0 cálida, <0 fría
+    fuerza = (0.45 + min(0.4, max(0.0, abs(dominante) - 0.08) * 1.2)) * intensidad
+    gan = (1 / np.maximum(luz, 1e-4)) ** fuerza
+    gan = gan / float(gan @ np.array([.2126, .7152, .0722]))                   # sin cambiar el brillo
+    return (gan * np.array([1.02, 1.0, 0.975]) ** intensidad).astype(np.float32)
+
+
 def mejorar(img: np.ndarray, intensidad: float = 1.0, mascara: np.ndarray | None = None) -> np.ndarray:
     import cv2
     x = img.astype(np.float32)
@@ -570,16 +591,7 @@ def mejorar(img: np.ndarray, intensidad: float = 1.0, mascara: np.ndarray | None
     val = (mascara > .5) if mascara is not None else np.ones(lum.shape, bool)
     if not val.any():
         val = np.ones(lum.shape, bool)
-    lv = lum[val]
-    sel = val & (lum > np.percentile(lv, 20)) & (lum < np.percentile(lv, 92))
-    medias = x[sel].mean(0) if sel.any() else x.reshape(-1, 3).mean(0)
-    # Balance de blancos adaptativo: corrige poco una luz natural y mucho una dominante fuerte
-    # (bombillas cálidas de noche, fluorescentes verdosos). Siempre deja un punto de calidez.
-    dominante = float(np.log(max(medias[0], 1e-4) / max(medias[2], 1e-4)))   # >0 cálida, <0 fría
-    fuerza = 0.35 + min(0.5, max(0.0, abs(dominante) - 0.12) * 1.6)
-    gan = (medias.mean() / np.maximum(medias, 1e-4)) ** (fuerza * intensidad)
-    calidez = np.array([1.025, 1.0, 0.965], np.float32) if dominante < 0.25 else np.array([1.012, 1.0, 0.985], np.float32)
-    x = x * gan * calidez ** intensidad
+    x = x * balance_blancos(x, val, intensidad)
     lum = luminancia(x)
     med = float(np.median(lum[val]))
     g = math.log(0.43) / math.log(min(max(med, 0.05), 0.9))
