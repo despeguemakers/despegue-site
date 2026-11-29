@@ -59,11 +59,14 @@ export const capa = {
   },
   ambiente: ({ etiqueta, frase, n, total }) => {
     const ls = lineas(frase, 24).slice(0, 3);
+    const alto = 150 + ls.length * 82;
     return svg(`<rect y="${H * 0.42}" width="${W}" height="${H * 0.58}" fill="url(#abajo)"/>
+      <rect x="70" y="${1085}" width="${W - 140}" height="${alto}" rx="30" fill="${MARINO}" fill-opacity=".72"/>
       ${textoSans(etiqueta.toUpperCase(), 1150, 34, CHAMPAN, 600, 5)}${textoSerif(ls, 1250, 78)}
       ${textoSans(`${n} / ${total}`, 300, 28, '#ffffff', 500, 3)}`);
   },
-  precio: ({ precio, operacion, extra }) => svg(`<rect width="${W}" height="${H}" fill="#070b1a" fill-opacity=".55"/>
+  precio: ({ precio, operacion, extra }) => svg(`<rect width="${W}" height="${H}" fill="#070b1a" fill-opacity=".35"/>
+      <rect x="90" y="660" width="${W - 180}" height="${extra?.length ? 520 : 400}" rx="36" fill="${MARINO}" fill-opacity=".8"/>
       ${textoSans((operacion === 'alquiler' ? 'Alquiler' : 'Precio').toUpperCase(), 760, 36, CHAMPAN, 600, 6)}
       ${textoSerif([precio], 900, precio.length > 12 ? 120 : 150)}
       ${(extra || []).slice(0, 2).map((e, i) => textoSans(e, 1020 + i * 64, 42, '#ffffff', 500)).join('')}`),
@@ -71,8 +74,8 @@ export const capa = {
       <rect x="90" y="420" width="900" height="2" fill="${LATON}" fill-opacity=".6"/>
       ${textoSans((agencia || 'Despegue').toUpperCase(), 380, 34, CHAMPAN, 600, 6)}
       ${textoSerif(['Agenda tu', 'visita hoy'], 640, 150)}
-      ${asesor ? textoSans(asesor, 1000, 52, '#ffffff', 600) : ''}${telefono ? textoSans(`WhatsApp ${telefono}`, 1080, 44, CHAMPAN, 500) : ''}
-      ${url ? textoSans(url, 1220, 34, '#c9cfdf', 500) : ''}${codigo ? textoSans(`Ref. ${codigo}`, 1290, 30, '#8a90a2', 500, 2) : ''}`),
+      ${asesor ? textoSans(asesor, 1000, 52, '#ffffff', 600) : ''}${textoSans(telefono ? `WhatsApp ${telefono}` : 'Escríbeme por WhatsApp desde el enlace', 1080, telefono ? 44 : 34, CHAMPAN, 500)}
+      ${url ? textoSans(url, 1220, Math.max(22, Math.min(34, Math.floor(1700 / url.length))), '#c9cfdf', 500) : ''}${codigo ? textoSans(`Ref. ${codigo}`, 1290, 30, '#8a90a2', 500, 2) : ''}`),
   pregunta: ({ pregunta }) => {
     const ls = lineas(pregunta, 22).slice(0, 3), alto = 90 + ls.length * 76;
     return svg(`<rect x="60" y="230" width="${W - 120}" height="${alto}" rx="28" fill="${MARINO}" fill-opacity=".9"/>
