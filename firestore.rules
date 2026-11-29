@@ -34,6 +34,58 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Despegue Aduana: cada agencia de aduanas solo ve lo suyo ----------
+    function aMiembroDoc(aid) { return /databases/$(db)/documents/aduana/$(aid)/miembros/$(request.auth.uid); }
+    function aMiembro(aid) { return autenticado() && exists(aMiembroDoc(aid)); }
+    function aAdmin(aid) { return aMiembro(aid) && get(aMiembroDoc(aid)).data.rol == 'admin'; }
+
+    match /aduana_usuarios/{uid} {
+      allow read: if autenticado() && request.auth.uid == uid;
+      allow create: if autenticado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['aid', 'nombre', 'email', 'creado'])
+        && getAfter(/databases/$(db)/documents/aduana/$(request.resource.data.aid)).data.propietario == uid;
+      allow update, delete: if false;
+    }
+    match /aduana/{aid} {
+      allow read: if aMiembro(aid);
+      // Alta en un lote atómico con su primer miembro. El plan solo lo cambia el servidor.
+      allow create: if autenticado()
+        && request.resource.data.keys().hasOnly(['nombre', 'iniciales', 'propietario', 'plan', 'creada', 'pais'])
+        && request.resource.data.propietario == request.auth.uid
+        && request.resource.data.plan == 'prueba'
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 1 && request.resource.data.nombre.size() < 81
+        && getAfter(aMiembroDoc(aid)).data.rol == 'admin';
+      allow update: if aAdmin(aid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'iniciales', 'whatsapp', 'correo']);
+      allow delete: if false;
+
+      match /miembros/{uid} {
+        allow read: if aMiembro(aid);
+        allow create: if autenticado() && uid == request.auth.uid
+          && request.resource.data.rol == 'admin'
+          && request.resource.data.keys().hasOnly(['rol', 'nombre', 'email', 'desde'])
+          && !exists(/databases/$(db)/documents/aduana/$(aid))
+          && getAfter(/databases/$(db)/documents/aduana/$(aid)).data.propietario == request.auth.uid;
+        allow update, delete: if aAdmin(aid) && uid != request.auth.uid;
+      }
+      // Los embarques los crea el servidor (detección de naviera y plantilla). El equipo edita
+      // expediente, pagos, bitácora e hitos manuales; nunca la fuente, el enlace público ni la agencia.
+      match /embarques/{eid} {
+        allow read: if aMiembro(aid);
+        allow create: if false;
+        allow update: if aMiembro(aid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['requisitos', 'pagos', 'bitacora', 'eventosManuales', 'mercancia', 'partida', 'cliente', 'diasLibres', 'notas', 'buque', 'modo', 'activo']);
+        allow delete: if aAdmin(aid);
+      }
+    }
+    // Portal del cliente: se lee por enlace exacto (no se puede listar). Lo escribe solo el servidor.
+    match /aduana_compartido/{t} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+    match /aduana_tokens/{t} { allow read, write: if false; }
+    match /aduana_buques/{id} { allow read, write: if false; }
+
     match /inmobiliarias/{tid} {
       allow read: if miembro(tid);
       allow create: if autenticado()

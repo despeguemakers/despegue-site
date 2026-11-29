@@ -6,12 +6,13 @@
    - dominio: la inmobiliaria conecta su dominio desde Ajustes (Firebase Hosting crea el certificado).
    Sin modelos de IA ni servicios de pago: coste por captación prácticamente cero. */
 import { onRequest, onCall, HttpsError } from 'firebase-functions/v2/https';
-import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { db, FieldValue, clienteGoogle, secreto } from './lib/comun.js';
 import * as N from './lib/negocio.js';
 import * as VID from './lib/video.js';
+import * as ADU from './lib/aduana.js';
 import { readFileSync, existsSync } from 'node:fs';
 import sharp from 'sharp';
 
@@ -207,3 +208,11 @@ export const stripeWebhook = onRequest({ timeoutSeconds: 30 }, N.webhookStripe);
 export const alNuevoInteresado = onDocumentCreated({ document: 'inmobiliarias/{tid}/inmuebles/{iid}/interesados/{id}' }, N.alNuevoInteresado);
 export const alNuevaVisita = onDocumentCreated({ document: 'inmobiliarias/{tid}/visitas/{id}' }, N.alNuevaVisita);
 export const informeSemanal = onSchedule({ region: 'europe-west1', schedule: 'every monday 09:30', timeZone: 'Europe/Madrid', timeoutSeconds: 540 }, N.informesSemanales);
+
+/* Despegue Aduana: rastreo por BL, portal del cliente y AIS. */
+export const aduanaRastrear = onCall({ timeoutSeconds: 60 }, ADU.rastrear);
+export const aduanaActualizar = onCall({ timeoutSeconds: 60 }, ADU.actualizar);
+export const aduanaCompartir = onCall({ timeoutSeconds: 30 }, ADU.compartir);
+export const aduanaSubirCliente = onCall({ timeoutSeconds: 60, memory: '512MiB' }, ADU.subirCliente);
+export const aduanaPortal = onDocumentWritten({ document: 'aduana/{aid}/embarques/{eid}' }, ADU.sincronizarPortal);
+export const aduanaRefresco = onSchedule({ region: 'europe-west1', schedule: 'every 15 minutes', timeZone: 'America/Caracas', timeoutSeconds: 300, memory: '512MiB' }, ADU.tareaProgramada);

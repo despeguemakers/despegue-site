@@ -1,0 +1,114 @@
+/* Despegue Aduana · app del agente y portal del cliente (sobre aduana.css + panel.css). */
+[hidden]{display:none!important}
+.cargando{padding:40px;text-align:center;color:var(--suave)}
+#raiz{flex:1;display:flex;flex-direction:column;min-height:0}
+.cab-demo .btn.fantasma{padding:10px 16px}
+
+/* Acceso y alta */
+.acceso{flex:1;display:grid;place-items:center;padding:24px 16px 60px;position:relative;overflow:hidden}
+.acceso::before{content:"";position:absolute;inset:-20%;background:radial-gradient(40% 40% at 70% 30%,rgba(229,138,58,.18),transparent 70%),radial-gradient(35% 35% at 20% 80%,rgba(30,48,94,.6),transparent 70%);pointer-events:none}
+.tarjeta{position:relative;width:min(440px,100%);border-radius:28px;border:1px solid var(--linea);background:linear-gradient(180deg,rgba(30,48,94,.55),rgba(14,24,56,.7));padding:30px 26px;display:grid;gap:14px;box-shadow:0 40px 100px rgba(0,0,0,.35);backdrop-filter:blur(10px)}
+[data-tema="claro"] .tarjeta{background:#fff;box-shadow:0 30px 80px rgba(14,24,56,.12)}
+.tarjeta h1{font:600 40px/.95 var(--cond);text-transform:uppercase;letter-spacing:.005em}
+.tarjeta h1 em{font-style:normal;color:var(--champan)}
+.tarjeta p{color:var(--suave);font-size:14.5px}
+.tarjeta .sep{display:flex;align-items:center;gap:10px;color:var(--tenue);font-size:12px;text-transform:uppercase;letter-spacing:.18em}
+.tarjeta .sep::before,.tarjeta .sep::after{content:"";flex:1;height:1px;background:var(--linea)}
+.tarjeta .btn{width:100%;justify-content:center}
+.enlace{background:none;border:0;color:var(--champan);font:600 13.5px var(--sans);cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:3px}
+.error{color:#FF9B8A;font-size:13.5px}
+[data-tema="claro"] .error{color:#B42318}
+
+/* Formularios */
+.campo{display:grid;gap:6px}
+.campo label,.campo>span{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--tenue)}
+.campo input,.campo select,.campo textarea,.mini-in{width:100%;font:15px var(--sans);color:var(--texto);background:rgba(255,255,255,.04);border:1px solid var(--linea);border-radius:14px;padding:11px 13px;outline:none;transition:border-color .2s}
+.campo input:focus,.campo select:focus,.campo textarea:focus,.mini-in:focus{border-color:var(--laton)}
+.campo select option{color:#0E1838}
+.campo .cod,.campo input.cod{font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
+[data-tema="claro"] .campo input,[data-tema="claro"] .campo select,[data-tema="claro"] .campo textarea,[data-tema="claro"] .mini-in{background:#FBF8F3}
+.fila{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ayuda{font-size:12.5px;color:var(--tenue)}
+.modal .caja{max-height:calc(100vh - 36px);overflow:auto}
+.modal .caja.ancha{max-width:560px}
+
+/* Layout de la torre de control */
+.torre{flex:1;display:grid;grid-template-columns:330px minmax(0,1.25fr) minmax(400px,1fr);gap:12px;padding:0 12px 12px;min-height:0;height:calc(100vh - 82px)}
+.torre>*{min-width:0;min-height:0}
+.lista-emb{display:flex;flex-direction:column;border-radius:24px;border:1px solid var(--linea);background:linear-gradient(180deg,rgba(30,48,94,.35),rgba(14,24,56,.5));overflow:hidden}
+[data-tema="claro"] .lista-emb{background:#fff;box-shadow:0 20px 50px rgba(14,24,56,.07)}
+.lista-emb header{padding:16px 16px 10px;display:grid;gap:10px;border-bottom:1px solid var(--linea)}
+.lista-emb h2{font:600 24px/1 var(--cond);text-transform:uppercase;letter-spacing:.02em;display:flex;justify-content:space-between;align-items:baseline}
+.lista-emb h2 small{font:500 12px var(--mono);color:var(--tenue);letter-spacing:.04em}
+.filtros{display:flex;gap:6px}
+.filtros button{flex:1;padding:7px 8px;border-radius:999px;border:1px solid var(--linea);font:600 13px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--suave)}
+.filtros button[aria-pressed="true"]{background:var(--laton);color:#1C0F04;border-color:var(--laton)}
+.emb-items{overflow:auto;padding:10px;display:grid;gap:8px;align-content:start;flex:1}
+.emb{display:grid;gap:6px;text-align:left;padding:12px 14px;border-radius:16px;border:1px solid var(--linea);background:rgba(255,255,255,.03);transition:border-color .2s,background .2s;width:100%;color:inherit}
+.emb:hover{border-color:rgba(244,184,112,.45)}
+.emb[aria-current="true"]{border-color:var(--laton);background:rgba(229,138,58,.1)}
+[data-tema="claro"] .emb{background:#FBF8F3}
+[data-tema="claro"] .emb[aria-current="true"]{background:#FDF0E2}
+.emb .l1{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.emb .bl{font:500 13px var(--mono);letter-spacing:.04em}
+.emb b{font:600 18px/1.05 var(--cond);text-transform:uppercase;letter-spacing:.02em}
+.emb small{color:var(--suave);font-size:12.5px}
+.emb .eta{font:600 15px var(--cond);color:var(--champan);letter-spacing:.03em;white-space:nowrap}
+.emb .l1 small{min-width:0}
+.vacio{padding:26px 18px;text-align:center;color:var(--suave);font-size:14px;display:grid;gap:12px;justify-items:center}
+.vacio b{font:600 22px var(--cond);text-transform:uppercase;color:var(--texto)}
+.zona-mapa{position:relative;min-height:0}
+.zona-mapa #mapa{position:absolute;inset:0}
+.detalle{display:contents}
+.det-vacio{display:grid;place-items:center;text-align:center;color:var(--suave);padding:30px;border-radius:24px;border:1px dashed var(--linea)}
+.volver{display:none}
+
+/* Detalle */
+.aviso-linea{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--suave);border:1px solid var(--linea);border-radius:14px;padding:10px 12px;margin-bottom:14px}
+.aviso-linea b{color:var(--texto);font-weight:600}
+.aviso-linea.mal{border-color:rgba(255,120,100,.4)}
+.mini-form{display:grid;gap:8px;border:1px dashed var(--linea);border-radius:16px;padding:12px;margin-top:12px}
+.mini-form .fila3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.mini-in{padding:8px 10px;font-size:13.5px;border-radius:10px}
+select.mini-in{padding-right:4px}
+.item .acc select{font:600 12px var(--sans);border-radius:999px;padding:5px 8px;border:1px solid var(--linea);background:transparent;color:var(--texto)}
+.item .acc select option{color:#0E1838}
+.archivos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.archivo{font:500 11.5px var(--mono);padding:3px 9px;border-radius:99px;border:1px solid var(--linea);color:var(--champan);background:none;cursor:pointer}
+.chip-op{font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--tenue);margin-left:6px}
+.pago-ed{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:8px;align-items:center}
+.pago-ed label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--suave);white-space:nowrap}
+.bit-li{display:grid;gap:2px;padding:10px 0;border-bottom:1px solid var(--linea)}
+.bit-li b{font:600 14px var(--cond);text-transform:uppercase;letter-spacing:.08em;color:var(--champan)}
+.bit-li span{font-size:14px}
+.bit-li small{font:12px var(--mono);color:var(--tenue)}
+.bit-li.interno b{color:var(--tenue)}
+.acciones-pie .btn[disabled]{opacity:.5;pointer-events:none}
+
+@media (max-width:1280px){
+  .torre{grid-template-columns:320px minmax(0,1fr);height:auto;min-height:calc(100vh - 82px)}
+  .torre .detalle{display:grid;grid-template-rows:42vh auto;gap:12px}
+  .torre .zona-mapa{min-height:42vh}
+}
+@media (max-width:860px){
+  .torre{grid-template-columns:1fr}
+  body.viendo .lista-emb{display:none}
+  body:not(.viendo) .torre .detalle{display:none}
+  .volver{display:inline-flex}
+  .lista-emb{min-height:calc(100vh - 100px)}
+  .fila,.mini-form .fila3{grid-template-columns:1fr}
+  .cab-demo #salir{display:none}
+}
+@media (max-width:640px){.app .cab-demo #nuevo:not([hidden]){display:inline-flex;padding:10px 14px}.app .marca-ag{display:none}}
+
+/* Portal del cliente */
+.portal-marca{display:flex;align-items:center;gap:10px}
+.portal-marca i{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font:700 13px var(--sans);font-style:normal;background:linear-gradient(135deg,#F8CB8E,var(--laton));color:#1C0F04}
+.portal-marca b{display:block;font:600 18px/1 var(--cond);text-transform:uppercase;letter-spacing:.03em}
+.portal-marca small{font-size:11.5px;color:var(--tenue)}
+.tecno{font-size:11.5px;color:var(--tenue);display:flex;align-items:center;gap:6px;margin-left:auto}
+.tecno img{width:18px;height:18px}
+@media (max-width:640px){
+  .portal .tecno{display:none}
+  .portal .cab-demo #p-wa:not([hidden]){display:inline-flex;position:fixed;right:14px;bottom:16px;z-index:40;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+}

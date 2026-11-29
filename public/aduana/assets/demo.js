@@ -60,12 +60,12 @@
         { t: DESCARGA, b: "Descarga del contenedor", s: "Empiezan los días libres", c: "futuro" },
         { t: DESCARGA + 2 * DIA, b: "Retiro del puerto", s: "Meta: con la DUA en canal verde", c: "futuro" },
       ];
-      return `<p class="titulo-sec">Eventos del contenedor DEMU 123456-7</p>
+      return `<p class="titulo-sec"><span>Eventos del contenedor <span class="cod">DEMU&nbsp;123456-0</span></span></p>
         <ul class="linea-t">${ev.map((e) => `<li class="${e.c || ""}"><b>${e.b}</b><small>${fmt(e.t)} · ${e.s}</small></li>`).join("")}</ul>
         <p class="nota">En producción, los eventos llegan de la naviera y la posición del buque de su señal AIS. En la demo la animación va acelerada.</p>`;
     },
     expediente() {
-      return `<p class="titulo-sec">Galletas dulces · partida 1905.31</p>
+      return `<p class="titulo-sec"><span>Galletas dulces · partida <span class="cod">1905.31</span></span></p>
         <div class="barra-av" style="margin-bottom:14px"><i style="width:${(listos() / req.length) * 100}%"></i></div>
         <ul class="lista">${req.map((r) => {
           let acc = "";

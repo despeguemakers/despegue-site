@@ -2,6 +2,17 @@ rules_version = '2';
 // Archivos privados por inmobiliaria. Solo miembros (comprobado en Firestore) leen y suben.
 service firebase.storage {
   match /b/{bucket}/o {
+    // Despegue Aduana: documentos del expediente. Solo el equipo de la agencia; el cliente sube por el servidor.
+    match /aduana/{aid}/embarques/{eid}/{archivo} {
+      function aMiembro() {
+        return request.auth != null
+          && firestore.exists(/databases/(default)/documents/aduana/$(aid)/miembros/$(request.auth.uid));
+      }
+      allow read: if aMiembro();
+      allow create: if aMiembro() && request.resource.size < 20 * 1024 * 1024
+        && (request.resource.contentType == 'application/pdf' || request.resource.contentType.matches('image/.*'));
+      allow delete: if aMiembro();
+    }
     match /inmobiliarias/{tid}/inmuebles/{iid}/{tipo}/{archivo} {
       function miembro() {
         return request.auth != null

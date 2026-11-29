@@ -84,6 +84,50 @@ await caso('Ana NO infla el contador de visitas de la landing', () => assertFail
 await caso('Ana NO se marca un contrato como firmado sin firma', () => assertFails(updateDoc(doc(A, 'inmobiliarias', 'tA', 'inmuebles', 'i1'), { contrato: { estado: 'firmado' } })));
 await caso('Nadie lee los enlaces de firma desde el cliente', () => assertFails(getDoc(doc(A, 'firmas', 'x'))));
 
+console.log('Despegue Aduana');
+async function altaAduana(db, uid, aid, nombre) {
+  const b = writeBatch(db);
+  b.set(doc(db, 'aduana', aid), { nombre, iniciales: 'AG', propietario: uid, plan: 'prueba', creada: 1, pais: 'VE' });
+  b.set(doc(db, 'aduana', aid, 'miembros', uid), { rol: 'admin', nombre, email: uid + '@x.es', desde: 1 });
+  b.set(doc(db, 'aduana_usuarios', uid), { aid, nombre, email: uid + '@x.es', creado: 1 });
+  await b.commit();
+}
+await caso('Ana da de alta su agencia de aduanas', () => assertSucceeds(altaAduana(A, 'ana', 'aA', 'Aduanas Ana')));
+await caso('Beto da de alta la suya', () => assertSucceeds(altaAduana(B, 'beto', 'aB', 'Aduanas Beto')));
+await caso('Nadie crea una agencia con plan de pago', () => {
+  const b = writeBatch(B);
+  b.set(doc(B, 'aduana', 'aX'), { nombre: 'Trampa', iniciales: 'T', propietario: 'beto', plan: 'pro', creada: 1, pais: 'VE' });
+  b.set(doc(B, 'aduana', 'aX', 'miembros', 'beto'), { rol: 'admin', nombre: 'b', email: 'b', desde: 1 });
+  return assertFails(b.commit());
+});
+await caso('Beto NO se cuela como administrador en la agencia de Ana', () => assertFails(setDoc(doc(B, 'aduana', 'aA', 'miembros', 'beto'), { rol: 'admin', nombre: 'b', email: 'b', desde: 1 })));
+await caso('Beto NO se cuela re-creando la agencia de Ana', () => {
+  const b = writeBatch(B);
+  b.set(doc(B, 'aduana', 'aA'), { nombre: 'Robada', iniciales: 'R', propietario: 'beto', plan: 'prueba', creada: 1, pais: 'VE' });
+  b.set(doc(B, 'aduana', 'aA', 'miembros', 'beto'), { rol: 'admin', nombre: 'b', email: 'b', desde: 1 });
+  return assertFails(b.commit());
+});
+await caso('Ana NO se sube el plan', () => assertFails(updateDoc(doc(A, 'aduana', 'aA'), { plan: 'pro' })));
+await caso('Ana cambia el nombre y el WhatsApp de su agencia', () => assertSucceeds(updateDoc(doc(A, 'aduana', 'aA'), { nombre: 'Aduanas Ana C.A.', whatsapp: '+58 412 0000000' })));
+// El servidor crea el embarque (con la naviera detectada).
+await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'aduana', 'aA', 'embarques', 'e1'), {
+  bl: 'MEDU123456', activo: true, fuente: 'msc', compartir: { token: 'tok' }, requisitos: [], pagos: [], bitacora: [], eventosManuales: [], cliente: { nombre: 'Galletas C.A.' } }));
+await caso('Ana NO crea embarques desde el navegador (los crea el servidor)', () => assertFails(setDoc(doc(A, 'aduana', 'aA', 'embarques', 'e2'), { bl: 'X', activo: true })));
+await caso('Ana ve sus embarques', () => assertSucceeds(getDocs(collection(A, 'aduana', 'aA', 'embarques'))));
+await caso('Ana actualiza el expediente y la bitácora', () => assertSucceeds(updateDoc(doc(A, 'aduana', 'aA', 'embarques', 'e1'), { requisitos: [{ id: 'bl', e: 'ok' }], bitacora: [{ t: 1, q: 'Agente', x: 'ok' }] })));
+await caso('Ana NO falsea la fuente ni el enlace público', () => assertFails(updateDoc(doc(A, 'aduana', 'aA', 'embarques', 'e1'), { fuente: 'maersk', compartir: { token: 'otro' } })));
+await caso('Ana NO mueve el embarque de BL', () => assertFails(updateDoc(doc(A, 'aduana', 'aA', 'embarques', 'e1'), { bl: 'OTRO' })));
+await caso('Beto NO ve los embarques de Ana', () => assertFails(getDocs(collection(B, 'aduana', 'aA', 'embarques'))));
+await caso('Beto NO lee un embarque de Ana por su id', () => assertFails(getDoc(doc(B, 'aduana', 'aA', 'embarques', 'e1'))));
+await caso('Beto NO edita el expediente de Ana', () => assertFails(updateDoc(doc(B, 'aduana', 'aA', 'embarques', 'e1'), { requisitos: [] })));
+await caso('Sin sesión no se lee ninguna agencia', () => assertFails(getDoc(doc(anon, 'aduana', 'aA'))));
+await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'aduana_compartido', 'tok'), { bl: 'MEDU123456', estado: 'en_transito' }));
+await caso('El cliente abre su portal con el enlace exacto', () => assertSucceeds(getDoc(doc(anon, 'aduana_compartido', 'tok'))));
+await caso('Nadie lista los portales de otros', () => assertFails(getDocs(collection(anon, 'aduana_compartido'))));
+await caso('Nadie escribe en un portal', () => assertFails(setDoc(doc(A, 'aduana_compartido', 'tok'), { estado: 'entregado' })));
+await caso('Nadie lee los enlaces internos ni la caché AIS', () => Promise.all([assertFails(getDoc(doc(A, 'aduana_tokens', 'tok'))), assertFails(getDoc(doc(A, 'aduana_buques', '9456789')))]));
+await caso('Ana NO se cambia de agencia', () => assertFails(updateDoc(doc(A, 'aduana_usuarios', 'ana'), { aid: 'aB' })));
+
 console.log('Storage');
 const sA = env.authenticatedContext('ana').storage();
 const sB = env.authenticatedContext('beto').storage();
@@ -93,6 +137,11 @@ await caso('Ana sube un video', () => assertSucceeds(uploadBytes(ref(sA, 'inmobi
 await caso('Un ejecutable disfrazado no entra', () => assertFails(uploadBytes(ref(sA, 'inmobiliarias/tA/inmuebles/i1/fotos/x.exe'), foto, { contentType: 'application/octet-stream' })));
 await caso('Beto NO descarga las fotos de Ana', () => assertFails(getBytes(ref(sB, 'inmobiliarias/tA/inmuebles/i1/fotos/1.jpg'))));
 await caso('Beto NO sube archivos a la inmobiliaria de Ana', () => assertFails(uploadBytes(ref(sB, 'inmobiliarias/tA/inmuebles/i1/fotos/2.jpg'), foto, { contentType: 'image/jpeg' })));
+
+await caso('Ana sube un PDF al expediente aduanero', () => assertSucceeds(uploadBytes(ref(sA, 'aduana/aA/embarques/e1/factura.pdf'), foto, { contentType: 'application/pdf' })));
+await caso('Beto NO descarga el expediente de Ana', () => assertFails(getBytes(ref(sB, 'aduana/aA/embarques/e1/factura.pdf'))));
+await caso('Beto NO sube archivos al expediente de Ana', () => assertFails(uploadBytes(ref(sB, 'aduana/aA/embarques/e1/x.pdf'), foto, { contentType: 'application/pdf' })));
+await caso('Un ejecutable no entra al expediente', () => assertFails(uploadBytes(ref(sA, 'aduana/aA/embarques/e1/x.exe'), foto, { contentType: 'application/octet-stream' })));
 
 await env.cleanup();
 console.log(process.exitCode ? 'FALLAN PRUEBAS' : `✔ ${ok} pruebas de seguridad superadas`);
