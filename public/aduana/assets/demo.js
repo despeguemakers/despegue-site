@@ -34,6 +34,7 @@
     { t: ahora - 5 * DIA, q: "Sistema", x: "Leyó el BL en PDF y detectó naviera, buque, contenedor y mercancía." },
   ];
   const NOMBRE_ESTADO = { ok: "Listo", pend: "Pendiente", mal: "Falta", neutro: "Por hacer" };
+  const CLASE = { ok: "ok", pend: "pend", mal: "mal", neutro: "gris", mar: "info" };
   let pestana = "rastreo";
 
   const toast = (m) => { const t = $("#toast"); t.textContent = m; t.classList.add("ver"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("ver"), 2600); };
@@ -65,12 +66,12 @@
     },
     expediente() {
       return `<p class="titulo-sec">Galletas dulces · partida 1905.31</p>
-        <div class="barra" style="margin-bottom:14px"><i style="width:${(listos() / req.length) * 100}%"></i></div>
+        <div class="barra-av" style="margin-bottom:14px"><i style="width:${(listos() / req.length) * 100}%"></i></div>
         <ul class="lista">${req.map((r) => {
           let acc = "";
           if (r.id === "dua" && r.e !== "ok") acc = listos() === req.length - 1 ? `<button class="subir" data-dua>Registrar</button>` : "";
           else if (r.e !== "ok") acc = `<button class="subir" data-subir="${r.id}">Subir</button>`;
-          return `<li class="item"><span class="txt"><b>${r.t}</b><small>${r.q}</small></span><span class="acc">${acc}<span class="chip ${r.e}">${NOMBRE_ESTADO[r.e]}</span></span></li>`;
+          return `<li class="item"><span class="txt"><b>${r.t}</b><small>${r.q}</small></span><span class="acc">${acc}<span class="est ${CLASE[r.e]}">${NOMBRE_ESTADO[r.e]}</span></span></li>`;
         }).join("")}</ul>
         <p class="nota">Lista sugerida para esta partida arancelaria. El agente de aduanas la revisa y la aprueba. El certificado de origen solo se pide si se solicita preferencia arancelaria.</p>
         <input type="file" id="archivo" hidden accept=".pdf,image/*">`;
@@ -85,7 +86,7 @@
         { b: "Almacenaje y servicios portuarios", s: "Se estima al descargar", e: "neutro", x: "Estimado" },
       ];
       return `<p class="titulo-sec">Pagos de esta importación</p>
-        <ul class="lista">${p.map((x) => `<li class="item"><span class="txt"><b>${x.b}</b><small>${x.s}</small></span><span class="chip ${x.e}">${x.x}</span></li>`).join("")}</ul>
+        <ul class="lista">${p.map((x) => `<li class="item"><span class="txt"><b>${x.b}</b><small>${x.s}</small></span><span class="est ${CLASE[x.e]}">${x.x}</span></li>`).join("")}</ul>
         <p class="nota">La plataforma no paga impuestos ni maneja dinero: registra la liquidación, guarda los comprobantes y avisa antes de cada vencimiento.</p>`;
     },
     alertas() {
@@ -96,7 +97,7 @@
       a.push({ e: "pend", b: `Devolver el contenedor vacío antes del ${fmt(DESCARGA + DIAS_LIBRES * DIA)}`, s: "Después empiezan los cobros por demora" });
       return `<div class="cuenta"><span class="dias">${DIAS_LIBRES}</span><span><b>días libres en puerto</b><br><small>Empiezan con la descarga: ${fmt(DESCARGA)}<br>Te avisamos cuando queden 5, 3 y 1 día.</small></span></div>
         <p class="titulo-sec">Alertas</p>
-        <ul class="lista">${a.map((x) => `<li class="item"><span class="txt"><b>${x.b}</b><small>${x.s}</small></span><span class="acc">${x.btn ? `<button class="subir" data-recordar>${x.btn}</button>` : `<span class="chip ${x.e}">Aviso</span>`}</span></li>`).join("")}</ul>
+        <ul class="lista">${a.map((x) => `<li class="item"><span class="txt"><b>${x.b}</b><small>${x.s}</small></span><span class="acc">${x.btn ? `<button class="subir" data-recordar>${x.btn}</button>` : `<span class="est ${CLASE[x.e]}">Aviso</span>`}</span></li>`).join("")}</ul>
         <p class="nota">Los avisos llegan por correo y, en planes superiores, por WhatsApp.</p>`;
     },
     bitacora() {
@@ -183,6 +184,11 @@
   }
   const linea = (coords) => ({ type: "Feature", geometry: { type: "LineString", coordinates: coords } });
 
+  // Mapa con la identidad de Despegue: oscuro por defecto y claro con el botón sol (sin filtros que alteren el color de la ruta).
+  const oscuro = () => document.documentElement.dataset.tema !== "claro";
+  const pinturaMapa = () => oscuro()
+    ? { "raster-saturation": -0.75, "raster-brightness-max": 0.42, "raster-contrast": 0.1, "raster-hue-rotate": 12 }
+    : { "raster-saturation": -0.55, "raster-brightness-max": 1, "raster-contrast": -0.05, "raster-hue-rotate": 0 };
   let mapa;
   try {
     mapa = new maplibregl.Map({
@@ -191,7 +197,7 @@
         version: 8,
         sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19,
           attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' } },
-        layers: [{ id: "mar", type: "background", paint: { "background-color": "#D4E4EA" } }, { id: "osm", type: "raster", source: "osm", paint: { "raster-saturation": -0.55, "raster-contrast": -0.05 } }],
+        layers: [{ id: "mar", type: "background", paint: { "background-color": oscuro() ? "#0B1730" : "#AAD3DF" } }, { id: "osm", type: "raster", source: "osm", paint: pinturaMapa() }],
       },
       bounds: [[-80.6, 8.9], [-67.4, 13.3]],
       fitBoundsOptions: { padding: 30 },
@@ -213,16 +219,22 @@
 
   const barco = document.createElement("div");
   barco.className = "barco";
-  barco.innerHTML = '<span class="pulso"></span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L22 11 L22 28 Q16 31 10 28 L10 11 Z" fill="#0E8F8A" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><rect x="13" y="13" width="6" height="9" rx="1" fill="#fff" opacity=".9"/></svg>';
+  barco.innerHTML = '<span class="pulso"></span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L22 11 L22 28 Q16 31 10 28 L10 11 Z" fill="#E58A3A" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><rect x="13" y="13" width="6" height="9" rx="1" fill="#fff" opacity=".9"/></svg>';
   barco.setAttribute("aria-label", "Buque DEMO ATLÁNTICO");
   const marcador = new maplibregl.Marker({ element: barco });
   barco.addEventListener("click", () => toast("Buque DEMO ATLÁNTICO · 1 contenedor de esta importación a bordo"));
 
+  addEventListener("tema", () => {
+    if (!mapa.isStyleLoaded()) return;
+    Object.entries(pinturaMapa()).forEach(([k, v]) => mapa.setPaintProperty("osm", k, v));
+    mapa.setPaintProperty("mar", "background-color", oscuro() ? "#0B1730" : "#AAD3DF");
+    if (mapa.getLayer("falta")) mapa.setPaintProperty("falta", "line-color", oscuro() ? "#F4B870" : "#0E1838");
+  });
   mapa.on("load", () => {
     mapa.addSource("hecho", { type: "geojson", data: linea(RUTA.slice(0, 2)) });
     mapa.addSource("falta", { type: "geojson", data: linea(RUTA) });
-    mapa.addLayer({ id: "falta", type: "line", source: "falta", paint: { "line-color": "#0A1A2B", "line-width": 2, "line-dasharray": [1, 2.5], "line-opacity": 0.7 } });
-    mapa.addLayer({ id: "hecho", type: "line", source: "hecho", paint: { "line-color": "#0E8F8A", "line-width": 4 }, layout: { "line-cap": "round" } });
+    mapa.addLayer({ id: "falta", type: "line", source: "falta", paint: { "line-color": oscuro() ? "#F4B870" : "#0E1838", "line-width": 2, "line-dasharray": [1, 2.5], "line-opacity": 0.7 } });
+    mapa.addLayer({ id: "hecho", type: "line", source: "hecho", paint: { "line-color": "#E58A3A", "line-width": 4 }, layout: { "line-cap": "round" } });
     puerto("", RUTA[0], "Manzanillo, Panamá · transbordo");
     puerto("destino", RUTA.at(-1), "Puerto Cabello, Venezuela · destino");
     marcador.setLngLat(RUTA[0]).addTo(mapa);

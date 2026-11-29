@@ -1,169 +1,334 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Despegue Aduana · Torre de control de importaciones</title>
-<meta name="description" content="Pon el número de BL y tu cliente ve el buque en el mapa, la fecha de llegada, lo que pide la aduana y lo que falta. Con la marca de tu agencia de aduanas.">
-<meta name="theme-color" content="#0A1A2B">
-<meta property="og:title" content="Despegue Aduana · Torre de control de importaciones">
-<meta property="og:description" content="Rastreo del contenedor por BL, expediente aduanero, documentos, pagos y alertas en un solo enlace con la marca de tu agencia.">
-<meta property="og:type" content="website">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/aduana/assets/aduana.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Despegue Aduana · La torre de control de importaciones para agencias de aduanas</title>
+  <meta name="description" content="Con el número de BL, tu cliente ve el buque en el mapa, la fecha de llegada, lo que pide la aduana para su mercancía y lo que falta. Con la marca de tu agencia de aduanas.">
+  <meta property="og:title" content="Despegue Aduana · Cada contenedor, a la vista">
+  <meta property="og:description" content="Rastreo por BL, expediente aduanero, documentos, pagos y alertas en un solo enlace con la marca de tu agencia.">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1724597500306-a4cbb7d1324e?auto=format&fit=crop&w=1200&h=630&q=80">
+  <meta property="og:url" content="https://despegue.io/aduana/">
+  <meta name="theme-color" content="#070D1F">
+  <link rel="icon" href="/assets/home/favicon-48.png" type="image/png">
+  <link rel="preconnect" href="https://images.unsplash.com">
+  <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <script>try{if(localStorage.getItem("dl-tema")==="claro")document.documentElement.dataset.tema="claro"}catch(e){}</script>
+  <link rel="stylesheet" href="/assets/tema.css">
+  <link rel="stylesheet" href="/aduana/assets/aduana.css">
 </head>
-<body class="con-barra">
+<body>
+<button class="tema-btn" type="button" aria-pressed="false" aria-label="Cambiar a modo claro">
+  <svg class="luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8z"/></svg>
+  <svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+</button>
+
+<div class="grano" aria-hidden="true"></div>
+<div class="barra-progreso" aria-hidden="true"><i></i></div>
 
 <header class="cab">
-  <div class="cont">
-    <a class="marca" href="/aduana/" aria-label="Despegue Aduana, inicio">
-      <span class="sello"><svg class="ico" viewBox="0 0 24 24"><path d="M2 16h14l3-4h3v6H2z"/><path d="M5 16V9h7v7M12 12h4"/></svg></span>
-      <span>Despegue Aduana<small>Torre de control de importaciones</small></span>
+  <div class="cont cab-in">
+    <a class="logo" href="/aduana/" aria-label="Despegue Aduana, inicio">
+      <img src="/assets/home/logo-96.png" alt="" width="36" height="36">
+      <span><b>Despegue</b><small>Aduana</small></span>
     </a>
-    <nav aria-label="Principal">
-      <a href="#producto">Producto</a>
-      <a href="#como">Cómo funciona</a>
+    <nav class="menu" aria-label="Principal">
+      <a href="#metodo">Cómo funciona</a>
+      <a href="#antes">Antes y después</a>
+      <a href="#funciones">Funciones</a>
       <a href="#planes">Planes</a>
-      <a href="#preguntas">Preguntas</a>
-      <a href="#contacto">Contacto</a>
+      <a href="#faq">Preguntas</a>
     </nav>
-    <a class="btn primario chico" href="/aduana/demo/">Ver la demo</a>
+    <div class="acciones">
+      <button class="musica" id="musica" type="button" aria-pressed="false" aria-label="Encender música" title="Piano"><span class="ondas"><i></i><i></i><i></i><i></i></span></button>
+      <a class="btn fantasma" href="#contacto">Hablar con ventas</a>
+      <a class="btn oro" href="/aduana/demo/">Ver la demo</a>
+    </div>
+    <button class="hamburguesa" type="button" aria-label="Abrir menú" aria-expanded="false"><i></i><i></i></button>
   </div>
 </header>
 
 <main>
-  <section class="heroe">
-    <div class="cont">
+  <!-- 1 · HÉROE: el contenedor se abre -->
+  <section class="umbral" id="inicio">
+    <div class="umbral-fijo">
+      <div class="ventana" id="ventana">
+        <img id="ventanaFoto" src="https://images.unsplash.com/photo-1724597500306-a4cbb7d1324e?auto=format&fit=crop&w=2000&q=80" alt="Buque portacontenedores navegando en el Caribe, visto desde arriba" fetchpriority="high">
+        <div class="velo"></div>
+      </div>
+      <svg class="marco-casa" id="marcoCasa" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polygon id="marcoPoly" points="" />
+        <g class="ondas-cont" id="ondasCont"></g>
+        <g class="puertas" id="puertas"><line/><line/></g>
+      </svg>
+      <div class="umbral-texto" id="umbralTexto">
+        <span class="sobretitulo revela"><i class="punto"></i>Software para agencias de aduanas e importadores</span>
+        <h1 class="titular"><span class="l"><span>Cada contenedor,</span></span><span class="l"><em>a la vista.</em></span></h1>
+        <p class="bajada revela">Con el número de BL, tu cliente ve el buque en el mapa, la fecha de llegada, lo que pide la aduana para su mercancía y lo que le falta. Todo en un enlace con la marca de tu agencia.</p>
+        <div class="ctas revela">
+          <a class="btn oro grande" href="/aduana/demo/">Ver la demo <svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn cristal grande" href="#metodo">Cómo funciona</a>
+        </div>
+        <div class="bajar revela" aria-hidden="true"><span></span>Desliza para abrir el contenedor</div>
+      </div>
+      <div class="umbral-chips" id="umbralChips" aria-hidden="true">
+        <div class="chip-f c1"><b>En tránsito</b><small>Mar Caribe · 12,4° N</small></div>
+        <div class="chip-f c2"><b>Llega en 2 días</b><small>Puerto Cabello · confirmado</small></div>
+        <div class="chip-f c3 oro"><b>Falta 1 documento</b><small>Certificado sanitario de origen</small></div>
+        <div class="chip-f c4"><b>DUA registrada</b><small>Canal verde · sin revisión</small></div>
+      </div>
+      <div class="umbral-final" id="umbralFinal">
+        <p>Bienvenido al lugar donde cada contenedor<br>llega <em>con sus papeles en orden</em>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · Cifras sobre la ruta marítima -->
+  <section class="plano" aria-label="El producto en cifras">
+    <svg class="plano-svg" id="planoSvg" viewBox="0 0 1200 260" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 210 H1200"/>
+      <path d="M60 170 C 220 90, 330 200, 470 140 S 720 60, 860 130 S 1060 190, 1140 90"/>
+      <path class="cota" d="M60 235 H470 M60 230 V240 M470 230 V240"/><path class="cota" d="M470 235 H1140 M1140 230 V240"/>
+      <circle cx="60" cy="170" r="6"/><circle cx="470" cy="140" r="6"/><circle cx="1140" cy="90" r="7"/>
+      <text x="76" y="196">Origen</text><text x="486" y="166">Transbordo</text><text x="1040" y="70">Destino</text>
+    </svg>
+    <div class="cont cifras">
+      <div class="cifra"><b data-n="1">0</b><span>BL</span><p>basta para abrir el expediente de la importación</p></div>
+      <div class="cifra"><b data-n="8">0</b><span>etapas</span><p>del zarpe al retiro del puerto, cada una con su fecha</p></div>
+      <div class="cifra"><b data-n="24">0</b><span>/7</span><p>tu cliente sigue su carga sin llamarte</p></div>
+      <div class="cifra"><b data-n="100">0</b><span>%</span><p>de tus operaciones, visibles solo para tu agencia</p></div>
+    </div>
+  </section>
+
+  <!-- 3 · Método: del BL al despacho (teléfono fijo) -->
+  <section class="metodo" id="metodo">
+    <div class="metodo-fijo">
+      <div class="cont metodo-in">
+        <div class="metodo-txt">
+          <span class="etiqueta">Cómo funciona</span>
+          <h2 class="h2">Del número de BL<br><em>al contenedor despachado.</em></h2>
+          <ol class="fases" id="fases">
+            <li class="fase activa"><em>01</em><div><h3>Pega el BL o sube el PDF</h3><p>Lo que te manda el proveedor o la naviera. No hace falta llenar formularios.</p></div></li>
+            <li class="fase"><em>02</em><div><h3>Detectamos todo lo demás</h3><p>Naviera, buque, contenedores y mercancía, leídos del documento y de la naviera.</p></div></li>
+            <li class="fase"><em>03</em><div><h3>Se arma el expediente</h3><p>Los requisitos de la aduana para esa mercancía, con un semáforo por documento. Tú los apruebas.</p></div></li>
+            <li class="fase"><em>04</em><div><h3>Tu cliente sigue el buque</h3><p>Un enlace con tu logo: el barco en el mapa, la llegada y lo que le toca subir.</p></div></li>
+            <li class="fase"><em>05</em><div><h3>Despachas sin sorpresas</h3><p>DUA, pagos y días libres bajo control. Cada paso queda en la bitácora.</p></div></li>
+          </ol>
+        </div>
+        <div class="telefono-escena" aria-hidden="true">
+          <div class="telefono">
+            <div class="isla"></div>
+            <div class="pantallas" id="pantallas">
+              <!-- 1: BL -->
+              <div class="pant activa">
+                <div class="p-cab">Nueva importación</div>
+                <div class="p-blin">DEMO2026GLT01 <i>Rastrear</i></div>
+                <div class="p-cab">o sube el PDF del BL</div>
+                <div class="p-pdf"><b>Bill of Lading</b><span></span><span class="m"></span><span></span><span class="c"></span></div>
+                <div class="p-barra"><i></i></div>
+              </div>
+              <!-- 2: detección -->
+              <div class="pant">
+                <div class="p-cab">Leído en <b>4 segundos</b></div>
+                <div class="det">
+                  <div><small>Naviera</small><b>Detectada por el BL</b></div>
+                  <div><small>Buque</small><b>DEMO ATLÁNTICO</b></div>
+                  <div><small>Contenedor</small><b>DEMU 123456-7 · 40′</b></div>
+                  <div><small>Mercancía</small><b>Galletas dulces</b></div>
+                  <div><small>Partida sugerida</small><b>1905.31</b></div>
+                </div>
+              </div>
+              <!-- 3: expediente -->
+              <div class="pant">
+                <div class="p-cab">Expediente · <b>6 de 9 listos</b></div>
+                <div class="req">
+                  <div>Factura comercial<span class="est ok">Listo</span></div>
+                  <div>Registro sanitario<span class="est ok">Listo</span></div>
+                  <div>Lista de empaque<span class="est ok">Listo</span></div>
+                  <div>Certificado sanitario de origen<span class="est mal">Falta</span></div>
+                  <div>Permiso sanitario de importación<span class="est pend">Pendiente</span></div>
+                  <div>DUA en SIDUNEA<span class="est gris">Por hacer</span></div>
+                </div>
+              </div>
+              <!-- 4: mapa -->
+              <div class="pant p-mapa">
+                <svg viewBox="0 0 300 640" preserveAspectRatio="xMidYMid slice">
+                  <path class="tierra" d="M0 0 H300 V60 C 240 90, 200 70, 150 95 S 60 80, 0 120Z"/>
+                  <path class="tierra" d="M0 470 C 70 440, 130 480, 190 455 S 270 420, 300 440 V640 H0Z"/>
+                  <path class="ruta-d" d="M30 330 C 90 300, 120 250, 170 230 S 240 190, 270 120"/>
+                  <path class="ruta-h" d="M30 330 C 90 300, 120 250, 170 230 S 240 190, 270 120"/>
+                  <circle cx="30" cy="330" r="6" fill="#F1EEE7"/><circle cx="270" cy="120" r="7" fill="#E58A3A" stroke="#fff" stroke-width="2"/>
+                  <g class="buque"><circle r="13" fill="rgba(229,138,58,.25)"/><circle r="6" fill="#F4B870" stroke="#fff" stroke-width="2"/></g>
+                </svg>
+                <div class="tarjeta-eta"><small>Llegada estimada a Puerto Cabello</small><b>Lunes · en 2 días</b><small>Posición por señal AIS</small></div>
+              </div>
+              <!-- 5: despacho -->
+              <div class="pant p-oferta">
+                <div class="noti n1"><b>DUA registrada</b><span>Canal verde · sin revisión</span><small>Aduana de Puerto Cabello · hace 3 min</small></div>
+                <div class="noti n2"><b>Contenedor en puerto</b><span>Quedan 9 días libres</span><small>Aviso al cliente enviado</small></div>
+                <div class="noti n3"><b>Retiro autorizado</b><span>Galletas dulces · 40′</span><small>Bitácora actualizada</small></div>
+                <div class="aprobar">Compartir con el cliente</div>
+              </div>
+            </div>
+          </div>
+          <div class="halo-tel"></div>
+        </div>
+      </div>
+      <div class="metodo-prog"><i id="metodoBar"></i></div>
+    </div>
+  </section>
+
+  <!-- 4 · Antes / después -->
+  <section class="seccion antes" id="antes">
+    <div class="cont antes-in">
       <div>
-        <p class="sobre">Para agencias de aduanas e importadores</p>
-        <h1 style="margin-top:18px">Cada contenedor, a la vista. <em>Cada requisito,</em> en orden.</h1>
-        <p class="bajada">Pon el número de BL y tu cliente ve el buque moviéndose en el mapa, la fecha de llegada, lo que pide la aduana para su mercancía y lo que falta. Todo en un enlace con la marca de tu agencia.</p>
-        <div class="ctas">
-          <a class="btn primario" href="/aduana/demo/">Ver la demo en vivo <svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          <a class="btn cristal" href="#contacto">Solicitar una demostración</a>
+        <span class="etiqueta">Antes y después</span>
+        <h2 class="h2">Hoy todo es WhatsApp.<br><em>Mañana, un enlace.</em></h2>
+        <p class="lead">Desliza para ver la diferencia entre el chat de todos los días y el portal que recibe tu cliente con la marca de tu agencia.</p>
+        <ul class="checks">
+          <li>El cliente ve dónde va su carga sin preguntar</li>
+          <li>Sabe qué documento falta antes de que llegue el buque</li>
+          <li>Tú ves todas tus operaciones en un solo panel</li>
+        </ul>
+      </div>
+      <div class="comparador" id="comparador" style="--pos:52%">
+        <div class="capa despues portal">
+          <div class="portal-cab"><span>Agencia Aduanal Ejemplo · Portal del cliente</span><span class="est ok">En tránsito</span></div>
+          <b style="font:400 clamp(24px,2.4vw,34px) var(--serif);color:#F1EEE7">Galletas dulces · DEMO2026GLT01</b>
+          <div class="portal-mapa"><svg viewBox="0 0 400 160" preserveAspectRatio="none"><path d="M20 120 C 120 60, 200 130, 280 70 S 360 40, 385 30" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-dasharray="3 6"/><path d="M20 120 C 120 60, 200 130, 280 70" fill="none" stroke="#E58A3A" stroke-width="3" stroke-linecap="round"/><circle cx="280" cy="70" r="9" fill="#F4B870" stroke="#fff" stroke-width="2"/></svg></div>
+          <div class="portal-datos"><div>Llegada<b>Lun 30 nov</b></div><div>Expediente<b>6 de 9</b></div><div>Días libres<b>10</b></div></div>
         </div>
-        <p class="nota">La demo usa datos de ejemplo. Funciona en el móvil.</p>
-      </div>
-
-      <div class="vista" aria-label="Vista previa del producto">
-        <div class="v-cab"><span><b>BL DEMO2026GLT01</b> · 1 contenedor 40′</span><span class="chip mar">En tránsito</span></div>
-        <div class="v-mapa">
-          <svg viewBox="0 0 520 200" role="img" aria-label="Buque en ruta hacia Puerto Cabello">
-            <path d="M0 150 C60 140 90 168 150 160 C200 154 230 176 290 170 C340 165 380 182 430 176 C470 172 500 180 520 178 L520 200 L0 200Z" fill="#E9E4D8"/>
-            <path d="M0 0 L0 40 C40 50 70 30 110 46 C130 54 150 40 170 44 L170 0Z" fill="#E9E4D8"/>
-            <path d="M40 120 C120 110 170 70 250 78 C330 86 380 120 470 150" fill="none" stroke="#0A1A2B" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>
-            <path d="M40 120 C120 110 170 70 250 78 C290 82 315 92 330 98" fill="none" stroke="#0E8F8A" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="40" cy="120" r="5" fill="#0A1A2B"/><circle cx="470" cy="150" r="6" fill="#E8A33B" stroke="#fff" stroke-width="2"/>
-            <circle cx="330" cy="98" r="14" fill="#0E8F8A" opacity=".18"/><circle cx="330" cy="98" r="7" fill="#0E8F8A" stroke="#fff" stroke-width="2"/>
-            <text x="40" y="142" font-size="12" fill="#4E5B6B" font-family="Geist, sans-serif">Manzanillo</text>
-            <text x="432" y="138" font-size="12" fill="#4E5B6B" font-family="Geist, sans-serif">Puerto Cabello</text>
-          </svg>
+        <div class="capa antes-capa chat">
+          <div class="globo">¿Dónde está mi contenedor?<small>8:02</small></div>
+          <div class="globo">¿Ya salió de Panamá?<small>8:03</small></div>
+          <div class="globo yo">Déjame revisar con la naviera y te aviso<small>9:41</small></div>
+          <div class="globo">¿Y qué papel me falta?<small>11:15</small></div>
+          <div class="globo">Me dicen que llega mañana, ¿es cierto?<small>15:30</small></div>
+          <div class="globo yo">Te confirmo en un rato<small>17:52</small></div>
+          <div class="globo">¿Hola?<small>19:04</small></div>
         </div>
-        <div class="v-cuerpo">
-          <div class="fila"><span>Llegada estimada</span><b>en 2 días</b></div>
-          <div class="fila"><span>Expediente aduanero<br><small>Galletas dulces · partida 1905.31</small></span><span class="chip pend">6 de 9 listos</span></div>
-          <div class="barra"><i style="width:66%"></i></div>
-          <div class="fila"><span>Falta: certificado sanitario de origen</span><span class="chip mal">Urgente</span></div>
-        </div>
+        <div class="tirador" aria-hidden="true"><span>⟷</span></div>
+        <input type="range" min="0" max="100" value="52" aria-label="Comparar antes y después" id="compRango">
+        <span class="et-a">Antes</span><span class="et-d">Después</span>
       </div>
     </div>
   </section>
 
-  <section class="sec gris">
-    <div class="cont">
-      <div class="cab-sec">
-        <p class="sobre">El problema</p>
-        <h2 style="margin-top:14px">La carga viaja sola. <em>La información,</em> no.</h2>
+  <!-- 5 · Galería horizontal -->
+  <section class="galeria" id="galeria">
+    <div class="galeria-fija">
+      <div class="cont galeria-cab">
+        <span class="etiqueta">Tus operaciones, en su mejor versión</span>
+        <h2 class="h2">Cada embarque con su mapa,<br><em>su expediente y su enlace.</em></h2>
       </div>
-      <div class="dolores">
-        <div class="dolor"><q>¿Dónde está mi contenedor?</q><p>El cliente pregunta todos los días por WhatsApp y la agencia responde a mano, consultando la web de cada naviera.</p></div>
-        <div class="dolor"><q>Te falta un documento.</q><p>El requisito que faltaba aparece cuando el buque ya llegó. La carga espera en puerto y el costo sube.</p></div>
-        <div class="dolor"><q>Se vencieron los días libres.</q><p>Nadie avisó a tiempo. Llegan cobros de almacenaje y de demora del contenedor que se podían evitar.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="sec" id="producto">
-    <div class="cont">
-      <div class="cab-sec">
-        <p class="sobre">El producto</p>
-        <h2 style="margin-top:14px">Una torre de control para cada importación.</h2>
-        <p>El cliente pone el número de BL y ve todo en un solo lugar. La agencia deja de perseguir papeles y de contestar la misma pregunta.</p>
-      </div>
-      <div class="modulos">
-        <article class="modulo destacado"><span class="num">01</span><h3>Dónde está su carga</h3><ul><li>El buque moviéndose en el mapa, como en una app de vuelos</li><li>Fecha estimada de llegada</li><li>Avisos de zarpe, transbordo, llegada y cambio de puerto</li></ul></article>
-        <article class="modulo"><span class="num">02</span><h3>Qué pide la aduana</h3><ul><li>Lista de requisitos según la mercancía</li><li>Registro sanitario, permisos, factura y DUA</li><li>Semáforo por requisito: listo, pendiente o vencido</li></ul></article>
-        <article class="modulo"><span class="num">03</span><h3>Documentos en un solo sitio</h3><ul><li>El importador sube los papeles desde el móvil</li><li>El agente los revisa y aprueba</li><li>Bitácora de quién hizo qué y cuándo</li></ul></article>
-        <article class="modulo"><span class="num">04</span><h3>Pagos e impuestos</h3><ul><li>Registro de impuestos, honorarios y comprobantes</li><li>Avisos antes de cada vencimiento</li></ul></article>
-        <article class="modulo"><span class="num">05</span><h3>Costos y alertas</h3><ul><li>Cuenta regresiva de los días libres del contenedor</li><li>Aviso antes de que empiecen almacenaje y demoras</li><li>Costo total por contenedor</li></ul></article>
-        <article class="modulo"><span class="num">06</span><h3>Con la marca de tu agencia</h3><ul><li>Enlace para el cliente con tu logo</li><li>Libro de registro de operaciones en formato digital</li></ul></article>
-        <article class="modulo" style="grid-column:1/-1"><span class="num">07</span><h3>Para empresas grandes</h3><ul><li>Conexión con su sistema de gestión (Profit Plus, Odoo, SAP)</li><li>Revisión de buques y contrapartes contra listas de sanciones</li><li>Reportes para la gerencia</li></ul></article>
+      <div class="pista-h" id="pistaH">
+        <article class="prop"><div class="prop-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1722413890417-67b8ce3f4005?auto=format&fit=crop&w=1000&q=72" alt="Buque portacontenedores en alta mar"><span class="estado-f">En tránsito</span></div>
+          <div class="prop-info"><span class="cod">DEMO2026GLT01 · 1905.31</span><h3>Galletas dulces</h3><div class="ruta-mini">Shanghái <i></i> Puerto Cabello</div><b>Llega en 2 días</b>
+          <div class="chips"><span>Rastreo</span><span>Expediente</span><span>Enlace</span></div></div></article>
+        <article class="prop"><div class="prop-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1493946740644-2d8a1f1a6aff?auto=format&fit=crop&w=1000&q=72" alt="Contenedores de colores apilados"><span class="estado-f">En puerto</span></div>
+          <div class="prop-info"><span class="cod">DEMO2026RPA07 · 8708</span><h3>Repuestos automotrices</h3><div class="ruta-mini">Houston <i></i> La Guaira</div><b>9 días libres</b>
+          <div class="chips"><span>DUA</span><span>Canal verde</span></div></div></article>
+        <article class="prop"><div class="prop-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1773126378915-793b5c48fb38?auto=format&fit=crop&w=1000&q=72" alt="Contenedores apilados en un puerto"><span class="estado-f">Revisión documental</span></div>
+          <div class="prop-info"><span class="cod">DEMO2026MED03 · 3004</span><h3>Medicamentos</h3><div class="ruta-mini">Hamburgo <i></i> La Guaira</div><b>Canal amarillo</b>
+          <div class="chips"><span>Permisos</span><span>Expediente</span></div></div></article>
+        <article class="prop"><div class="prop-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1590496794008-383c8070b257?auto=format&fit=crop&w=1000&q=72" alt="Puerto industrial con contenedores"><span class="estado-f">Retirado</span></div>
+          <div class="prop-info"><span class="cod">DEMO2026TEX12 · 6109</span><h3>Franelas de algodón</h3><div class="ruta-mini">Colón <i></i> Puerto Cabello</div><b>Despachado</b>
+          <div class="chips"><span>Pagos</span><span>Bitácora</span></div></div></article>
+        <article class="prop"><div class="prop-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1587149185211-28a2ef4c9a10?auto=format&fit=crop&w=1000&q=72" alt="Contenedores azules y rojos"><span class="estado-f">Zarpó</span></div>
+          <div class="prop-info"><span class="cod">DEMO2026HAR05 · 1101</span><h3>Harina de trigo</h3><div class="ruta-mini">Montreal <i></i> Puerto Cabello</div><b>Llega en 11 días</b>
+          <div class="chips"><span>Rastreo</span><span>Expediente</span></div></div></article>
+        <article class="prop ultima"><div class="prop-info"><h3>¿El tuyo es el siguiente?</h3><p>Mira el flujo completo con un embarque de ejemplo, o pídenos la demostración con tu propio BL.</p>
+          <a class="btn oro" href="/aduana/demo/">Ver la demo</a></div></article>
       </div>
     </div>
   </section>
 
-  <section class="sec gris" id="como">
+  <!-- 6 · Funciones -->
+  <section class="seccion funciones" id="funciones">
     <div class="cont">
-      <div class="cab-sec">
-        <p class="sobre">Cómo funciona</p>
-        <h2 style="margin-top:14px">Del BL al enlace del cliente, <em>en minutos.</em></h2>
-      </div>
-      <div class="pasos">
-        <div class="paso"><h3>Pega el BL o sube el PDF</h3><p>El sistema lee el documento, detecta la naviera, los contenedores, el buque y la mercancía.</p></div>
-        <div class="paso"><h3>Se arma el expediente</h3><p>Rastreo en vivo con datos de la naviera y señal AIS del buque, más la lista de requisitos para esa mercancía. El agente la confirma.</p></div>
-        <div class="paso"><h3>Compartes un enlace</h3><p>Tu cliente sigue su carga, sube lo que le toca y recibe avisos. Tú ves todas tus operaciones en un panel.</p></div>
+      <div class="cabeza"><span class="etiqueta">Todo en una plataforma</span>
+        <h2 class="h2">La operación completa de la agencia,<br><em>en un solo lugar.</em></h2></div>
+      <div class="bento">
+        <article class="b b-grande foco"><div class="b-txt"><h3>Panel con todas tus operaciones</h3><p>Cada BL con su estado, su llegada y lo que falta. Lo urgente arriba, para que nada se te pase.</p></div>
+          <div class="mini">
+            <div class="fila"><span><span class="cod">DEMO2026GLT01</span><small>Galletas dulces · Puerto Cabello</small></span><span class="est mal">Falta 1 documento</span></div>
+            <div class="fila"><span><span class="cod">DEMO2026RPA07</span><small>Repuestos · La Guaira</small></span><span class="est pend">9 días libres</span></div>
+            <div class="fila"><span><span class="cod">DEMO2026MED03</span><small>Medicamentos · La Guaira</small></span><span class="est pend">Revisión documental</span></div>
+            <div class="fila"><span><span class="cod">DEMO2026TEX12</span><small>Franelas · Puerto Cabello</small></span><span class="est ok">Retirado</span></div>
+          </div></article>
+        <article class="b foco"><div class="b-txt"><h3>Expediente por mercancía</h3><p>Los requisitos según la partida arancelaria. El sistema los propone; tú los apruebas.</p></div>
+          <div class="mini"><div class="fila"><span>Galletas dulces · 1905.31</span><span class="est pend">6 de 9</span></div><div class="barra-av"><i></i></div></div></article>
+        <article class="b foco"><div class="b-txt"><h3>Días libres bajo control</h3><p>Cuenta regresiva desde la descarga y avisos a los 5, 3 y 1 día.</p></div>
+          <div class="mini"><div class="dias"><b>10</b><span>días libres<br><small style="color:var(--suave)">desde la descarga</small></span></div></div></article>
+        <article class="b foco"><div class="b-txt"><h3>Pagos e impuestos</h3><p>Liquidación, comprobantes y vencimientos de cada importación. Sin manejar dinero.</p></div>
+          <div class="mini"><div class="fila"><span>Honorarios</span><span class="est ok">Pagado</span></div><div class="fila"><span>Impuesto de importación</span><span class="est gris">Con la DUA</span></div></div></article>
+        <article class="b foco"><div class="b-txt"><h3>Bitácora y libro de registro</h3><p>Quién hizo qué y cuándo, listo para el libro de registro de operaciones de la agencia.</p></div>
+          <div class="mini"><div class="fila"><span>Importador subió el registro sanitario</span><small>hace 3 días</small></div><div class="fila"><span>Agente aprobó la lista de requisitos</span><small>hace 4 días</small></div></div></article>
+        <article class="b foco b-oscura"><div class="b-txt"><h3>Datos blindados por agencia</h3><p>Cada agencia ve solo sus operaciones y cada importador solo las suyas. Los permisos se comprueban en el servidor.</p>
+          <ul class="mini-checks"><li>Aislamiento por agencia</li><li>Sin manejo de dinero</li><li>El agente aprueba cada requisito</li></ul></div></article>
       </div>
     </div>
   </section>
 
-  <section class="sec">
-    <div class="cont">
-      <div class="cab-sec">
-        <p class="sobre">Para quién</p>
-        <h2 style="margin-top:14px">Hecho para quien mueve la carga.</h2>
+  <!-- 7 · Compartir -->
+  <section class="seccion compartir">
+    <div class="cont compartir-in">
+      <div class="menu-demo" aria-hidden="true">
+        <div class="md-cab"><b>Compartir con el cliente</b><span>DEMO2026GLT01</span></div>
+        <div class="md-op"><i><svg class="ico" viewBox="0 0 24 24" style="color:#F4B870"><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/><circle cx="12" cy="12" r="9"/></svg></i><div><b>Portal completo</b><small>Mapa, llegada, documentos, pagos y avisos</small></div></div>
+        <div class="md-op"><i><svg class="ico" viewBox="0 0 24 24" style="color:#F4B870"><path d="M2 16h14l3-4h3v6H2z"/><path d="M5 16V9h7v7M12 12h4"/></svg></i><div><b>Solo el rastreo</b><small>Para quien solo quiere saber cuándo llega</small></div></div>
+        <div class="md-op"><i><svg class="ico" viewBox="0 0 24 24" style="color:#F4B870"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg></i><div><b>Documentos pendientes</b><small>El cliente sube desde su teléfono lo que falta</small></div></div>
+        <div class="md-msg">Hola, te comparto el seguimiento de tu importación (BL DEMO2026GLT01). Aquí ves el buque, la fecha de llegada y los documentos que faltan 👉 despegue.io/aduana/…</div>
+        <div class="md-wa">Enviar por WhatsApp</div>
       </div>
-      <div class="publico">
-        <article><h3>Agencias de aduanas</h3><p>Menos llamadas, expedientes completos antes de la llegada y un servicio que se ve profesional ante cada cliente.</p></article>
-        <article><h3>Importadores</h3><p>Saben cuándo llega su mercancía para planificar ventas e inventario, y qué documento les falta antes de que sea tarde.</p></article>
-        <article><h3>Transitarios y agentes navieros</h3><p>Ofrecen la plataforma con su propia marca a todos sus clientes.</p></article>
+      <div>
+        <span class="etiqueta">Con tu marca</span>
+        <h2 class="h2">Un enlace para tu cliente.<br><em>Con tu logo.</em></h2>
+        <p class="lead">Tu cliente abre el enlace en su teléfono, sin instalar nada. Ve su carga, sube lo que le toca y recibe los avisos. Tú dejas de contestar «¿dónde está mi contenedor?».</p>
+        <div class="ctas"><a class="btn oro grande" href="/aduana/demo/">Abrir el portal de ejemplo</a><a class="btn cristal grande" href="#contacto">Pedirlo con mi BL</a></div>
       </div>
     </div>
   </section>
 
-  <section class="sec gris" id="planes">
+  <!-- 8 · Planes -->
+  <section class="seccion planes" id="planes">
     <div class="cont">
-      <div class="cab-sec">
-        <p class="sobre">Planes</p>
-        <h2 style="margin-top:14px">Un plan para cada tamaño de operación.</h2>
-        <p>Precios en USD por mes, con contrato anual. La implementación incluye la configuración de tu marca, tus plantillas de requisitos y la capacitación del equipo.</p>
-      </div>
-      <div class="planes">
-        <article class="plan recomendado"><span class="etiqueta">Para empezar</span><h3>Pro</h3><p class="para">Agencias de aduanas e importadores medianos.</p><div class="precio">500<small>USD/mes</small></div><p class="impl">Implementación: 1.000 USD</p>
-          <ul><li>Rastreo en vivo de tus BL</li><li>Expediente aduanero por mercancía</li><li>Documentos y registro de pagos</li><li>Portal con tu marca</li><li>Alertas de llegada y días libres</li><li>Libro de registro digital</li></ul>
-          <a class="btn mar" href="#contacto">Solicitar Pro</a></article>
-        <article class="plan"><h3>Enterprise</h3><p class="para">Agencias grandes que operan en varios puertos.</p><div class="precio">1.500<small>USD/mes</small></div><p class="impl">Implementación: 3.000 USD</p>
-          <ul><li>Todo lo de Pro</li><li>Varios puertos y equipos</li><li>Control de costos por contenedor</li><li>Usuarios ilimitados</li><li>Soporte prioritario</li></ul>
-          <a class="btn borde" href="#contacto">Hablar con ventas</a></article>
-        <article class="plan"><h3>Torre de Control</h3><p class="para">Importadores grandes: alimentos, farmacia, repuestos.</p><div class="precio">3.000<small>USD/mes</small></div><p class="impl">Implementación: 7.500 USD</p>
+      <div class="cabeza centro"><span class="etiqueta">Planes</span>
+        <h2 class="h2">Desde 500 USD al mes.<br><em>Contrato anual.</em></h2>
+        <p class="lead">La implementación incluye tu marca, tus plantillas de requisitos y la capacitación de tu equipo.</p></div>
+      <div class="planes-grid cuatro">
+        <article class="plan destacado foco"><span class="cinta">Para empezar</span><h3>Pro</h3><p class="p-sub">Agencias de aduanas e importadores medianos.</p>
+          <div class="p-precio"><b>500</b> USD / mes<span class="p-impl">Implementación: 1.000 USD</span></div>
+          <ul><li>Rastreo en vivo de tus BL</li><li>Expediente aduanero por mercancía</li><li>Documentos y registro de pagos</li><li>Portal con tu marca</li><li>Alertas de llegada y días libres</li></ul>
+          <a class="btn oro grande" href="#contacto">Solicitar Pro</a></article>
+        <article class="plan foco"><h3>Enterprise</h3><p class="p-sub">Agencias grandes que operan en varios puertos.</p>
+          <div class="p-precio"><b>1.500</b> USD / mes<span class="p-impl">Implementación: 3.000 USD</span></div>
+          <ul><li>Todo lo de Pro</li><li>Varios puertos y equipos</li><li>Costo total por contenedor</li><li>Usuarios ilimitados</li></ul>
+          <a class="btn cristal grande" href="#contacto">Hablar con ventas</a></article>
+        <article class="plan foco"><h3>Torre de Control</h3><p class="p-sub">Importadores grandes: alimentos, farmacia, repuestos.</p>
+          <div class="p-precio"><b>3.000</b> USD / mes<span class="p-impl">Implementación: 7.500 USD</span></div>
           <ul><li>Todo lo de Enterprise</li><li>Conexión con tu sistema de gestión</li><li>Revisión contra listas de sanciones</li><li>Reportes para la gerencia</li></ul>
-          <a class="btn borde" href="#contacto">Hablar con ventas</a></article>
-        <article class="plan"><h3>Marca Blanca</h3><p class="para">Transitarios, agentes navieros y gremios.</p><div class="precio">6.000<small>USD/mes</small></div><p class="impl">Implementación: 15.000 USD</p>
-          <ul><li>La plataforma con tu marca y dominio</li><li>Para todos tus clientes</li><li>Acceso por API</li><li>Acuerdo de nivel de servicio</li></ul>
-          <a class="btn borde" href="#contacto">Hablar con ventas</a></article>
+          <a class="btn cristal grande" href="#contacto">Hablar con ventas</a></article>
+        <article class="plan foco"><h3>Marca Blanca</h3><p class="p-sub">Transitarios, agentes navieros y gremios.</p>
+          <div class="p-precio"><b>6.000</b> USD / mes<span class="p-impl">Implementación: 15.000 USD</span></div>
+          <ul><li>La plataforma con tu marca y tu dominio</li><li>Para todos tus clientes</li><li>Acceso por API</li><li>Acuerdo de nivel de servicio</li></ul>
+          <a class="btn cristal grande" href="#contacto">Hablar con ventas</a></article>
       </div>
-      <div class="fundadores">
+      <div class="fundadoras">
         <div><h3>Programa de agencias fundadoras</h3><p>Las 10 primeras agencias que firmen el plan Pro con contrato anual no pagan la implementación y conservan su precio mientras mantengan el contrato.</p></div>
-        <a class="btn primario" href="#contacto">Quiero ser fundadora</a>
+        <a class="btn oro grande" href="#contacto">Quiero ser fundadora</a>
       </div>
+      <p class="planes-nota">Precios en USD · Contrato anual · ¿Necesitas una demostración con tu propio BL? <a href="#contacto">Escríbenos</a></p>
     </div>
   </section>
 
-  <section class="sec" id="preguntas">
-    <div class="cont">
-      <div class="cab-sec"><p class="sobre">Preguntas frecuentes</p><h2 style="margin-top:14px">Lo que suelen preguntar.</h2></div>
-      <div class="faq">
-        <details><summary>¿Hay que instalar algo?</summary><p>No. Funciona en el navegador del computador y del móvil. Tu cliente solo abre el enlace.</p></details>
+  <!-- 9 · FAQ -->
+  <section class="seccion faq" id="faq">
+    <div class="cont faq-in">
+      <div><span class="etiqueta">Preguntas frecuentes</span><h2 class="h2">Lo que suelen <em>preguntarnos.</em></h2></div>
+      <div class="preguntas">
+        <details><summary>¿Hay que instalar algo?</summary><p>No. Funciona en el navegador del computador y del teléfono. Tu cliente solo abre el enlace.</p></details>
         <details><summary>¿Funciona con cualquier naviera?</summary><p>Se conecta directamente con las navieras que publican su rastreo por API, como Maersk, CMA CGM y Hapag-Lloyd. Para las demás usamos un proveedor de datos de respaldo.</p></details>
         <details><summary>¿La posición del buque es en tiempo real?</summary><p>Viene de la señal AIS que emiten los buques. Cerca de la costa se actualiza en minutos; en alta mar puede haber huecos y mostramos la posición estimada sobre la ruta.</p></details>
         <details><summary>¿Quién decide qué requisitos pide la aduana?</summary><p>La plataforma propone la lista según la mercancía y la partida arancelaria. El agente de aduanas la revisa y la aprueba: la responsabilidad del despacho sigue siendo suya.</p></details>
@@ -173,69 +338,29 @@
     </div>
   </section>
 
-  <section class="sec contacto" id="contacto">
-    <div class="cont">
-      <div>
-        <p class="sobre" style="color:var(--senal)">Hablemos</p>
-        <h2 style="margin-top:14px">Te lo mostramos con <em>tu propio BL.</em></h2>
-        <p class="bajada" style="margin-top:18px">Envíanos tus datos y un número de BL de un contenedor en camino. En la demostración vemos tu carga en el mapa y su expediente.</p>
-        <p style="margin-top:26px"><a class="btn cristal" href="/aduana/demo/">Mientras tanto, prueba la demo</a></p>
-      </div>
-      <form class="form" id="form-aduana" data-correo="admin@despegue.global" novalidate>
-        <h3>Solicitar demostración</h3>
-        <div class="dos">
-          <label>Nombre y apellido<input name="nombre" required autocomplete="name"></label>
-          <label>Empresa<input name="empresa" required autocomplete="organization"></label>
-        </div>
-        <div class="dos">
-          <label>Correo<input name="correo" type="email" required autocomplete="email"></label>
-          <label>WhatsApp<input name="telefono" type="tel" autocomplete="tel"></label>
-        </div>
-        <div class="dos">
-          <label>Soy<select name="perfil" required><option value="">Elige una opción</option><option>Agencia de aduanas</option><option>Importador</option><option>Transitario o agente naviero</option><option>Otro</option></select></label>
-          <label>Puerto principal<select name="puerto"><option value="">Elige un puerto</option><option>Puerto Cabello</option><option>La Guaira</option><option>Maracaibo</option><option>Guanta</option><option>Otro</option></select></label>
-        </div>
-        <label>Número de BL para la demostración (opcional)<input name="bl" autocomplete="off"></label>
-        <button class="btn primario" type="submit">Solicitar demostración</button>
-        <p class="estado" role="status" aria-live="polite"></p>
-      </form>
+  <!-- 10 · CTA final -->
+  <section class="final" id="contacto">
+    <div class="final-foto"><img loading="lazy" src="https://images.unsplash.com/photo-1590496794008-383c8070b257?auto=format&fit=crop&w=2000&q=75" alt=""></div>
+    <div class="cont final-in">
+      <h2 class="h2 grande">Tu próximo contenedor<br><em>llega en orden.</em></h2>
+      <p class="lead">Mira el producto con un embarque de ejemplo o agenda una demostración con tu propio BL.</p>
+      <div class="ctas centro"><a class="btn oro grande" href="/aduana/demo/">Ver la demo</a><a class="btn cristal grande" href="mailto:admin@despegue.global?subject=Demostraci%C3%B3n%20Despegue%20Aduana&body=Agencia%3A%20%0APuerto%3A%20%0AWhatsApp%3A%20%0AN%C3%BAmero%20de%20BL%20para%20la%20demo%3A%20">Agendar una demostración</a></div>
     </div>
   </section>
 </main>
 
 <footer class="pie">
-  <div class="cont">
-    <span>Despegue Aduana es una línea de software de <a href="/">Despegue Labs</a>.</span>
-    <nav><a href="/aduana/demo/">Demo</a><a href="#planes">Planes</a><a href="#contacto">Contacto</a><a href="/politicas-de-privacidad.html">Privacidad</a></nav>
+  <div class="cont pie-in">
+    <a class="logo" href="https://despegue.io/"><img src="/assets/home/logo-96.png" alt="" width="36" height="36"><span><b>Despegue</b><small>Labs</small></span></a>
+    <nav><a href="https://despegue.io/">Despegue Labs</a><a href="/aduana/demo/">Demo</a><a href="#planes">Planes</a><a href="mailto:admin@despegue.global?subject=Demostraci%C3%B3n%20Despegue%20Aduana">Contacto</a><a href="/politicas-de-privacidad.html">Privacidad</a></nav>
+    <address>Calle de Manuel Tovar, 42 · 28043 Madrid, España</address>
   </div>
+  <div class="cont legal"><span>© <span id="anio">2026</span> Despegue Labs. Fotografías de ejemplo: Unsplash. Embarques de ejemplo con datos ficticios.</span><span>despegue.io</span></div>
 </footer>
 
-<div class="barra-movil">
-  <a class="btn primario" href="/aduana/demo/">Ver la demo</a>
-  <a class="btn cristal" href="#contacto">Demostración</a>
-</div>
-
-<script>
-(() => {
-  const f = document.getElementById("form-aduana");
-  const estado = f.querySelector(".estado");
-  f.addEventListener("submit", (e) => {
-    e.preventDefault();
-    let ok = true;
-    f.querySelectorAll("[required]").forEach((el) => {
-      const mal = !el.value.trim() || (el.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(el.value));
-      el.style.borderColor = mal ? "var(--rojo)" : ""; if (mal) ok = false;
-    });
-    if (!ok) { estado.className = "estado mal"; estado.textContent = "Revisa los campos marcados."; return; }
-    const d = Object.fromEntries(new FormData(f));
-    const cuerpo = `Nombre: ${d.nombre}\nEmpresa: ${d.empresa}\nCorreo: ${d.correo}\nWhatsApp: ${d.telefono || "-"}\nPerfil: ${d.perfil}\nPuerto: ${d.puerto || "-"}\nBL para la demo: ${d.bl || "-"}`;
-    location.href = `mailto:${f.dataset.correo}?subject=${encodeURIComponent("Demostración Despegue Aduana · " + d.empresa)}&body=${encodeURIComponent(cuerpo)}`;
-    estado.className = "estado ok"; estado.textContent = "Se abrió tu correo con la solicitud lista: solo pulsa «Enviar».";
-  });
-  // La barra fija del móvil se oculta mientras el formulario está en pantalla, para no tapar el botón.
-  const barra = document.querySelector(".barra-movil");
-  new IntersectionObserver(([e]) => { barra.style.display = e.isIntersecting ? "none" : ""; }).observe(document.getElementById("contacto"));
-})();
-</script>
+<div class="aviso-m" id="avisoM" role="status"><span class="ondas"><i></i><i></i><i></i><i></i></span><span class="tx">El piano empieza con tu primer toque.</span><button type="button">Apagar música</button></div>
+<script src="/aduana/assets/aduana.js" defer></script>
+<script src="/assets/tema.js" defer></script>
+<script>(function(){var p=document.getElementById("planes");if(!p||!("IntersectionObserver" in window))return;new IntersectionObserver(function(e){document.body.classList.toggle("en-planes",e[0].isIntersecting)},{threshold:.15}).observe(p)})();</script>
 </body>
 </html>
