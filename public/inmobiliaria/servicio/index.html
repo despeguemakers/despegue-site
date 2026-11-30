@@ -142,6 +142,12 @@ async function firebase() {
 let prop = null;
 if (pid) {
   try { await firebase(); const d = await fs.getDoc(fs.doc(db, 'propuestas', pid)); if (d.exists()) prop = d.data(); } catch (e) { console.warn(e); }
+  if (prop?.demo) {   // ya le preparamos su propia captación: se la enseñamos a él, no un ejemplo
+    const v = document.querySelector('.tel video'); v.poster = `/l/${prop.demo}/reel.jpg`; v.src = `/l/${prop.demo}/reel`;
+    document.querySelector('.tel-nota').textContent = 'Tu captación, ya lanzada: este es su reel.';
+    document.querySelectorAll('a[href*="apartamento-con-vista-al-avila-y4z5"]').forEach(a => a.href = a.href.replace('apartamento-con-vista-al-avila-y4z5', prop.demo));
+    document.querySelector('.ejemplo-links a').textContent = 'Abrir TU landing';
+  }
   if (prop?.nombre) { const n = prop.nombre.split(' ')[0]; $('#hola').textContent = `Hola, ${n}${prop.codigo ? ' · Flex ' + prop.codigo : ''}`; document.title = `${n}, tu captación lanzada en 24 horas · Despegue`; }
 }
 $('#sol').onsubmit = async e => {

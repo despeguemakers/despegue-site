@@ -57,7 +57,7 @@ async function servirLanding(req, res, slug, base) {
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(og)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">`;
-  html = html.replace(/<title>[\s\S]*?<\/title>\s*<meta name="description"[^>]*>/, metas);
+  html = html.replace(/<title>[\s\S]*?<\/title>\s*<meta name="description"[^>]*>/, metas + (p.demo ? '\n<meta name="robots" content="noindex,nofollow">' : ''));
   // Si las fotos ya están en Storage (URL corta), la página llega con los datos y no espera a Firestore.
   const fotos = (await db.collection(`publico/${slug}/fotos`).orderBy('orden').get()).docs.map(x => x.data());
   if (fotos.every(f => /^https:/.test(f.src || ''))) {

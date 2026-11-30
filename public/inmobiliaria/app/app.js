@@ -109,7 +109,7 @@ const nuevosDe = id => (S.interesados[id] || []).filter(d => d.estado === 'Nuevo
 const activos = () => misInm().filter(x => x.disponibilidad !== 'Vendido');
 const enJuego = () => activos().reduce((a, x) => a + comision(x), 0);
 const enJuegoTxt = () => total(activos(), comision);
-const inmDe = id => S.inm.find(y => y.id === id);
+const inmDe = id => (S.inmTodos || S.inm).find(y => y.id === id);
 const esAdmin = () => S.miembro?.rol === 'admin';
 const nombreCorto = () => (S.perfil?.nombre || S.user?.displayName || 'asesor').split(' ')[0];
 const rellenar = (t, x, n) => t.replaceAll('{n}', n || '').replaceAll('{t}', (x.titulo || '').replace(/^\p{Lu}(?=\p{Ll})/u, c => c.toLowerCase())).replaceAll('{p}', S.privado[x.id]?.nombre || '').replaceAll('{a}', S.perfil?.nombre || '').replaceAll('{v}', (x.metricas?.vistas || 0).toLocaleString('es-ES')).replaceAll('{i}', x.metricas?.interesados || 0).replaceAll('{vi}', x.metricas?.visitas || 0);
@@ -118,9 +118,11 @@ const refInm = id => fs.doc(db, 'inmobiliarias', S.tid, 'inmuebles', id);
 function suscribirInmuebles() {
   const q = fs.query(fs.collection(db, 'inmobiliarias', S.tid, 'inmuebles'), fs.orderBy('creado', 'desc'));
   desuscribir.push(fs.onSnapshot(q, snap => {
-    S.inm = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    S.inmTodos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    S.inm = S.inmTodos.filter(x => !x.demo);          // las demos de prospección no ensucian la cartera ni «Hoy»
+    S.demos = S.inmTodos.filter(x => x.demo);
     S.listo = true;
-    (esAdmin() ? S.inm : S.inm.filter(x => x.asesor === S.user.uid)).forEach(x => suscribirDetalle(x.id));
+    (esAdmin() ? S.inmTodos : S.inm.filter(x => x.asesor === S.user.uid)).forEach(x => suscribirDetalle(x.id));
     render();
   }, e => { console.error(e); aviso('No se pudieron cargar los inmuebles'); }));
 }
@@ -843,8 +845,62 @@ function leerAnuncio(t) {
   const inmueble = (lineas.find(l => /apartamento|casa|townhouse|penthouse|oficina|local|terreno|quinta|anexo/i.test(l) && l.length < 120) || '').slice(0, 120);
   return { nombre, email, telefono: tel, codigo, precio, oficina, inmueble };
 }
+/* Demo con el inmueble del propio asesor: fotos guardadas desde su anuncio → landing con recorrido + reel en unos 2 minutos. */
+async function crearDemo(p, archivos, c, estado) {
+  const paso = t => { if (estado) estado.textContent = t; };
+  paso('Creando el inmueble…');
+  const id = await crearInmueble({ titulo: c.titulo, zona: c.zona, precio: c.precio, moneda: c.moneda, op: c.op, pct: 5, ex: false, m2: c.m2, hab: c.hab, banos: c.banos, email: '', propNombre: '', propTel: '', direccion: '' });
+  await fs.updateDoc(refInm(id), { demo: { prospecto: p.id, oficina: p.oficina || '' }, asesorNombre: p.nombre || '', codigoFlex: p.codigo || '' });
+  const listas = [];
+  for (const [i, a] of [...archivos].slice(0, 12).entries()) { paso(`Preparando foto ${i + 1} de ${Math.min(archivos.length, 12)}…`); const f = await prepararFoto(a); if (f) listas.push(f); }
+  paso('Subiendo fotos…');
+  await guardarFotos({ id, titulo: c.titulo }, listas);
+  for (let t = 0; t < 40 && (S.fotos[id] || []).length < listas.length; t++) await new Promise(r => setTimeout(r, 500));
+  paso('Publicando la landing con recorrido virtual…');
+  const x = inmDe(id);
+  await publicar({ ...x, demo: { prospecto: p.id, oficina: p.oficina || '' }, asesorNombre: p.nombre || '', codigoFlex: p.codigo || '' }, [], p.telefono || '');
+  const slug = inmDe(id)?.landing?.slug || x.landing?.slug || (await fs.getDoc(refInm(id))).data().landing?.slug;
+  await fs.updateDoc(fs.doc(db, 'inmobiliarias', S.tid, 'prospectos', p.id), { demo: { iid: id, slug }, estado: p.estado === 'Por contactar' ? 'Por contactar' : p.estado });
+  await fs.updateDoc(fs.doc(db, 'propuestas', p.propuesta), { demo: slug }).catch(e => console.warn(e));
+  paso('Montando el reel de venta (menos de un minuto)…');
+  await servidor('reel', { iid: id }).catch(e => console.warn('reel', e));
+  return slug;
+}
+function hojaDemo(p) {
+  hoja(`<span class="eyebrow">Demo para ${esc(p.nombre || 'el asesor')}</span><h2 class="serif">Su captación, lanzada</h2>
+   <p class="sub" style="font-size:14px">Guarda las fotos del anuncio en tu ordenador o móvil (en Flex: clic derecho → «Guardar imagen», o Ctrl+S para guardar la página completa con sus fotos) y súbelas aquí.</p>
+   <label class="subir" style="display:block;cursor:pointer">${I('subir')}<h3 style="margin-top:8px" id="dNom">Elegir de 6 a 12 fotos</h3><input type="file" accept="image/*" multiple id="dFotos" hidden></label>
+   <div class="fila" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+    <label class="campo" style="flex:2;min-width:220px"><span>Título</span><input id="dTit" value="${esc(p.inmueble || '')}" placeholder="Apartamento en Los Palos Grandes"></label>
+    <label class="campo" style="flex:1;min-width:160px"><span>Zona</span><input id="dZona" placeholder="Los Palos Grandes, Caracas"></label>
+    <label class="campo" style="flex:1;min-width:120px"><span>Precio (USD)</span><input id="dPre" inputmode="numeric" value="${esc(String(p.precio || '').replace(/[^\d]/g, ''))}"></label>
+    <label class="campo" style="width:90px"><span>m²</span><input id="dM2" inputmode="numeric"></label><label class="campo" style="width:80px"><span>Hab.</span><input id="dHab" inputmode="numeric"></label><label class="campo" style="width:80px"><span>Baños</span><input id="dBan" inputmode="numeric"></label>
+    <label class="campo" style="width:130px"><span>Operación</span><select id="dOp"><option value="venta">Venta</option><option value="alquiler">Alquiler</option></select></label></div>
+   <p class="tenue" style="font-size:12.5px">La demo sale con su nombre, su WhatsApp y su código Flex, sin indexar en Google. Si no la acepta, se borra.</p>
+   <p class="error" id="dErr" role="alert"></p><p class="qc" id="dEst"></p>
+   <div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn oro" id="dOk">Crear demo</button></div>`,
+  h => {
+    const fi = h.querySelector('#dFotos'); fi.onchange = () => h.querySelector('#dNom').textContent = `${fi.files.length} fotos elegidas`;
+    h.querySelector('#dOk').onclick = async () => {
+      const c = { titulo: h.querySelector('#dTit').value.trim(), zona: h.querySelector('#dZona').value.trim(), precio: Number(h.querySelector('#dPre').value.replace(/[^\d]/g, '')), moneda: 'USD', op: h.querySelector('#dOp').value,
+        m2: h.querySelector('#dM2').value, hab: h.querySelector('#dHab').value, banos: h.querySelector('#dBan').value };
+      const err = h.querySelector('#dErr');
+      if (fi.files.length < 3) return err.textContent = 'Sube al menos 3 fotos.';
+      if (!c.titulo || !c.zona || !c.precio) return err.textContent = 'Faltan título, zona o precio.';
+      err.textContent = ''; const b = h.querySelector('#dOk'); b.disabled = true;
+      try {
+        const slug = await crearDemo(p, fi.files, c, h.querySelector('#dEst'));
+        const url = `${location.origin}/l/${slug}`;
+        hoja(`<span class="eyebrow">Demo lista</span><h2 class="serif">${esc(c.titulo)}</h2><p class="sub">Landing con recorrido virtual y reel de venta con el nombre de ${esc(p.nombre || 'el asesor')}.</p>
+          <div class="enlace-landing"><code>${esc(url)}</code></div>
+          <div class="acc"><a class="btn sec" href="${url}" target="_blank" rel="noopener">Ver la landing</a>${p.telefono ? `<a class="btn prim" target="_blank" rel="noopener" href="${waLink(msgWA({ ...p, demo: { slug } }), p.telefono)}" data-cerrar>${I('wa')} Enviársela por WhatsApp</a>` : ''}</div>`);
+      } catch (e) { console.error(e); b.disabled = false; err.textContent = 'No se pudo crear la demo: ' + (e.message || ''); }
+    };
+  });
+}
 function msgWA(p) {
   const n = (p.nombre || '').split(' ')[0];
+  if (p.demo?.slug) return `Hola${n ? ' ' + n : ''}, vi tu captación${p.codigo ? ' Flex ' + p.codigo : ''} y me tomé la libertad de prepararle, sin costo, su propia landing con recorrido virtual y un reel listo para Instagram. Los interesados te escriben directo a tu WhatsApp.\n\nMírala aquí: ${location.origin}/l/${p.demo.slug}\n\nSi te gusta, es tuya: te la dejo activa y te doy acceso a tu panel. ¿Te la activo?`;
   return `Hola${n ? ' ' + n : ''}, vi tu captación${p.codigo ? ' Flex ' + p.codigo : ''}${p.inmueble ? ` (${p.inmueble})` : ''}. Te propongo algo: nos mandas las fotos y en 24 h te devolvemos, sin costo, su landing con recorrido virtual y un reel listo para Instagram; los interesados te llegan directo a tu WhatsApp.\n\nMira cómo queda: ${urlPropuesta(p.propuesta)}\n\n¿Te preparo la de este inmueble?`;
 }
 function correoP(p) {
@@ -866,7 +922,7 @@ VV.prospectos = q => {
   <div class="tarjeta seccion">${L.length ? L.map(p => { const c = correoP(p); return `<div class="lead int"><span class="avatar">${esc((p.nombre || '?').split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div class="tx"><b>${esc(p.nombre || 'Sin nombre')}</b> <span class="chip">${esc(p.estado)}</span>
     <small>${[p.oficina, p.codigo && 'Flex ' + p.codigo, p.inmueble].filter(Boolean).map(esc).join(' · ')}</small><small>${[p.telefono, p.email].filter(Boolean).map(esc).join(' · ') || 'Sin contacto'}</small></div>
     <div class="fila" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${p.telefono ? `<a class="btn prim mini" target="_blank" rel="noopener" href="${waLink(msgWA(p), p.telefono)}" data-env="${p.id}">${I('wa')} WhatsApp</a>` : ''}${p.email ? `<a class="btn sec mini" href="mailto:${esc(p.email)}?subject=${encodeURIComponent(c.asunto)}&body=${encodeURIComponent(c.cuerpo)}" data-env="${p.id}">Correo</a>` : ''}
-    <a class="btn sec mini" target="_blank" rel="noopener" href="${urlPropuesta(p.propuesta)}">Propuesta</a><select data-pest="${p.id}" style="padding:6px;border-radius:8px">${EST_P.map(e => `<option ${p.estado === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div></div>`; }).join('')
+    ${p.demo?.slug ? `<a class="btn oro mini" target="_blank" rel="noopener" href="/l/${esc(p.demo.slug)}">Su demo</a>` : `<button class="btn oro mini" data-demo="${p.id}">Crear demo</button>`}<a class="btn sec mini" target="_blank" rel="noopener" href="${urlPropuesta(p.propuesta)}">Propuesta</a><select data-pest="${p.id}" style="padding:6px;border-radius:8px">${EST_P.map(e => `<option ${p.estado === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div></div>`; }).join('')
     : '<p class="sub">Aún no hay prospectos. Pega tu primer anuncio arriba.</p>'}</div></div>`;
 };
 VV.prospectos.activar = () => {
@@ -902,6 +958,7 @@ VV.prospectos.activar = () => {
   };
   document.querySelectorAll('[data-pest]').forEach(s => s.onchange = () => fs.updateDoc(fs.doc(col, s.dataset.pest), { estado: s.value }));
   document.querySelectorAll('[data-env]').forEach(a => a.addEventListener('click', () => { const p = S.prospectos.find(x => x.id === a.dataset.env); if (p?.estado === 'Por contactar') fs.updateDoc(fs.doc(col, p.id), { estado: 'Contactado', contactado: fs.serverTimestamp() }); }));
+  document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => hojaDemo(S.prospectos.find(x => x.id === b.dataset.demo)));
   document.querySelectorAll('[data-solok]').forEach(a => a.addEventListener('click', () => fs.updateDoc(fs.doc(db, 'inmobiliarias', S.tid, 'solicitudes', a.dataset.solok), { estado: 'Contactada' })));
 };
 
@@ -1087,7 +1144,7 @@ async function publicar(x, destacados, tel) {
   const slug = x.landing?.slug || slugDe(x.titulo);
   const fts = S.fotos[x.id] || [];
   const pub = {
-    tid: S.tid, iid: x.id, asesor: x.asesor, asesorNombre: x.asesorNombre || S.perfil?.nombre || '', asesorTel: tel || '', agencia: S.inmo?.nombre || '',
+    tid: S.tid, iid: x.id, asesor: x.asesor, asesorNombre: x.asesorNombre || S.perfil?.nombre || '', asesorTel: tel || '', agencia: x.demo?.oficina || S.inmo?.nombre || '', ...(x.demo ? { demo: true } : {}),
     titulo: x.titulo, zona: x.zona, precio: x.precio, moneda: x.moneda || 'USD', operacion: x.operacion, m2: x.m2 || null, hab: x.hab || null, banos: x.banos || null,
     descripcion: descripcionDe(x, destacados), destacados, disponibilidad: x.disponibilidad || 'Disponible', portada: x.portadaMini || fts[0]?.src || '',
     codigo: x.codigoFlex ? `Flex ${x.codigoFlex}` : x.codigo || ('DSP-' + new Date().getFullYear().toString().slice(2) + '-' + slug.slice(-4).toUpperCase()),

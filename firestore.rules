@@ -37,7 +37,7 @@ service cloud.firestore {
     // Propuesta comercial personalizada: se lee solo por su identificador (no se puede listar).
     match /propuestas/{pid} {
       allow get: if true;
-      allow create, update: if admin(request.resource.data.tid) && request.resource.data.keys().hasOnly(['tid', 'nombre', 'codigo', 'creada', 'vistas']);
+      allow create, update: if admin(request.resource.data.tid) && request.resource.data.keys().hasOnly(['tid', 'nombre', 'codigo', 'creada', 'vistas', 'demo']);
       allow delete: if admin(resource.data.tid);
     }
     match /inmobiliarias/{tid} {
