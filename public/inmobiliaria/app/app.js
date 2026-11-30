@@ -852,9 +852,16 @@ async function crearDemo(p, archivos, c, estado) {
   const id = await crearInmueble({ titulo: c.titulo, zona: c.zona, precio: c.precio, moneda: c.moneda, op: c.op, pct: 5, ex: false, m2: c.m2, hab: c.hab, banos: c.banos, email: '', propNombre: '', propTel: '', direccion: '' });
   await fs.updateDoc(refInm(id), { demo: { prospecto: p.id, oficina: p.oficina || '' }, asesorNombre: p.nombre || '', codigoFlex: p.codigo || '' });
   const listas = [];
-  for (const [i, a] of [...archivos].slice(0, 12).entries()) { paso(`Preparando foto ${i + 1} de ${Math.min(archivos.length, 12)}…`); const f = await prepararFoto(a); if (f) listas.push(f); }
-  paso('Subiendo fotos…');
-  await guardarFotos({ id, titulo: c.titulo }, listas);
+  if (archivos.importadas) {   // fotos ya copiadas a Storage por el servidor desde el anuncio
+    const bt = fs.writeBatch(db);
+    archivos.importadas.forEach((f, i) => bt.set(fs.doc(fs.collection(db, 'inmobiliarias', S.tid, 'inmuebles', id, 'fotos')), { src: f.src, ancho: f.ancho || 0, alto: f.alto || 0, qc: [], orden: i, creado: fs.serverTimestamp() }));
+    await bt.commit(); listas.push(...archivos.importadas);
+    await fs.updateDoc(refInm(id), { portadaMini: archivos.importadas[0].src }).catch(() => {});
+  } else {
+    for (const [i, a] of [...archivos].slice(0, 12).entries()) { paso(`Preparando foto ${i + 1} de ${Math.min(archivos.length, 12)}…`); const f = await prepararFoto(a); if (f) listas.push(f); }
+    paso('Subiendo fotos…');
+    await guardarFotos({ id, titulo: c.titulo }, listas);
+  }
   for (let t = 0; t < 40 && (S.fotos[id] || []).length < listas.length; t++) await new Promise(r => setTimeout(r, 500));
   paso('Publicando la landing con recorrido virtual…');
   const x = inmDe(id);
@@ -914,6 +921,8 @@ VV.prospectos = q => {
   return `<div class="vista"><div class="eyebrow">Prospección</div><h1 class="saludo">${(S.prospectos || []).length} <em class="oro">asesores</em> en tu lista</h1>
   <p class="sub">Abre el anuncio de Flex, selecciona todo (Ctrl+A), copia (Ctrl+C) y pégalo aquí. Sacamos nombre, correo, teléfono y código, y creamos su propuesta personalizada.</p>
   ${sol.length ? `<div class="tarjeta seccion" style="border:1px solid var(--laton)"><h2>${sol.length} ${sol.length === 1 ? 'asesor pidió' : 'asesores pidieron'} su captación gratis</h2>${sol.map(s => `<div class="lead int"><span class="avatar">${esc(s.nombre.slice(0, 2).toUpperCase())}</span><div class="tx"><b>${esc(s.nombre)}</b><small>${esc(s.whatsapp)}${s.email ? ' · ' + esc(s.email) : ''}${s.creado?.toDate ? ' · ' + haceCuanto(s.creado.toDate()) : ''}</small>${s.mensaje ? `<small class="nota">${esc(s.mensaje)}</small>` : ''}</div><div class="fila" style="gap:6px"><a class="btn prim mini" target="_blank" rel="noopener" href="${waLink(`Hola ${s.nombre.split(' ')[0]}, soy ${S.perfil?.nombre || ''} de Despegue. ¡Gracias por pedir tu captación! Mándame por aquí de 6 a 10 fotos, el precio y la zona, y en 24 h te la devuelvo lanzada.`, s.whatsapp)}" data-solok="${s.id}">${I('wa')} Escribir</a></div></div>`).join('')}</div>` : ''}
+  <div class="tarjeta seccion" style="border:1px solid var(--laton)"><h2>${I('chispa')} Demo automática desde Rent-A-House</h2><p class="sub" style="font-size:14px">Pega el enlace del anuncio en rentahouse.com.ve: importamos datos y fotos, y en unos 2 minutos tienes su landing con recorrido virtual y su reel.</p>
+   <div class="fila" style="gap:8px;flex-wrap:wrap;margin-top:10px"><input id="rahUrl" placeholder="https://rentahouse.com.ve/…html" style="flex:1;min-width:260px;padding:12px;border:1px solid var(--arena-2);border-radius:10px"><button class="btn oro" id="rahOk">Importar y crear demo</button></div><p class="qc" id="rahEst"></p></div>
   <div class="tarjeta seccion"><h2>Añadir desde un anuncio</h2>
    <input id="pEnl" placeholder="Enlace del anuncio en Flex (opcional, como referencia)" style="width:100%;padding:12px;border:1px solid var(--arena-2);border-radius:10px;margin:10px 0 8px">
    <textarea id="pTxt" rows="5" placeholder="Pega aquí el texto del anuncio (Ctrl+A, Ctrl+C en la página de Flex)" style="width:100%;padding:12px;border:1px solid var(--arena-2);border-radius:10px"></textarea>
@@ -922,7 +931,7 @@ VV.prospectos = q => {
   <div class="tarjeta seccion">${L.length ? L.map(p => { const c = correoP(p); return `<div class="lead int"><span class="avatar">${esc((p.nombre || '?').split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div class="tx"><b>${esc(p.nombre || 'Sin nombre')}</b> <span class="chip">${esc(p.estado)}</span>
     <small>${[p.oficina, p.codigo && 'Flex ' + p.codigo, p.inmueble].filter(Boolean).map(esc).join(' · ')}</small><small>${[p.telefono, p.email].filter(Boolean).map(esc).join(' · ') || 'Sin contacto'}</small></div>
     <div class="fila" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${p.telefono ? `<a class="btn prim mini" target="_blank" rel="noopener" href="${waLink(msgWA(p), p.telefono)}" data-env="${p.id}">${I('wa')} WhatsApp</a>` : ''}${p.email ? `<a class="btn sec mini" href="mailto:${esc(p.email)}?subject=${encodeURIComponent(c.asunto)}&body=${encodeURIComponent(c.cuerpo)}" data-env="${p.id}">Correo</a>` : ''}
-    ${p.demo?.slug ? `<a class="btn oro mini" target="_blank" rel="noopener" href="/l/${esc(p.demo.slug)}">Su demo</a>` : `<button class="btn oro mini" data-demo="${p.id}">Crear demo</button>`}<a class="btn sec mini" target="_blank" rel="noopener" href="${urlPropuesta(p.propuesta)}">Propuesta</a><select data-pest="${p.id}" style="padding:6px;border-radius:8px">${EST_P.map(e => `<option ${p.estado === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div></div>`; }).join('')
+    ${p.demo?.slug ? `<a class="btn oro mini" target="_blank" rel="noopener" href="/l/${esc(p.demo.slug)}">Su demo</a>` : `<button class="btn oro mini" data-demo="${p.id}">Crear demo</button>`}<a class="btn sec mini" target="_blank" rel="noopener" href="${urlPropuesta(p.propuesta)}">Propuesta</a><button class="btn sec mini" data-pcont="${p.id}">Contacto</button><select data-pest="${p.id}" style="padding:6px;border-radius:8px">${EST_P.map(e => `<option ${p.estado === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div></div>`; }).join('')
     : '<p class="sub">Aún no hay prospectos. Pega tu primer anuncio arriba.</p>'}</div></div>`;
 };
 VV.prospectos.activar = () => {
@@ -958,6 +967,25 @@ VV.prospectos.activar = () => {
   };
   document.querySelectorAll('[data-pest]').forEach(s => s.onchange = () => fs.updateDoc(fs.doc(col, s.dataset.pest), { estado: s.value }));
   document.querySelectorAll('[data-env]').forEach(a => a.addEventListener('click', () => { const p = S.prospectos.find(x => x.id === a.dataset.env); if (p?.estado === 'Por contactar') fs.updateDoc(fs.doc(col, p.id), { estado: 'Contactado', contactado: fs.serverTimestamp() }); }));
+  $('#rahOk').onclick = async () => {
+    const url = $('#rahUrl').value.trim(), est = $('#rahEst'), b = $('#rahOk'); if (!url) return;
+    b.disabled = true; est.textContent = 'Leyendo el anuncio y copiando las fotos…';
+    try {
+      const d = await servidor('importarAnuncio', { url });
+      est.textContent = `${d.fotos.length} fotos importadas · ${d.titulo}`;
+      const pref = fs.doc(fs.collection(db, 'propuestas'));
+      await fs.setDoc(pref, { tid: S.tid, nombre: d.asesor || '', codigo: d.codigo || '', creada: fs.serverTimestamp() });
+      const pr = await fs.addDoc(col, { nombre: d.asesor || '', email: d.email || '', telefono: '', codigo: d.codigo || '', oficina: d.oficina || '', inmueble: d.titulo || '', precio: String(d.precio || ''), enlace: url, propuesta: pref.id, estado: 'Por contactar', creado: fs.serverTimestamp(), por: S.user.uid });
+      const p = { id: pr.id, nombre: d.asesor || '', oficina: d.oficina || '', codigo: d.codigo || '', telefono: '', propuesta: pref.id, estado: 'Por contactar' };
+      const slug = await crearDemo(p, { importadas: d.fotos }, { titulo: d.titulo, zona: d.zona || 'Venezuela', precio: d.precio || 0, moneda: 'USD', op: d.operacion, m2: d.m2, hab: d.hab, banos: d.banos }, est);
+      est.innerHTML = `Demo lista para ${esc(d.asesor || 'el asesor')}: <a href="/l/${esc(slug)}" target="_blank" rel="noopener">abrir su landing</a>. ${d.email ? '' : 'El anuncio no publica su correo ni su WhatsApp: añádelos en su ficha.'}`;
+      $('#rahUrl').value = '';
+    } catch (e) { console.error(e); est.textContent = String(e.message || 'No se pudo importar').replace(/^.*?: /, ''); }
+    b.disabled = false;
+  };
+  document.querySelectorAll('[data-pcont]').forEach(b => b.onclick = () => { const p = S.prospectos.find(x => x.id === b.dataset.pcont);
+    hoja(`<span class="eyebrow">Contacto</span><h2 class="serif">${esc(p.nombre || 'Asesor')}</h2><label class="campo"><span>WhatsApp</span><input id="cTel" value="${esc(p.telefono || '')}" inputmode="tel" placeholder="+58 414 000 0000"></label><label class="campo"><span>Correo</span><input id="cMail" value="${esc(p.email || '')}" type="email"></label><div class="acc"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn prim" id="cOk">Guardar</button></div>`,
+      h => h.querySelector('#cOk').onclick = async () => { await fs.updateDoc(fs.doc(col, p.id), { telefono: h.querySelector('#cTel').value.trim().slice(0, 30), email: h.querySelector('#cMail').value.trim().toLowerCase().slice(0, 120) }); cerrarHoja(); aviso('Contacto guardado'); }); });
   document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => hojaDemo(S.prospectos.find(x => x.id === b.dataset.demo)));
   document.querySelectorAll('[data-solok]').forEach(a => a.addEventListener('click', () => fs.updateDoc(fs.doc(db, 'inmobiliarias', S.tid, 'solicitudes', a.dataset.solok), { estado: 'Contactada' })));
 };

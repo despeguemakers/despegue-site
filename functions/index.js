@@ -12,6 +12,7 @@ import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { db, FieldValue, clienteGoogle, secreto } from './lib/comun.js';
 import * as N from './lib/negocio.js';
 import * as VID from './lib/video.js';
+import * as IMP from './lib/importar.js';
 import { readFileSync, existsSync } from 'node:fs';
 import sharp from 'sharp';
 
@@ -215,6 +216,7 @@ export const portal = llamable(N.portal);
 export const servicios = llamable(async () => ({ correo: !!(await secreto('BREVO_KEY')), pagos: !!(await secreto('STRIPE_KEY')) }));
 export const reel = onCall({ timeoutSeconds: 540, memory: '2GiB', cpu: 2, concurrency: 1 }, VID.reel);
 export const procesarVideo = onCall({ timeoutSeconds: 540, memory: '4GiB', cpu: 2, concurrency: 1 }, VID.procesarVideo);
+export const importarAnuncio = onCall({ timeoutSeconds: 120, memory: '1GiB' }, IMP.importarAnuncio);
 export const stripeWebhook = onRequest({ timeoutSeconds: 30 }, N.webhookStripe);
 export const alNuevoInteresado = onDocumentCreated({ document: 'inmobiliarias/{tid}/inmuebles/{iid}/interesados/{id}' }, N.alNuevoInteresado);
 export const alNuevaVisita = onDocumentCreated({ document: 'inmobiliarias/{tid}/visitas/{id}' }, N.alNuevaVisita);
