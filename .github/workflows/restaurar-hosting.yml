@@ -1,0 +1,30 @@
+# Una sola vez: vuelve a publicar en cada sitio la última versión anterior al retiro (29-11-2026).
+name: Restaurar hosting
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  restaurar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/353573775302/locations/global/workloadIdentityPools/github/providers/despegue-site
+          service_account: github-publicar@despegue-labs.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Restaurar la última versión publicada antes del retiro
+        run: |
+          T=$(gcloud auth print-access-token); API=https://firebasehosting.googleapis.com/v1beta1
+          for s in despegue-labs despegue-inmobiliaria; do
+            V=$(curl -fsS -H "Authorization: Bearer $T" "$API/sites/$s/releases?pageSize=20" | python3 -c "
+          import sys,json
+          r=json.load(sys.stdin).get('releases',[])
+          v=[x['version']['name'] for x in r if x.get('type')!='SITE_DISABLE' and x.get('version',{}).get('status')=='FINALIZED']
+          print(v[0] if v else '')")
+            echo "$s → $V"
+            [ -n "$V" ] && curl -fsS -X POST -H "Authorization: Bearer $T" "$API/sites/$s/releases?versionName=$V" -H 'content-type: application/json' -d '{"message":"Restaurado tras el retiro"}' >/dev/null && echo "RESTAURADO $s"
+          done
+          sleep 15
+          for u in https://despegue.io/ https://despegue.io/marketing/ https://inmobiliaria.despegue.io/; do echo "$(curl -s -o /dev/null -w '%{http_code}' $u) $u"; done
