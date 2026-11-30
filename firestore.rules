@@ -34,6 +34,12 @@ service cloud.firestore {
       }
     }
 
+    // Propuesta comercial personalizada: se lee solo por su identificador (no se puede listar).
+    match /propuestas/{pid} {
+      allow get: if true;
+      allow create, update: if admin(request.resource.data.tid) && request.resource.data.keys().hasOnly(['tid', 'nombre', 'codigo', 'creada', 'vistas']);
+      allow delete: if admin(resource.data.tid);
+    }
     match /inmobiliarias/{tid} {
       allow read: if miembro(tid);
       allow create: if autenticado()
@@ -61,6 +67,21 @@ service cloud.firestore {
         allow create: if miembro(tid) && request.resource.data.asesor == request.auth.uid && request.resource.data.inicio is timestamp;
         allow update: if miembro(tid) && (resource.data.asesor == request.auth.uid || admin(tid)) && request.resource.data.asesor == resource.data.asesor;
         allow delete: if miembro(tid) && (resource.data.asesor == request.auth.uid || admin(tid));
+      }
+      // Prospección comercial (solo dirección): fichas de prospectos y solicitudes que llegan desde la propuesta.
+      match /prospectos/{id} {
+        allow read, write: if admin(tid);
+      }
+      match /solicitudes/{id} {
+        allow read, update, delete: if admin(tid);
+        allow create: if request.resource.data.keys().hasOnly(['propuesta', 'nombre', 'whatsapp', 'email', 'mensaje', 'creado', 'estado'])
+          && request.resource.data.propuesta is string && exists(/databases/$(db)/documents/propuestas/$(request.resource.data.propuesta))
+          && get(/databases/$(db)/documents/propuestas/$(request.resource.data.propuesta)).data.tid == tid
+          && request.resource.data.nombre is string && request.resource.data.nombre.size() > 1 && request.resource.data.nombre.size() <= 80
+          && request.resource.data.whatsapp is string && request.resource.data.whatsapp.size() <= 30
+          && request.resource.data.email is string && request.resource.data.email.size() <= 120
+          && request.resource.data.mensaje is string && request.resource.data.mensaje.size() <= 600
+          && request.resource.data.estado == 'Nueva' && request.resource.data.creado == request.time;
       }
       // Invitaciones pendientes: solo la dirección las ve; se crean y canjean en el servidor.
       match /invitaciones/{c} {

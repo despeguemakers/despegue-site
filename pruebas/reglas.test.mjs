@@ -84,6 +84,16 @@ await caso('Ana NO infla el contador de visitas de la landing', () => assertFail
 await caso('Ana NO se marca un contrato como firmado sin firma', () => assertFails(updateDoc(doc(A, 'inmobiliarias', 'tA', 'inmuebles', 'i1'), { contrato: { estado: 'firmado' } })));
 await caso('Nadie lee los enlaces de firma desde el cliente', () => assertFails(getDoc(doc(A, 'firmas', 'x'))));
 
+console.log('Prospección');
+await caso('Ana crea una propuesta comercial', () => assertSucceeds(setDoc(doc(A, 'propuestas', 'p1'), { tid: 'tA', nombre: 'María', codigo: '25-1', creada: new Date() })));
+await caso('Carla (asesora) NO crea propuestas', () => assertFails(setDoc(doc(C, 'propuestas', 'p2'), { tid: 'tA', nombre: 'X', codigo: '', creada: new Date() })));
+await caso('Cualquiera abre una propuesta por su enlace', () => assertSucceeds(getDoc(doc(anon, 'propuestas', 'p1'))));
+await caso('Nadie lista todas las propuestas', () => assertFails(getDocs(collection(anon, 'propuestas'))));
+await caso('Un asesor pide su captación gratis desde la propuesta', () => assertSucceeds(addDoc(collection(anon, 'inmobiliarias', 'tA', 'solicitudes'), { propuesta: 'p1', nombre: 'María', whatsapp: '+584141234567', email: '', mensaje: 'Hola', estado: 'Nueva', creado: serverTimestamp() })));
+await caso('No se cuelan solicitudes en otra inmobiliaria', () => assertFails(addDoc(collection(anon, 'inmobiliarias', 'tB', 'solicitudes'), { propuesta: 'p1', nombre: 'María', whatsapp: '1', email: '', mensaje: '', estado: 'Nueva', creado: serverTimestamp() })));
+await caso('Carla NO ve los prospectos de la dirección', () => assertFails(getDocs(collection(C, 'inmobiliarias', 'tA', 'prospectos'))));
+await caso('Ana sí los ve', () => assertSucceeds(getDocs(collection(A, 'inmobiliarias', 'tA', 'prospectos'))));
+
 console.log('Storage');
 const sA = env.authenticatedContext('ana').storage();
 const sB = env.authenticatedContext('beto').storage();

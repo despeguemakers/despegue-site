@@ -88,6 +88,16 @@ async function servirOG(res, slug) {
   res.set('Cache-Control', 'public, max-age=86400, s-maxage=86400').type('image/jpeg').send(jpg);
 }
 
+/* Último reel de venta de una landing publicada (landing, catálogo y propuestas comerciales). */
+async function servirReel(res, slug, portada) {
+  const p = (await db.doc(`publico/${slug}`).get()).data();
+  if (!p?.publicado) { res.status(404).end(); return; }
+  const v = (await db.collection(`inmobiliarias/${p.tid}/inmuebles/${p.iid}/videos`).where('tipo', '==', 'reel').get()).docs.map(x => x.data())
+    .filter(x => x.estado === 'listo' && x.url).sort((a, b) => (b.listo?.toMillis?.() || 0) - (a.listo?.toMillis?.() || 0))[0];
+  if (!v || (portada && !v.portada)) { res.status(404).end(); return; }
+  res.set('Cache-Control', 'public, max-age=300, s-maxage=600').redirect(302, portada ? v.portada : v.url);
+}
+
 /* ---------- Catálogo de la inmobiliaria ---------- */
 async function servirCatalogo(req, res, tidRuta) {
   let tid = tidRuta;
@@ -123,6 +133,8 @@ export const landing = onRequest({ memory: '512MiB', concurrency: 40, timeoutSec
     const ruta = req.path.replace(/\/+$/, '');
     let m = ruta.match(/^(\/inmobiliaria)?\/l\/([a-z0-9-]{3,60})\/og\.jpg$/);
     if (m) return await servirOG(res, m[2]);
+    m = ruta.match(/^(\/inmobiliaria)?\/l\/([a-z0-9-]{3,60})\/reel(\.jpg)?$/);
+    if (m) return await servirReel(res, m[2], !!m[3]);
     m = ruta.match(/^(\/inmobiliaria)?\/l\/([a-z0-9-]{3,60})$/);
     if (m) return await servirLanding(req, res, m[2], m[1] || '');
     m = ruta.match(/^(?:\/inmobiliaria)?\/c(?:\/([A-Za-z0-9]{10,40}))?$/);

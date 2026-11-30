@@ -276,6 +276,10 @@ async function cargarPerfil() {
   $('#bienvenida').hidden = true; $('#raiz').hidden = false; $('#abajo').hidden = false; $('#rail').hidden = false;
   suscribirInmuebles();
   if (esAdmin()) desuscribir.push(fs.onSnapshot(fs.collection(db, 'inmobiliarias', S.tid, 'miembros'), s => { S.miembros = s.docs.map(d => ({ id: d.id, ...d.data() })); }));
+  if (esAdmin()) {
+    desuscribir.push(fs.onSnapshot(fs.query(fs.collection(db, 'inmobiliarias', S.tid, 'prospectos'), fs.orderBy('creado', 'desc')), s => { S.prospectos = s.docs.map(d => ({ id: d.id, ...d.data() })); if (location.hash.startsWith('#/prospectos')) render(); }, () => {}));
+    desuscribir.push(fs.onSnapshot(fs.query(fs.collection(db, 'inmobiliarias', S.tid, 'solicitudes'), fs.orderBy('creado', 'desc')), s => { S.solicitudes = s.docs.map(d => ({ id: d.id, ...d.data() })); if (location.hash.startsWith('#/prospectos')) render(); }, () => {}));
+  }
   if (esAdmin()) desuscribir.push(fs.onSnapshot(fs.collection(db, 'inmobiliarias', S.tid, 'invitaciones'), s => { S.invitaciones = s.docs.map(d => ({ id: d.id, ...d.data() })); if (location.hash.startsWith('#/equipo')) render(); }, () => {}));
   desuscribir.push(fs.onSnapshot(fs.doc(db, 'inmobiliarias', S.tid), d => { if (d.exists()) { S.inmo = d.data(); if (/#\/(cuenta|ajustes)/.test(location.hash)) render(); } }, () => {}));
   desuscribir.push(fs.onSnapshot(fs.query(fs.collection(db, 'inmobiliarias', S.tid, 'visitas'), fs.where('inicio', '>=', fs.Timestamp.fromMillis(Date.now() - 14 * 864e5)), fs.orderBy('inicio')), s => { S.visitas = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, e => console.warn('agenda', e)));
@@ -360,6 +364,7 @@ const marcarHecho = id => { const h = hechosHoy(); if (!h.includes(id)) { h.push
 const rutaActual = () => { const r = (location.hash || '#/').split('?')[0]; return r.startsWith('#/inmueble/') ? '#/inmueble' : r; };
 function marco(ruta) {
   const nav = [['hoy', 'Hoy', '#/'], ['casas', 'Inmuebles', '#/inmuebles'], ['chat', 'Interesados', '#/interesados'], ['agenda', 'Agenda', '#/agenda'], ['video', 'Videos', '#/videos'], ['escuela', 'Escuela', '#/escuela'], ['torre', esAdmin() && S.inmo?.tipo === 'agencia' ? 'Torre de control' : 'Equipo', '#/equipo']];
+  if (esAdmin()) nav.push(['enviar', 'Prospección', '#/prospectos']);
   const act = r => ruta === r || (r === '#/inmuebles' && ruta === '#/inmueble');
   const prueba = S.inmo?.plan === 'prueba';
   $('#rail').innerHTML = `<div class="marca"><span class="logo">${I('avion')}</span>Despegue</div>
@@ -816,6 +821,84 @@ VV.interesados.activar = q => {
   document.querySelectorAll('[data-gi]').forEach(b => b.onclick = () => { const { x, d } = lista[+b.dataset.gi]; hojaSeguimiento(x, d); });
 };
 
+
+/* ============ Prospección (solo dirección): de un anuncio de Flex a una propuesta personalizada ============ */
+const EST_P = ['Por contactar', 'Contactado', 'Respondió', 'Demo enviada', 'Cliente', 'Descartado'];
+const urlPropuesta = id => `${location.origin}/inmobiliaria/servicio/?p=${id}`;
+function leerAnuncio(t) {
+  const txt = String(t || '').replace(/\r/g, '');
+  const lineas = txt.split('\n').map(l => l.trim()).filter(Boolean);
+  const email = (txt.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i) || [''])[0].toLowerCase();
+  const tels = [...txt.matchAll(/(\+?\d[\d\s().-]{8,}\d)/g)].map(m => m[1].replace(/[^\d+]/g, '')).filter(n => n.replace(/\D/g, '').length >= 10 && n.replace(/\D/g, '').length <= 13);
+  const tel = tels.find(n => /^(\+?58)?0?4\d{9}$/.test(n.replace(/^\+/, '')) || /^\+?58/.test(n)) || tels[0] || '';
+  const codigo = (txt.match(/\b(\d{2}-\d{3,6})\b/) || ['', ''])[1];
+  const precio = (txt.match(/(?:US\$|\$|USD)\s?([\d.,]{4,})/i) || ['', ''])[1];
+  let nombre = '';
+  const iMail = lineas.findIndex(l => email && l.toLowerCase().includes(email)), iTel = lineas.findIndex(l => tel && l.replace(/[^\d+]/g, '').includes(tel.replace(/^\+/, '').slice(-9)));
+  const ref = [iMail, iTel].filter(i => i >= 0).sort((a, b) => a - b)[0];
+  const esNombre = l => /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ.]+){1,3}$/.test(l) && !/Caracas|Venezuela|Rent|House|Flex|Inmueble|Apartamento|Casa|Oficina|Precio/i.test(l);
+  if (ref != null) for (let i = ref; i >= Math.max(0, ref - 6); i--) if (esNombre(lineas[i])) { nombre = lineas[i]; break; }
+  if (!nombre) nombre = lineas.find(esNombre) || '';
+  const oficina = (lineas.find(l => /rent\s?-?a\s?-?house|remax|re\/max|century|coldwell|keller/i.test(l)) || '').slice(0, 80);
+  const inmueble = (lineas.find(l => /apartamento|casa|townhouse|penthouse|oficina|local|terreno|quinta|anexo/i.test(l) && l.length < 120) || '').slice(0, 120);
+  return { nombre, email, telefono: tel, codigo, precio, oficina, inmueble };
+}
+function msgWA(p) {
+  const n = (p.nombre || '').split(' ')[0];
+  return `Hola${n ? ' ' + n : ''}, vi tu captación${p.codigo ? ' Flex ' + p.codigo : ''}${p.inmueble ? ` (${p.inmueble})` : ''}. Te propongo algo: nos mandas las fotos y en 24 h te devolvemos, sin costo, su landing con recorrido virtual y un reel listo para Instagram; los interesados te llegan directo a tu WhatsApp.\n\nMira cómo queda: ${urlPropuesta(p.propuesta)}\n\n¿Te preparo la de este inmueble?`;
+}
+function correoP(p) {
+  const n = (p.nombre || '').split(' ')[0];
+  return { asunto: `${n ? n + ', tu' : 'Tu'} captación${p.codigo ? ' ' + p.codigo : ''} lanzada en 24 h (gratis)`,
+    cuerpo: `Hola${n ? ' ' + n : ''}:\n\nVi tu captación${p.codigo ? ' con código Flex ' + p.codigo : ''}${p.inmueble ? ' (' + p.inmueble + ')' : ''} y te propongo lanzarla sin costo.\n\nNos mandas las fotos por WhatsApp y en 24 horas te devolvemos:\n- Su landing con recorrido virtual, con tu nombre y tu WhatsApp.\n- Un reel de venta listo para Instagram y TikTok.\n- Los interesados entrando directo a tu WhatsApp.\n\nAsí se ve: ${urlPropuesta(p.propuesta)}\n\n¿Te preparo la de este inmueble? Responde a este correo o escríbeme por WhatsApp.\n\nUn saludo,\n${S.perfil?.nombre || ''}\nDespegue Inmobiliario` };
+}
+VV.prospectos = q => {
+  if (!esAdmin()) return '<div class="vista"><p class="sub">Solo la dirección.</p></div>';
+  const f = q.get('e') || 'todos', L = (S.prospectos || []).filter(p => f === 'todos' || p.estado === f), sol = (S.solicitudes || []).filter(s => s.estado === 'Nueva');
+  return `<div class="vista"><div class="eyebrow">Prospección</div><h1 class="saludo">${(S.prospectos || []).length} <em class="oro">asesores</em> en tu lista</h1>
+  <p class="sub">Abre el anuncio de Flex, selecciona todo (Ctrl+A), copia (Ctrl+C) y pégalo aquí. Sacamos nombre, correo, teléfono y código, y creamos su propuesta personalizada.</p>
+  ${sol.length ? `<div class="tarjeta seccion" style="border:1px solid var(--laton)"><h2>${sol.length} ${sol.length === 1 ? 'asesor pidió' : 'asesores pidieron'} su captación gratis</h2>${sol.map(s => `<div class="lead int"><span class="avatar">${esc(s.nombre.slice(0, 2).toUpperCase())}</span><div class="tx"><b>${esc(s.nombre)}</b><small>${esc(s.whatsapp)}${s.email ? ' · ' + esc(s.email) : ''}${s.creado?.toDate ? ' · ' + haceCuanto(s.creado.toDate()) : ''}</small>${s.mensaje ? `<small class="nota">${esc(s.mensaje)}</small>` : ''}</div><div class="fila" style="gap:6px"><a class="btn prim mini" target="_blank" rel="noopener" href="${waLink(`Hola ${s.nombre.split(' ')[0]}, soy ${S.perfil?.nombre || ''} de Despegue. ¡Gracias por pedir tu captación! Mándame por aquí de 6 a 10 fotos, el precio y la zona, y en 24 h te la devuelvo lanzada.`, s.whatsapp)}" data-solok="${s.id}">${I('wa')} Escribir</a></div></div>`).join('')}</div>` : ''}
+  <div class="tarjeta seccion"><h2>Añadir desde un anuncio</h2>
+   <input id="pEnl" placeholder="Enlace del anuncio en Flex (opcional, como referencia)" style="width:100%;padding:12px;border:1px solid var(--arena-2);border-radius:10px;margin:10px 0 8px">
+   <textarea id="pTxt" rows="5" placeholder="Pega aquí el texto del anuncio (Ctrl+A, Ctrl+C en la página de Flex)" style="width:100%;padding:12px;border:1px solid var(--arena-2);border-radius:10px"></textarea>
+   <div id="pPrev"></div><div class="fila" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn prim" id="pLeer">Leer anuncio</button><button class="btn sec" id="pCsv">${I('subir')} Exportar lista (CSV)</button></div></div>
+  <div class="filtros" style="margin-top:16px">${['todos', ...EST_P].map(e => `<a href="#/prospectos?e=${encodeURIComponent(e)}" class="${f === e ? 'on' : ''}">${e === 'todos' ? 'Todos' : e}<b>${e === 'todos' ? (S.prospectos || []).length : (S.prospectos || []).filter(p => p.estado === e).length}</b></a>`).join('')}</div>
+  <div class="tarjeta seccion">${L.length ? L.map(p => { const c = correoP(p); return `<div class="lead int"><span class="avatar">${esc((p.nombre || '?').split(' ').map(w => w[0]).slice(0, 2).join(''))}</span><div class="tx"><b>${esc(p.nombre || 'Sin nombre')}</b> <span class="chip">${esc(p.estado)}</span>
+    <small>${[p.oficina, p.codigo && 'Flex ' + p.codigo, p.inmueble].filter(Boolean).map(esc).join(' · ')}</small><small>${[p.telefono, p.email].filter(Boolean).map(esc).join(' · ') || 'Sin contacto'}</small></div>
+    <div class="fila" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${p.telefono ? `<a class="btn prim mini" target="_blank" rel="noopener" href="${waLink(msgWA(p), p.telefono)}" data-env="${p.id}">${I('wa')} WhatsApp</a>` : ''}${p.email ? `<a class="btn sec mini" href="mailto:${esc(p.email)}?subject=${encodeURIComponent(c.asunto)}&body=${encodeURIComponent(c.cuerpo)}" data-env="${p.id}">Correo</a>` : ''}
+    <a class="btn sec mini" target="_blank" rel="noopener" href="${urlPropuesta(p.propuesta)}">Propuesta</a><select data-pest="${p.id}" style="padding:6px;border-radius:8px">${EST_P.map(e => `<option ${p.estado === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div></div>`; }).join('')
+    : '<p class="sub">Aún no hay prospectos. Pega tu primer anuncio arriba.</p>'}</div></div>`;
+};
+VV.prospectos.activar = () => {
+  if (!esAdmin()) return;
+  const col = fs.collection(db, 'inmobiliarias', S.tid, 'prospectos');
+  let datos = null;
+  $('#pLeer').onclick = () => {
+    datos = leerAnuncio($('#pTxt').value);
+    const campo = (k, l) => `<label class="campo" style="flex:1;min-width:180px"><span>${l}</span><input data-pk="${k}" value="${esc(datos[k] || '')}"></label>`;
+    $('#pPrev').innerHTML = `<div class="fila" style="gap:8px;flex-wrap:wrap;margin-top:10px">${campo('nombre', 'Nombre')}${campo('email', 'Correo')}${campo('telefono', 'WhatsApp')}${campo('codigo', 'Código Flex')}${campo('oficina', 'Oficina')}${campo('inmueble', 'Inmueble')}</div>
+      ${(S.prospectos || []).some(p => (datos.email && p.email === datos.email) || (datos.telefono && p.telefono === datos.telefono)) ? '<p class="error">Este asesor ya está en tu lista.</p>' : ''}<button class="btn oro" id="pGuardar" style="margin-top:8px">Guardar y crear su propuesta</button>`;
+    $('#pGuardar').onclick = async () => {
+      document.querySelectorAll('[data-pk]').forEach(i => datos[i.dataset.pk] = i.value.trim().slice(0, 120));
+      if (!datos.email && !datos.telefono) return aviso('Falta el correo o el WhatsApp');
+      const pref = fs.doc(fs.collection(db, 'propuestas'));
+      try {
+        await fs.setDoc(pref, { tid: S.tid, nombre: datos.nombre || '', codigo: datos.codigo || '', creada: fs.serverTimestamp() });
+        await fs.addDoc(col, { ...datos, enlace: $('#pEnl').value.trim().slice(0, 400), propuesta: pref.id, estado: 'Por contactar', creado: fs.serverTimestamp(), por: S.user.uid });
+        aviso('Prospecto guardado con su propuesta'); $('#pTxt').value = ''; $('#pEnl').value = ''; $('#pPrev').innerHTML = '';
+      } catch (e) { console.error(e); aviso('No se pudo guardar'); }
+    };
+  };
+  $('#pCsv').onclick = () => {
+    const filas = [['nombre', 'email', 'whatsapp', 'codigo_flex', 'oficina', 'inmueble', 'estado', 'propuesta'], ...(S.prospectos || []).map(p => [p.nombre, p.email, p.telefono, p.codigo, p.oficina, p.inmueble, p.estado, urlPropuesta(p.propuesta)])];
+    const csv = '﻿' + filas.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'prospectos-despegue.csv'; a.click();
+  };
+  document.querySelectorAll('[data-pest]').forEach(s => s.onchange = () => fs.updateDoc(fs.doc(col, s.dataset.pest), { estado: s.value }));
+  document.querySelectorAll('[data-env]').forEach(a => a.addEventListener('click', () => { const p = S.prospectos.find(x => x.id === a.dataset.env); if (p?.estado === 'Por contactar') fs.updateDoc(fs.doc(col, p.id), { estado: 'Contactado', contactado: fs.serverTimestamp() }); }));
+  document.querySelectorAll('[data-solok]').forEach(a => a.addEventListener('click', () => fs.updateDoc(fs.doc(db, 'inmobiliarias', S.tid, 'solicitudes', a.dataset.solok), { estado: 'Contactada' })));
+};
+
 /* ============ Ajustes de la inmobiliaria (solo dirección) ============ */
 const urlCatalogo = () => S.inmo?.dominio?.estado === 'activo' ? `https://${S.inmo.dominio.nombre}/` : `https://inmobiliaria.despegue.io/c/${S.tid}`;
 let estadoDominio = null;
@@ -1233,7 +1316,7 @@ function render() {
   $('#vista').innerHTML = v(q, partes[2]); v.activar && v.activar(q, partes[2]);
   if (foco && $('#' + foco) && /INPUT|TEXTAREA|SELECT/.test($('#' + foco).tagName)) $('#' + foco).focus();
   const pt = document.querySelector('.pestanas a.on'); if (pt) pt.parentNode.scrollLeft = pt.offsetLeft - pt.parentNode.clientWidth / 2 + pt.clientWidth / 2;
-  document.title = ({ agenda: 'Agenda', hoy: 'Hoy', inmuebles: 'Inmuebles', inmueble: inmDe(partes[2])?.titulo || 'Inmueble', nuevo: 'Nuevo inmueble', escuela: 'Escuela', equipo: 'Equipo', videos: 'Videos', cuenta: 'Tu cuenta', ajustes: 'Ajustes', interesados: 'Interesados' }[clave] || 'Hoy') + ' · Despegue';
+  document.title = ({ agenda: 'Agenda', hoy: 'Hoy', inmuebles: 'Inmuebles', inmueble: inmDe(partes[2])?.titulo || 'Inmueble', nuevo: 'Nuevo inmueble', escuela: 'Escuela', equipo: 'Equipo', videos: 'Videos', cuenta: 'Tu cuenta', ajustes: 'Ajustes', interesados: 'Interesados', prospectos: 'Prospección' }[clave] || 'Hoy') + ' · Despegue';
 }
 addEventListener('hashchange', () => { render(); scrollTo({ top: 0 }); });
 addEventListener('scroll', () => $('#top').classList.toggle('sombra', scrollY > 8), { passive: true });
