@@ -41,6 +41,7 @@
 .oferta h2{margin-top:0}
 form.sol{display:grid;gap:12px}form.sol input,form.sol textarea{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--linea);background:rgba(7,13,31,.6);color:var(--texto);font:inherit}
 form.sol textarea{min-height:90px;resize:vertical}.ok-sv{background:rgba(64,160,110,.15);border:1px solid rgba(64,160,110,.5);padding:16px;border-radius:14px}
+.incl{margin:18px 0 0 18px;color:var(--texto);display:grid;gap:8px}.calc{margin-top:16px;color:var(--champan);font-size:15px}
 .faq-sv details{border-top:1px solid var(--linea);padding:18px 0}.faq-sv summary{cursor:pointer;font:400 24px/1.2 var(--serif);list-style:none}.faq-sv p{color:var(--suave);margin-top:10px;max-width:720px}
 @media (max-width:860px){.hero-sv,.oferta{grid-template-columns:1fr}.hero-sv{min-height:auto}.sv{padding-top:100px}}
 [data-tema="claro"] .item{background:#fff}[data-tema="claro"] form.sol input,[data-tema="claro"] form.sol textarea{background:#fff}
@@ -105,14 +106,16 @@ form.sol textarea{min-height:90px;resize:vertical}.ok-sv{background:rgba(64,160,
 
   <section class="bloque" id="oferta">
     <div class="oferta">
-      <div><div class="etiqueta">Oferta de lanzamiento</div><h2>Tu primera captación, <em>gratis</em>.</h2>
-        <p class="lead" style="color:var(--suave)">Sin contrato y sin tarjeta. Si te gusta el resultado, seguimos con tus siguientes captaciones.</p></div>
+      <div><div class="etiqueta">Tu plan</div><h2><em>80 $</em> al mes.</h2>
+        <p class="lead" style="color:var(--suave)">Hasta 5 captaciones activas, cada una con su página, recorrido virtual, reel e informe semanal al propietario. Tú mandas las fotos por WhatsApp; nosotros lo lanzamos.</p>
+        <ul class="incl"><li>La primera captación, <b>gratis</b>: la que estás viendo ya es tuya si la activas.</li><li>Si en 30 días no te llega ningún interesado, <b>el mes no se paga</b>.</li><li>Pago por <b>Zelle, USDT o Pago Móvil</b>. Sin permanencia.</li></ul>
+        <p class="calc" id="calc"></p></div>
       <div id="zonaForm"><form class="sol" id="sol">
         <input name="nombre" required maxlength="80" placeholder="Tu nombre" autocomplete="name">
         <input name="whatsapp" required maxlength="30" placeholder="Tu WhatsApp" inputmode="tel" autocomplete="tel">
         <input name="email" type="email" maxlength="120" placeholder="Tu correo (opcional)" autocomplete="email">
         <textarea name="mensaje" maxlength="600" placeholder="¿Qué captación quieres lanzar? (zona, precio, código Flex)"></textarea>
-        <button class="btn oro grande" type="submit">Quiero mi captación gratis</button>
+        <button class="btn oro grande" type="submit" id="btnSol">Activar mi captación</button>
         <small style="color:var(--tenue)">Te escribimos por WhatsApp para recibir las fotos. Usamos tus datos solo para esta gestión.</small>
       </form></div>
     </div>
@@ -123,7 +126,8 @@ form.sol textarea{min-height:90px;resize:vertical}.ok-sv{background:rgba(64,160,
     <details><summary>¿Tengo que aprender a usar un programa?</summary><p>No. Tú mandas las fotos y atiendes a los interesados. El resto lo hacemos nosotros. El panel es opcional, para ver tus pendientes y tu agenda.</p></details>
     <details><summary>Ya trabajo con Flex. ¿Es otro sistema más?</summary><p>No lo reemplaza: tu código Flex aparece en la landing y en cada mensaje del interesado. Flex sigue siendo tu sistema de la operación; nosotros te traemos los compradores.</p></details>
     <details><summary>¿De quién son los contactos?</summary><p>Tuyos. Los interesados te escriben directo a tu WhatsApp y quedan en tu panel. Nunca publicamos los datos del propietario.</p></details>
-    <details><summary>¿Cuánto cuesta después?</summary><p>La primera captación es gratis. Después eliges: pago por captación lanzada o un plan mensual con tus captaciones activas. Te damos el precio exacto cuando veas tu primera captación terminada.</p></details>
+    <details><summary>¿Cuánto cuesta?</summary><p>80 $ al mes con hasta 5 captaciones activas. La primera es gratis y, si en 30 días no te llega ningún interesado, ese mes no se paga. Pagas por Zelle, USDT o Pago Móvil y cancelas cuando quieras.</p></details>
+    <details><summary>¿Y si mis fotos no son buenas?</summary><p>Las mejoramos nosotros, y si nos mandas las originales de tu móvil (no las que subes a Flex), el resultado es mucho mejor.</p></details>
   </section>
 </div></main>
 <footer class="pie"><div class="cont pie-in" style="padding:32px 0;color:var(--tenue);font-size:13px">Despegue Labs, S.L. · Madrid · <a href="/inmobiliaria/">Despegue Inmobiliario</a></div></footer>
@@ -143,6 +147,16 @@ let prop = null;
 if (pid) {
   try { await firebase(); const d = await fs.getDoc(fs.doc(db, 'propuestas', pid)); if (d.exists()) prop = d.data(); } catch (e) { console.warn(e); }
   if (prop?.demo) {   // ya le preparamos su propia captación: se la enseñamos a él, no un ejemplo
+    try {
+      const cfg = await fetch('/__/firebase/init.json').then(r => r.json());
+      const d = await fetch(`https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/publico/${prop.demo}`).then(r => r.json());
+      const F = d.fields || {}, v = k => F[k]?.stringValue ?? F[k]?.integerValue ?? F[k]?.doubleValue ?? '';
+      const titulo = v('titulo'), precio = Number(v('precio')) || 0, n = (prop.nombre || '').split(' ')[0];
+      document.querySelector('.hero-sv h1').innerHTML = `${n ? n + ', tu' : 'Tu'} captación <em>ya está</em> lanzada.`;
+      document.querySelector('.hero-sv .lead').innerHTML = `Preparamos <b>${titulo.replace(/[<>&]/g, '')}</b> como la lanzaríamos para ti: su página con recorrido virtual, su reel para Instagram y los interesados directo a tu WhatsApp. Está lista para publicar.`;
+      document.querySelector('.ctas-sv').innerHTML = `<a class="btn oro grande" href="/l/${prop.demo}" target="_blank" rel="noopener">Ver tu página</a><a class="btn cristal grande" href="/inmobiliaria/recorrido/?s=${prop.demo}" target="_blank" rel="noopener">Recorrido virtual</a><a class="btn cristal grande" href="#oferta">Activarla</a>`;
+      if (precio) { const com = Math.round(precio * 0.05 * 0.5); document.getElementById('calc').textContent = `Una sola venta de esta captación te deja unos ${com.toLocaleString('es-ES')} $ de comisión. 80 $ es el ${(80 / com * 100).toFixed(1).replace('.', ',')} % de eso.`; }
+    } catch (e) { console.warn(e); }
     const v = document.querySelector('.tel video'); v.poster = `/l/${prop.demo}/reel.jpg`; v.src = `/l/${prop.demo}/reel`;
     document.querySelector('.tel-nota').textContent = 'Tu captación, ya lanzada: este es su reel.';
     document.querySelectorAll('a[href*="apartamento-con-vista-al-avila-y4z5"]').forEach(a => a.href = a.href.replace('apartamento-con-vista-al-avila-y4z5', prop.demo));

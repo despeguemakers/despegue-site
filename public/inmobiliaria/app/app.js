@@ -907,7 +907,7 @@ function hojaDemo(p) {
 }
 function msgWA(p) {
   const n = (p.nombre || '').split(' ')[0];
-  if (p.demo?.slug) return `Hola${n ? ' ' + n : ''}, vi tu captación${p.codigo ? ' Flex ' + p.codigo : ''} y me tomé la libertad de prepararle, sin costo, su propia landing con recorrido virtual y un reel listo para Instagram. Los interesados te escriben directo a tu WhatsApp.\n\nMírala aquí: ${location.origin}/l/${p.demo.slug}\n\nSi te gusta, es tuya: te la dejo activa y te doy acceso a tu panel. ¿Te la activo?`;
+  if (p.demo?.slug) return `Hola${n ? ' ' + n : ''}, te preparé tu captación${p.codigo ? ' ' + p.codigo : ''} ya lanzada: página con recorrido virtual, reel para Instagram y los interesados directo a tu WhatsApp.\n\nMírala aquí 👉 ${urlPropuesta(p.propuesta)}\n\nSi la quieres, es tuya.`;
   return `Hola${n ? ' ' + n : ''}, vi tu captación${p.codigo ? ' Flex ' + p.codigo : ''}${p.inmueble ? ` (${p.inmueble})` : ''}. Te propongo algo: nos mandas las fotos y en 24 h te devolvemos, sin costo, su landing con recorrido virtual y un reel listo para Instagram; los interesados te llegan directo a tu WhatsApp.\n\nMira cómo queda: ${urlPropuesta(p.propuesta)}\n\n¿Te preparo la de este inmueble?`;
 }
 function correoP(p) {
