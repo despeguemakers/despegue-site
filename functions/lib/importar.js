@@ -20,8 +20,9 @@ export function leerHTML(h) {
   const hab = num(linea(/(\d+)\s*(?:dormitorios|habitaciones|hab\.)/i) || linea(/(?:dormitorios|habitaciones)\D{0,8}(\d+)/i));
   const banos = num(linea(/(\d+)\s*ba[ñn]os/i) || linea(/ba[ñn]os\D{0,15}(\d+)/i));
   const codigo = linea(/\b(?:RAH\s*VE\s*)?(\d{2}-\d{3,6})\b/);
-  const asesor = linea(/(?:Asesor(?:a)?|Agente)[\s:]*\n?\s*([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){1,3})/);
-  const oficina = linea(/((?:FC\s+)?RAH\s+[A-ZÁÉÍÓÚÑa-záéíóúñ ]{3,40})/) || linea(/(Rent[- ]?A[- ]?House[^\n]{0,40})/i);
+  const asesor = linea(/Tu consulta llegar[áa] a\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){1,3})/) || linea(/M[áa]s propiedades de\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){1,3})/) || linea(/([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){1,3})\s+forma parte de la oficina/)
+    || linea(/(?:Asesor(?:a)?|Agente)[\s:]*\n?\s*([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){1,3})/);
+  const oficina = linea(/(?:la oficina|forma parte de la oficina)\s+((?:FC\s+)?RAH\s+[A-ZÁÉÍÓÚÑa-záéíóúñ ]{3,40}?)(?:[.,\n]|\s+a cargo)/) || linea(/((?:FC\s+)?RAH\s+[A-ZÁÉÍÓÚÑa-záéíóúñ ]{3,40})/) || linea(/(Rent[- ]?A[- ]?House[^\n]{0,40})/i);
   const zona = (titulo.match(/\ben\s+(?:Venta|Alquiler)\s+en\s+(.+)$/i) || [])[1] || '';
   const operacion = /alquiler/i.test(titulo) ? 'alquiler' : 'venta';
   const email = (t.match(/[A-Z0-9._%+-]+@(?!rentahouse\.com\.ve)[A-Z0-9.-]+\.[A-Z]{2,}/i) || [''])[0];
