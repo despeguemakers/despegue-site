@@ -872,23 +872,29 @@ VV.prospectos = q => {
 VV.prospectos.activar = () => {
   if (!esAdmin()) return;
   const col = fs.collection(db, 'inmobiliarias', S.tid, 'prospectos');
-  let datos = null;
-  $('#pLeer').onclick = () => {
-    datos = leerAnuncio($('#pTxt').value);
+  // El panel se redibuja al llegar datos nuevos: el borrador vive fuera del DOM para no perder lo pegado.
+  const B = (VV.prospectos.borrador = VV.prospectos.borrador || { enl: '', txt: '', datos: null });
+  $('#pEnl').value = B.enl; $('#pTxt').value = B.txt;
+  $('#pEnl').oninput = e => B.enl = e.target.value; $('#pTxt').oninput = e => B.txt = e.target.value;
+  const mostrar = () => {
+    const datos = B.datos;
     const campo = (k, l) => `<label class="campo" style="flex:1;min-width:180px"><span>${l}</span><input data-pk="${k}" value="${esc(datos[k] || '')}"></label>`;
     $('#pPrev').innerHTML = `<div class="fila" style="gap:8px;flex-wrap:wrap;margin-top:10px">${campo('nombre', 'Nombre')}${campo('email', 'Correo')}${campo('telefono', 'WhatsApp')}${campo('codigo', 'Código Flex')}${campo('oficina', 'Oficina')}${campo('inmueble', 'Inmueble')}</div>
       ${(S.prospectos || []).some(p => (datos.email && p.email === datos.email) || (datos.telefono && p.telefono === datos.telefono)) ? '<p class="error">Este asesor ya está en tu lista.</p>' : ''}<button class="btn oro" id="pGuardar" style="margin-top:8px">Guardar y crear su propuesta</button>`;
+    document.querySelectorAll('[data-pk]').forEach(i => i.oninput = () => { datos[i.dataset.pk] = i.value; });
     $('#pGuardar').onclick = async () => {
       document.querySelectorAll('[data-pk]').forEach(i => datos[i.dataset.pk] = i.value.trim().slice(0, 120));
       if (!datos.email && !datos.telefono) return aviso('Falta el correo o el WhatsApp');
       const pref = fs.doc(fs.collection(db, 'propuestas'));
       try {
         await fs.setDoc(pref, { tid: S.tid, nombre: datos.nombre || '', codigo: datos.codigo || '', creada: fs.serverTimestamp() });
-        await fs.addDoc(col, { ...datos, enlace: $('#pEnl').value.trim().slice(0, 400), propuesta: pref.id, estado: 'Por contactar', creado: fs.serverTimestamp(), por: S.user.uid });
-        aviso('Prospecto guardado con su propuesta'); $('#pTxt').value = ''; $('#pEnl').value = ''; $('#pPrev').innerHTML = '';
+        await fs.addDoc(col, { ...datos, enlace: B.enl.trim().slice(0, 400), propuesta: pref.id, estado: 'Por contactar', creado: fs.serverTimestamp(), por: S.user.uid });
+        VV.prospectos.borrador = { enl: '', txt: '', datos: null }; aviso('Prospecto guardado con su propuesta'); render();
       } catch (e) { console.error(e); aviso('No se pudo guardar'); }
     };
   };
+  if (B.datos) mostrar();
+  $('#pLeer').onclick = () => { B.datos = leerAnuncio($('#pTxt').value); mostrar(); };
   $('#pCsv').onclick = () => {
     const filas = [['nombre', 'email', 'whatsapp', 'codigo_flex', 'oficina', 'inmueble', 'estado', 'propuesta'], ...(S.prospectos || []).map(p => [p.nombre, p.email, p.telefono, p.codigo, p.oficina, p.inmueble, p.estado, urlPropuesta(p.propuesta)])];
     const csv = '﻿' + filas.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
