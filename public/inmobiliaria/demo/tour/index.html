@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Recorrido virtual — Despegue</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/inmobiliaria/app/vendor/pannellum/pannellum.css">
+<link rel="stylesheet" href="recorrido.css">
+</head>
+<body>
+<div id="pano"></div>
+<div class="flash" id="flash"></div>
+<div class="cargando" id="cargando"><div><p>Preparando el recorrido…</p><i></i><small id="cargaTxt"></small></div></div>
+
+<header class="sup">
+  <a class="bt" href="../">← Ficha</a>
+  <div class="tit"><small id="ambiente">Recorrido virtual</small><b id="punto">—</b></div>
+  <div class="sup-d"><button class="bt" id="pantalla" type="button" title="Pantalla completa">⛶</button><button class="bt" id="giro" type="button" hidden>Giroscopio</button></div>
+</header>
+
+<aside class="mapa" id="mapa" aria-label="Plano del recorrido"><svg id="mapaSvg"></svg><small>Plano</small></aside>
+
+<div class="aviso" id="aviso" role="status"></div>
+
+<nav class="ambientes" id="ambientes" aria-label="Ambientes"></nav>
+
+<div class="leyenda" id="leyenda" aria-label="Controles">
+  <span><kbd>W</kbd> Adelante</span><span><kbd>S</kbd> Atrás</span><span><kbd>A</kbd> Izquierda</span><span><kbd>D</kbd> Derecha</span>
+  <span class="sep">·</span><span>Arrastra para mirar · toca los puntos del suelo para caminar</span>
+</div>
+<div class="pad" id="pad" aria-label="Controles táctiles">
+  <button data-k="w" aria-label="Adelante">▲</button>
+  <button data-k="a" aria-label="Izquierda">◀</button><button data-k="s" aria-label="Atrás">▼</button><button data-k="d" aria-label="Derecha">▶</button>
+</div>
+<span class="credito">Panorámicas de ejemplo: Poly Haven (CC0)</span>
+
+<script src="/inmobiliaria/app/vendor/pannellum/pannellum.js"></script>
+<script src="recorrido.js"></script>
+<script>
+// Recorrido de ejemplo: un apartamento con varios puntos por ambiente (posiciones en metros sobre el plano).
+// norte = ángulo de la foto 360 que mira hacia el norte del plano (lo fija el editor al alinear las puertas).
+const PH = "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/";
+Recorrido.iniciar({
+  titulo: "Apartamento de ejemplo",
+  inicio: "sala",
+  puntos: [
+    { id: "sala", ambiente: "Sala y comedor", nombre: "Centro de la sala", img: PH + "small_empty_house.jpg", x: 0, y: 0, norte: 0,
+      enlaces: ["hab1", "hab2", "bano"] },
+    { id: "hab1", ambiente: "Habitación principal", nombre: "Entrada", img: PH + "small_empty_room_4.jpg", x: -3.9, y: -1.0, norte: -163,
+      enlaces: ["sala", "hab1v"] },
+    { id: "hab1v", ambiente: "Habitación principal", nombre: "Junto a la ventana", img: PH + "small_empty_room_2.jpg", x: -5.1, y: -2.1, norte: -173,
+      enlaces: ["hab1"] },
+    { id: "hab2", ambiente: "Habitación 2", nombre: "Entrada", img: PH + "small_empty_room_1.jpg", x: 3.3, y: -2.2, norte: 104,
+      enlaces: ["sala", "hab2v"] },
+    { id: "hab2v", ambiente: "Habitación 2", nombre: "Junto a la ventana", img: PH + "small_empty_room_3.jpg", x: 4.0, y: -2.9, norte: 111,
+      enlaces: ["hab2"] },
+    { id: "bano", ambiente: "Baño", nombre: "Baño principal", img: PH + "modern_bathroom.jpg", x: 1.9, y: -2.9, norte: -153,
+      enlaces: ["sala"] },
+  ],
+});
+</script>
+</body></html>

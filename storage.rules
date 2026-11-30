@@ -1,0 +1,17 @@
+rules_version = '2';
+// Archivos privados por inmobiliaria. Solo miembros (comprobado en Firestore) leen y suben.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /inmobiliarias/{tid}/inmuebles/{iid}/{tipo}/{archivo} {
+      function miembro() {
+        return request.auth != null
+          && firestore.exists(/databases/(default)/documents/inmobiliarias/$(tid)/miembros/$(request.auth.uid));
+      }
+      function imagen() { return request.resource.contentType.matches('image/.*') && request.resource.size < 25 * 1024 * 1024; }
+      function video() { return request.resource.contentType.matches('video/.*') && request.resource.size < 500 * 1024 * 1024; }
+      allow read: if miembro();
+      allow create: if miembro() && ((tipo in ['fotos', 'fotos360'] && imagen()) || (tipo == 'videos' && video()));
+      allow delete: if miembro();
+    }
+  }
+}

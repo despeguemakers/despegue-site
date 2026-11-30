@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Recorrido inmersivo · Despegue</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#08090C">
+<link rel="preload" href="/assets/fonts/bodoni-moda-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/jost-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="visor.css">
+</head>
+<body>
+<main id="escena" class="escena" aria-label="Recorrido inmersivo. Arrastra o mueve el ratón para mirar; W y S para avanzar.">
+  <canvas id="lienzo"></canvas>
+  <div id="escena2d" class="escena2d" aria-hidden="true"></div>
+  <div class="grano" aria-hidden="true"></div>
+</main>
+
+<header class="titulo-escena" id="titulo-escena" aria-live="polite">
+  <span class="indice" id="indice">01 / 01</span>
+  <h1 id="nombre">—</h1>
+  <p id="medidas"></p>
+</header>
+
+<div class="aviso" id="aviso" role="status"></div>
+
+<section class="ayuda" id="ayuda" aria-label="Cómo moverse">
+  <div class="ayuda-c">
+    <p class="ayuda-t">Bienvenido</p>
+    <ul>
+      <li><span class="g raton" aria-hidden="true"></span>Mueve el ratón o arrastra para mirar alrededor</li>
+      <li><span class="g"><kbd>W</kbd><kbd>S</kbd></span>Avanza y retrocede · rueda del ratón</li>
+      <li><span class="g"><kbd>A</kbd><kbd>D</kbd></span>Gira a izquierda y derecha</li>
+      <li><span class="g puerta-i" aria-hidden="true"></span>Mira hacia una puerta y avanza para cruzar</li>
+    </ul>
+    <button type="button" class="ayuda-b">Comenzar</button>
+  </div>
+</section>
+
+<nav class="barra" aria-label="Controles del recorrido">
+  <a class="marca" href="../" title="Volver a la ficha">
+    <span class="logo" aria-hidden="true">D</span>
+    <span class="marca-t"><b id="propiedad">Recorrido</b><small id="zona"></small></span>
+  </a>
+  <div class="centro">
+    <button type="button" class="puerta" id="puerta" hidden><span>Entrar a</span> <b></b> <kbd>W</kbd></button>
+    <div class="nav">
+      <button type="button" class="ico" id="ant" aria-label="Ambiente anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="ambientes" id="ambientes" role="tablist"></div>
+      <button type="button" class="ico" id="sig" aria-label="Ambiente siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </div>
+  <div class="acciones">
+    <button type="button" class="ico txt" id="auto" aria-pressed="false" title="Recorrido automático"><svg class="play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg><svg class="pausa" viewBox="0 0 24 24"><path d="M8 5h3v14H8zM13 5h3v14h-3z"/></svg><span>Auto</span></button>
+    <button type="button" class="ico" id="btnAyuda" aria-label="Ayuda"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.6M12 17h.01"/></svg></button>
+    <button type="button" class="ico" id="pant" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+</nav>
+
+<div class="cargando" id="cargando"><div><span class="logo" aria-hidden="true">D</span><p>Preparando el recorrido</p><i></i></div></div>
+<script src="visor.js"></script>
+</body></html>
