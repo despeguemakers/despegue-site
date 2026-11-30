@@ -1,0 +1,69 @@
+# Retiro de Despegue Inmobiliario, Despegue Aduana y la home (decisión del titular, 29-11-2026).
+# El código completo queda archivado en la rama archivo/2026-11-29.
+name: Retirar
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  retirar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      P: despegue-labs
+    steps:
+      - name: Identidad en Google Cloud (sin claves)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/353573775302/locations/global/workloadIdentityPools/github/providers/despegue-site
+          service_account: github-publicar@despegue-labs.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm i -g firebase-tools@14 >/dev/null
+      - name: Funciones del servidor
+        continue-on-error: true
+        run: |
+          for f in landing dominio invitar unirse calendario oferta contrato informe pagar portal servicios reel procesarVideo stripeWebhook alNuevoInteresado alNuevaVisita aduanaRastrear aduanaActualizar aduanaCompartir aduanaSubirCliente aduanaPortal; do
+            firebase functions:delete "$f" --region europe-southwest1 --project $P --force && echo "BORRADA $f" || echo "FALLO $f"
+          done
+          for f in informeSemanal aduanaRefresco; do
+            firebase functions:delete "$f" --region europe-west1 --project $P --force && echo "BORRADA $f" || echo "FALLO $f"
+          done
+          echo "--- quedan:"; gcloud functions list --project $P --format='value(name)' || true
+      - name: Sitios web
+        continue-on-error: true
+        run: |
+          for s in despegue-labs despegue-inmobiliaria; do
+            firebase hosting:disable --site "$s" --project $P --force && echo "RETIRADO $s" || echo "FALLO $s"
+          done
+      - name: Datos de Firestore
+        continue-on-error: true
+        run: firebase firestore:delete --all-collections --project $P --force && echo "FIRESTORE VACIO" || echo "FALLO firestore"
+      - name: Archivos de Storage
+        continue-on-error: true
+        run: |
+          for b in $(gcloud storage buckets list --project $P --format='value(name)' | grep -E '^despegue-labs\.(firebasestorage\.app|appspot\.com)$'); do
+            gcloud storage rm --recursive "gs://$b/**" --quiet && echo "VACIADO $b" || echo "FALLO o vacío $b"
+          done
+      - name: Usuarios de acceso
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/u && cd /tmp/u && npm init -y >/dev/null && npm i firebase-admin@13 >/dev/null
+          cat > borrar.mjs <<'JS'
+          import { initializeApp } from 'firebase-admin/app';
+          import { getAuth } from 'firebase-admin/auth';
+          initializeApp({ projectId: 'despegue-labs' });
+          const a = getAuth(); let n = 0, t;
+          do { const r = await a.listUsers(1000, t); if (r.users.length) { const d = await a.deleteUsers(r.users.map(u => u.uid)); n += d.successCount; } t = r.pageToken; } while (t);
+          console.log('USUARIOS BORRADOS', n);
+          JS
+          node borrar.mjs || echo "FALLO usuarios"
+      - name: Comprobar
+        run: |
+          sleep 20
+          for u in https://despegue.io/ https://inmobiliaria.despegue.io/ https://despegue.io/aduana/ https://despegue.io/inmobiliaria/; do
+            echo "$(curl -s -o /dev/null -w '%{http_code}' "$u") $u"
+          done
