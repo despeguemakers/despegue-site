@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website preview · Despegue Labs</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<meta name="description" content="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;800;900&family=Inter:wght@400;500;600&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: contratista premium de Miami; cine nocturno, metal y aire frío. La capa Despegue: marfil y dorado, sobria.
+   IDEA: una condensadora real en 3D que se desarma y se vuelve a armar mientras bajas; el termostato baja de 95° a 72°.
+   PICTURE: WebGL con metal, aletas, rejilla y ventilador; partículas de aire frío en el color de la marca.
+   COLOUR and TYPE: casi negro #05080d + color de marca de cada negocio + calor #ff6a2b; Inter Tight 900 / Inter.
+   LAYOUT: barra fija con idioma y sonido; héroe 3D a pantalla completa; escenario fijo; servicios; termostato; mapa; contacto; propuesta. */
+:root{color-scheme:dark;--bg:#05080d;--bg2:#0a1018;--ink:#f2f6f9;--mute:#93a3b3;--brand:#38bdf8;--brand2:#0ea5e9;--heat:#ff6a2b;--ivory:#f7f3ea;--gold:#b8891e;--gold2:#d4a63a;--dark:#1c1a16;--line:#ffffff17}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:900;line-height:1.02;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h2{font-size:clamp(34px,5vw,64px)}
+h3{font-size:21px;font-weight:800;letter-spacing:-.01em}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,18px)}
+.band{padding:clamp(64px,9vw,140px) 0;position:relative}
+.eyebrow{font-weight:600;color:var(--brand);font-size:15px;margin-bottom:16px;display:flex;gap:10px;align-items:center}
+.eyebrow::before{content:"";width:28px;height:2px;background:var(--brand)}
+.lead{font-size:clamp(17px,1.5vw,20px);color:#c4d0da;max-width:36em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 26px;border-radius:999px;border:0;font:700 16px "Inter Tight",sans-serif;cursor:pointer;text-decoration:none;transition:transform .2s,box-shadow .2s;white-space:nowrap}
+.btn:hover{transform:translateY(-2px)}
+.btn:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+.b-brand{background:var(--brand);color:#03121c;box-shadow:0 10px 40px -10px var(--brand)}
+.b-ghost{background:#ffffff0f;color:var(--ink);box-shadow:inset 0 0 0 1px #ffffff2e;backdrop-filter:blur(8px)}
+.ic{width:20px;height:20px;flex:none}
+/* cinta */
+.ribbon{position:fixed;top:0;left:0;right:0;z-index:50;background:var(--gold);color:#1c1406;font:600 13px/1.3 Sora,sans-serif;padding:8px max(5vw,18px);display:flex;gap:12px;justify-content:space-between;align-items:center}
+.ribbon a{font-weight:700;white-space:nowrap}
+/* barra */
+.top{position:fixed;top:33px;left:0;right:0;z-index:40;transition:background .3s,backdrop-filter .3s}
+.top.solid{background:#05080dcc;backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line)}
+.top .wrap{display:flex;align-items:center;gap:18px;height:72px}
+.brand{display:flex;align-items:center;gap:12px;font:800 18px "Inter Tight";margin-right:auto;letter-spacing:-.01em}
+.mono{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(140deg,var(--brand),var(--brand2));color:#03121c;font:900 15px "Inter Tight";flex:none;box-shadow:0 6px 24px -6px var(--brand)}
+.nav{display:flex;gap:22px;font-size:15px;color:var(--mute)}
+.nav a{text-decoration:none}.nav a:hover{color:var(--ink)}
+.tog{display:flex;background:#ffffff12;border-radius:999px;padding:3px}
+.tog button{border:0;background:transparent;color:var(--mute);font:700 13px Inter;min-width:40px;height:34px;border-radius:999px;cursor:pointer}
+.tog button[aria-pressed=true]{background:var(--ink);color:#05080d}
+.snd{width:40px;height:40px;border-radius:50%;border:0;background:#ffffff12;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.snd[aria-pressed=true]{background:var(--brand);color:#03121c}
+.topcall{min-height:44px;padding:0 18px;font-size:15px}
+/* escenario 3D */
+#stage{height:520vh;position:relative}
+.sticky{position:sticky;top:0;height:100vh;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.glow{position:absolute;inset:0;background:linear-gradient(90deg,#05080dee 0%,#05080d99 34%,transparent 58%),radial-gradient(60% 55% at 68% 52%,color-mix(in srgb,var(--brand) 32%,transparent),transparent 70%),radial-gradient(40% 40% at 10% 100%,color-mix(in srgb,var(--brand2) 20%,transparent),transparent 70%);pointer-events:none}
+.grain{position:absolute;inset:0;opacity:.07;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.layer{position:absolute;inset:0;display:flex;align-items:flex-end;pointer-events:none}
+.layer .wrap{width:100%;padding-bottom:clamp(40px,8vh,90px)}
+.hero-copy{max-width:640px;pointer-events:auto}
+.hero h1{font-size:clamp(42px,6.4vw,96px)}
+@media(max-height:860px){.hero h1{font-size:clamp(40px,5.2vw,72px)}.hero .lead{margin:14px 0 20px}.chips{margin-top:16px}}
+.hero h1 .w{display:inline-block;opacity:0;transform:translateY(40px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+.hero.in h1 .w{opacity:1;transform:none}
+.hero h1 em{font-style:normal;color:var(--brand)}
+.hero .lead{margin:22px 0 30px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#ffffff0d;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;color:#d5dee6;backdrop-filter:blur(6px)}
+.chip b{color:var(--ink)}
+.phase{position:absolute;left:max(5vw,18px);bottom:clamp(40px,10vh,110px);max-width:440px;opacity:0;transform:translateY(24px);transition:.6s;pointer-events:none}
+.phase.on{opacity:1;transform:none}
+.phase .num{font:900 15px "Inter Tight";color:var(--brand);margin-bottom:10px}
+.phase h2{font-size:clamp(34px,4.6vw,60px)}
+.phase p{color:#c4d0da;margin-top:14px;font-size:18px}
+.temp{position:absolute;right:max(5vw,18px);top:130px;text-align:right;pointer-events:none}
+.temp b{display:block;font:900 clamp(54px,9vw,132px)/.9 "Inter Tight";letter-spacing:-.04em;background:linear-gradient(180deg,#fff,var(--tc,#ff6a2b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.temp span{color:var(--mute);font-size:14px}
+.prog{position:absolute;right:max(5vw,18px);bottom:40px;display:flex;gap:8px}
+.prog i{width:34px;height:3px;border-radius:2px;background:#ffffff26}
+.prog i.on{background:var(--brand)}
+.scrollhint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:6px}
+.scrollhint i{width:1px;height:34px;background:linear-gradient(var(--brand),transparent);animation:drip 1.6s infinite}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+/* servicios */
+.svc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin-top:44px}
+.card{position:relative;border-radius:24px;padding:30px;background:linear-gradient(160deg,#ffffff0d,#ffffff03);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;transition:transform .35s,box-shadow .35s;min-height:260px;display:flex;flex-direction:column;gap:12px}
+.card::before{content:"";position:absolute;inset:-40% -40% auto auto;width:260px;height:260px;border-radius:50%;background:radial-gradient(var(--brand),transparent 65%);opacity:.0;transition:.4s}
+.card:hover{transform:translateY(-6px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 60%,transparent)}
+.card:hover::before{opacity:.35}
+.card svg{width:46px;height:46px;stroke:var(--brand)}
+.card p{color:var(--mute)}
+.card .k{margin-top:auto;font:800 13px "Inter Tight";color:var(--brand)}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+/* termostato */
+.thermo{background:linear-gradient(180deg,var(--bg),var(--bg2))}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:50px;align-items:center}
+.dialbox{position:relative;aspect-ratio:1;max-width:460px;width:100%;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#16202c,#070b11 70%);box-shadow:0 40px 120px -30px var(--dc,#ff6a2b),inset 0 0 0 1px var(--line);transition:box-shadow .3s}
+.dialbox svg{position:absolute;inset:0;width:100%;height:100%}
+.dread{text-align:center}
+.dread b{display:block;font:900 clamp(64px,10vw,120px)/1 "Inter Tight";letter-spacing:-.04em}
+.dread span{color:var(--mute);font-size:15px}
+.dialbox input{position:absolute;left:12%;right:12%;bottom:6%;width:76%;accent-color:var(--brand);height:44px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:28px}
+.vs div{padding:18px;border-radius:18px;background:#ffffff08;box-shadow:inset 0 0 0 1px var(--line)}
+.vs b{display:block;font:800 17px "Inter Tight";margin-bottom:4px}
+.vs p{color:var(--mute);font-size:15px}
+/* mapa */
+.mgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:40px;align-items:center}
+.mapbox{position:relative;aspect-ratio:47/40;max-height:560px}
+.mapbox svg{width:100%;height:100%;overflow:visible}
+.fl{fill:url(#flg);stroke:color-mix(in srgb,var(--brand) 70%,#fff);stroke-width:1.4}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pl 2.4s ease-out infinite}
+@keyframes pl{from{transform:scale(.3);opacity:.9}to{transform:scale(2.6);opacity:0}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:28px}
+.stat{padding:18px;border-radius:18px;background:#ffffff08;box-shadow:inset 0 0 0 1px var(--line)}
+.stat b{display:block;font:900 28px "Inter Tight";letter-spacing:-.02em}
+.stat span{font-size:14px;color:var(--mute)}
+/* contacto */
+.cgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+form{display:grid;gap:14px;padding:30px;border-radius:26px;background:#ffffff08;box-shadow:inset 0 0 0 1px var(--line)}
+label{font-size:14px;color:var(--mute);display:grid;gap:6px}
+input,textarea,select{font:16px Inter;padding:13px 15px;border-radius:12px;border:1px solid #ffffff22;background:#03060a;color:var(--ink);min-height:50px}
+.bigphone{font:900 clamp(30px,4vw,48px) "Inter Tight";letter-spacing:-.02em;margin:18px 0 6px;display:block}
+footer.site{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding:30px 0 110px}
+footer.site .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+/* tarjeta flotante */
+.float{position:fixed;right:18px;bottom:18px;z-index:45;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;border-radius:999px;background:#0b121bcc;backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px var(--line),0 20px 60px -20px #000;transform:translateY(120%);transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.float.on{transform:none}
+.float small{display:block;color:var(--mute);font-size:12px;line-height:1.2}
+.float b{font:800 16px "Inter Tight";white-space:nowrap}
+/* Despegue */
+.dl{background:var(--ivory);color:var(--dark);font-family:Sora,sans-serif}
+.dl h2{font-family:Sora;font-weight:700;letter-spacing:-.02em;font-size:clamp(30px,4vw,50px)}
+.dl .gold{color:var(--gold);font-weight:700}
+.cmp{display:grid;gap:16px;margin:34px 0 10px;max-width:760px}
+.cmp .r{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) auto;gap:14px;align-items:center;font-size:15px}
+.cmp .bar{height:18px;border-radius:9px;background:#e7dfcc;overflow:hidden}
+.cmp .bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--gold),var(--gold2));width:0;transition:width 1.4s cubic-bezier(.2,.7,.2,1)}
+.cmp .r.them i{background:#7c7466}
+.cmp .n{font-weight:700;white-space:nowrap}
+.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;margin-top:24px}
+.plan div{background:#fff;border-radius:18px;padding:22px;box-shadow:0 1px 0 #0000000d}
+.plan b{display:block;margin-bottom:6px}
+.plan p{color:#5d574b;font-size:15px}
+.cta{margin-top:36px;background:var(--dark);color:var(--ivory);border-radius:26px;padding:clamp(24px,4vw,44px);display:grid;gap:12px}
+.small{font-size:13px;color:#7c7466}
+/* revelado */
+.rv{opacity:0;transform:translateY(40px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+/* modal */
+.modal{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:70;padding:20px}
+.modal.on{display:grid}
+.modal>div{background:var(--ivory);color:var(--dark);border-radius:20px;padding:28px;max-width:420px;font-family:Sora;display:grid;gap:14px}
+@media(max-width:900px){.nav{display:none}.tgrid,.mgrid,.cgrid{grid-template-columns:minmax(0,1fr)}.temp{top:120px}.topcall span{display:none}}
+@media(max-width:600px){.ribbon{font-size:12px}.ribbon span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ribbon a{display:none}.top .wrap{gap:10px}.brand span:last-child{max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phase{bottom:90px;right:18px}.phase p{font-size:16px}.temp b{font-size:56px}.cmp .r{grid-template-columns:minmax(0,1fr) auto}.cmp .bar{grid-column:1/-1;grid-row:2}.float{left:18px;justify-content:space-between}.prog{display:none}.hero .lead{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.rv,.hero h1 .w{opacity:1;transform:none;transition:none}.pulse,.scrollhint i{animation:none}}
+</style>
+</head>
+<body>
+<div class="ribbon"><span id="rib"></span><a href="#propuesta" data-t="seeProp"></a></div>
+
+<header class="top" id="top"><div class="wrap">
+<div class="brand"><span class="mono" id="mono">AC</span><span id="bname">Su negocio</span></div>
+<nav class="nav"><a href="#servicios" data-t="nServ"></a><a href="#termostato" data-t="nRes"></a><a href="#zona" data-t="nZone"></a><a href="#contacto" data-t="nCont"></a></nav>
+<div class="tog" role="group" aria-label="Idioma / Language"><button type="button" data-lang="es" aria-pressed="true">ES</button><button type="button" data-lang="en" aria-pressed="false">EN</button></div>
+<button class="snd" id="snd" type="button" aria-pressed="false" aria-label="Sonido"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>
+<button class="btn b-brand topcall demo" type="button"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span data-t="call"></span></button>
+</div></header>
+
+<section id="stage"><div class="sticky">
+<canvas id="gl" aria-hidden="true"></canvas><div class="glow"></div><div class="grain"></div>
+<div class="temp" id="temp"><b id="tval">95°F</b><i id="tvalc" style="display:block;font:700 18px Inter;color:var(--mute);font-style:normal">35°C</i><span data-t="tempLbl"></span></div>
+<div class="layer hero" id="hero"><div class="wrap"><div class="hero-copy">
+<p class="eyebrow" id="kick"></p>
+<h1 id="h1"></h1>
+<p class="lead" data-t="lead"></p>
+<div class="row"><button class="btn b-brand demo" type="button"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span id="callTxt"></span></button><a class="btn b-ghost" href="#contacto" data-t="quote"></a></div>
+<div class="chips" id="chips"></div>
+</div></div></div>
+<div class="phase" data-p="1"><p class="num">01</p><h2 data-t="p1t"></h2><p data-t="p1d"></p></div>
+<div class="phase" data-p="2"><p class="num">02</p><h2 data-t="p2t"></h2><p data-t="p2d"></p></div>
+<div class="phase" data-p="3"><p class="num">03</p><h2 data-t="p3t"></h2><p data-t="p3d"></p></div>
+<div class="phase" data-p="4"><p class="num">04</p><h2 data-t="p4t"></h2><p data-t="p4d"></p></div>
+<div class="prog" id="prog"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="scrollhint" id="hint"><span data-t="scroll"></span><i></i></div>
+</div></section>
+
+<section class="band" id="servicios"><div class="wrap">
+<p class="eyebrow rv" data-t="sEy"></p><h2 class="rv" data-t="sT"></h2>
+<div class="svc" id="svc"></div>
+<p class="note" data-t="sNote"></p>
+</div></section>
+
+<section class="band thermo" id="termostato"><div class="wrap tgrid">
+<div class="rv"><p class="eyebrow" data-t="tEy"></p><h2 data-t="tT"></h2><p class="lead" style="margin-top:18px" data-t="tD"></p>
+<div class="vs"><div><b data-t="b1t"></b><p data-t="b1d"></p></div><div><b data-t="b2t"></b><p data-t="b2d"></p></div></div></div>
+<div class="dialbox rv" id="dial"><svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="168" fill="none" stroke="#ffffff14" stroke-width="14"/><circle id="arc" cx="200" cy="200" r="168" fill="none" stroke="var(--heat)" stroke-width="14" stroke-linecap="round" stroke-dasharray="1055" stroke-dashoffset="0" transform="rotate(-90 200 200)"/><g id="ticks"></g></svg>
+<div class="dread"><b id="dval">95°F</b><i id="dvalc" style="display:block;font:700 20px Inter;color:var(--mute);font-style:normal;margin:-4px 0 6px">35°C</i><span id="dlbl"></span></div>
+<input type="range" id="dr" min="70" max="95" value="95" aria-label="Temperatura">
+</div>
+</div></section>
+
+<section class="band" id="zona"><div class="wrap mgrid">
+<div class="rv"><p class="eyebrow" data-t="mEy"></p><h2 id="mT"></h2><p class="lead" style="margin-top:18px" id="mD"></p><div class="stats" id="stats"></div></div>
+<div class="mapbox rv"><svg viewBox="0 0 470 400" id="map" role="img" aria-label="Mapa de Florida"><defs><linearGradient id="flg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff10"/><stop offset="1" stop-color="color-mix(in srgb,var(--brand) 22%,transparent)"/></linearGradient></defs><path class="fl" id="flp"/><g id="pin"></g></svg></div>
+</div></section>
+
+<section class="band" id="contacto"><div class="wrap cgrid">
+<div class="rv"><p class="eyebrow" data-t="cEy"></p><h2 data-t="cT"></h2><p class="lead" style="margin-top:18px" data-t="cD"></p><span class="bigphone" id="tel"></span><p style="color:var(--mute)" data-t="cLang"></p></div>
+<form id="f" class="rv"><label><span data-t="fN"></span><input required autocomplete="name"></label><label><span data-t="fP"></span><input required type="tel" autocomplete="tel"></label>
+<label><span data-t="fS"></span><select id="fsel"></select></label><label><span data-t="fD"></span><textarea rows="3"></textarea></label><button class="btn b-brand" type="submit" data-t="fB"></button></form>
+</div></section>
+
+<footer class="site"><div class="wrap"><span id="fname"></span><span data-t="foot"></span></div></footer>
+
+<section class="dl band" id="propuesta"><div class="wrap">
+<p class="gold" style="display:flex;align-items:center;gap:10px"><img src="/assets/home/logo-96.png" alt="" width="36" height="36" style="border-radius:9px"><span data-t="dEy"></span></p>
+<h2 id="dT"></h2>
+<p style="margin-top:16px;max-width:46em;font-size:17px" data-t="dD"></p>
+<div class="cmp" id="cmp"></div>
+<p class="small" id="src" data-t="dSrc"></p>
+<h2 style="margin-top:50px;font-size:clamp(24px,3vw,36px)" data-t="dPlan"></h2>
+<div class="plan" id="plan"></div>
+<div class="cta"><h3 style="font-family:Sora;font-size:26px" data-t="ctaT"></h3><p data-t="ctaD"></p><p class="small" style="color:#cfc6b2">Manuel Soares · Despegue Labs · Miami</p></div>
+<p class="small" style="margin-top:18px" data-t="disc"></p>
+</div></section>
+
+<div class="float" id="float"><div><small data-t="fl1"></small><b id="flPhone"></b></div><button class="btn b-brand demo" type="button" style="min-height:44px" data-t="call"></button></div>
+
+<div class="modal" id="m" role="dialog" aria-modal="true" aria-labelledby="mt"><div><b id="mt" data-t="mTitle"></b><p id="mtext"></p><button class="btn" style="background:var(--gold2);color:#1c1406" type="button" id="mclose" data-t="ok"></button></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+/* ── datos: Yelp, 30-nov-2026. color = sacado de su foto de perfil de WhatsApp cuando es un logo ── */
+const P={"hvac01":["Hodge HVAC Contractor & Air Conditioning Repair","Hialeah",0,null,"+13052898142","","Hialeah, FL","Hialeah"],"hvac02":["Summit Air Solutions","Hialeah",0,null,"+17868334387","","Hialeah, FL","Hialeah"],"hvac03":["G&R Air Conditioning","Hialeah",1,5.0,"+17863934402","#3b9be0","Hialeah, FL","Hialeah"],"hvac04":["Cabrera Repairs","Hialeah",1,5.0,"+13057842446","","Hialeah, FL","Hialeah"],"hvac05":["Fresh And Flawless Corp","Hialeah",2,4.5,"+17869150328","#f39033","Hialeah, FL","Hialeah"],"hvac06":["Air Cooling","Hialeah",1,5.0,"+19546512988","#5a9be0","Hialeah, FL","Hialeah"],"hvac07":["ESA AC Services","Hialeah",2,5.0,"+17543688887","#6f9bd0","Hialeah, FL","Hialeah"],"hvac08":["Cajigas Air Conditioning","Hialeah",5,5.0,"+19544955977","","Hialeah, FL","Hialeah"],"hvac09":["Dedicated Cooling","Hialeah",20,4.55,"+17863006002","","Hialeah, FL","Hialeah"],"hvac10":["Central Air Comfort","Hialeah Gardens",1,5.0,"+13058261354","","Hialeah Gardens, FL","Hialeah Gardens"],"hvac11":["Cajuso Cooling","Hialeah Gardens",6,5.0,"+13052009157","","Hialeah Gardens, FL","Hialeah Gardens"],"hvac12":["Air Solution and Repair","Miami Lakes",8,3.13,"+17863211234","","Miami Lakes, FL","Miami Lakes"],"hvac13":["ACR Services & Repair","Miami",1,5.0,"+13059109654","#4a63e0","Doral, FL","Doral"],"hvac14":["D Air Conditioning Company","Miami",1,5.0,"+17863901532","#d4a84a","Doral, FL","Doral"],"hvac15":["The AC Guys Contractors","Miami",6,5.0,"+17868306381","#2f9fd8","Doral, FL","Doral"],"hvac16":["Lombard Air Conditioning","Miami",9,5.0,"+17869525639","","Miami, FL","Miami"],"hvac17":["Melcon Air Conditioning","Miami",30,4.97,"+13054042622","","Westchester, FL","Westchester"],"hvac18":["Island Breeze Air Conditioning","Miami",38,4.76,"+17863505815","","Westchester, FL","Westchester"],"hvac19":["D&D Ebenezer","Miami",7,5.0,"+17869285510","#e8c46a","Westchester, FL","Westchester"],"hvac20":["Airguide Air Conditioning","Miami",11,4.36,"+13052646027","","Westchester, FL","Westchester"],"hvac21":["Air Con Services","Miami",11,4.64,"+13055534501","","Westchester, FL","Westchester"],"hvac22":["West Miami AC & Heating","Miami",0,null,"+17543252385","","West Miami, FL","West Miami"],"hvac23":["Direct Air Conditioning","Miami",84,3.43,"+17862798393","","Kendall, FL","Kendall"],"hvac24":["Southern Comfort Air Conditioning & Builders","Miami",67,4.78,"+17863467590","","Kendall, FL","Kendall"],"hvac25":["Ventus Mechanical","Kendall",3,5.0,"+13054509838","#c9924a","Kendall, FL","Kendall"],"hvac26":["60 Degrees","Miami",1,5.0,"+17863615852","#4fb8e6","Little Havana, FL","Little Havana"],"hvac27":["New Service Company","Miami",5,2.6,"+13053247504","","Little Havana, FL","Little Havana"],"hvac28":["Fix Appliance Repair","Miami",7,4.43,"+13059434325","","Little Havana, FL","Little Havana"],"hvac29":["Homestead Air Conditioning And Heating","Homestead",18,5.0,"+13052477532","","Homestead, FL","Homestead"],"hvac30":["Aircool Miami Services","Homestead",8,4.5,"+13057962724","#5b8de6","Homestead, FL","Homestead"],"hvac31":["Air 1 Air Conditioning Services","Homestead",28,4.86,"+17865256002","","Homestead, FL","Homestead"],"hvac32":["Cool Service and Repair","Homestead",1,5.0,"+17866795867","#4a8fff","Homestead, FL","Homestead"]};
+const GEO={"Hialeah":[25.857,-80.278],"Hialeah Gardens":[25.865,-80.324],"Miami Lakes":[25.909,-80.309],"Miami":[25.774,-80.194],"Kendall":[25.679,-80.317],"Homestead":[25.468,-80.477]};
+const COMP={n:"South Flow Air Conditioning",r:94};
+const T={
+es:{seeProp:"Ver la propuesta ↓",nServ:"Servicios",nRes:"Resultados",nZone:"Zona",nCont:"Contacto",call:"Llamar",quote:"Pedir presupuesto",lead:"Reparación, instalación y mantenimiento de aire acondicionado para casas y negocios. Diagnóstico claro, precio por escrito y trabajo limpio.",scroll:"Baje para ver",tempLbl:"temperatura en su casa",
+p1t:"Lo abrimos.",p1d:"Diagnóstico a fondo: le enseñamos la falla antes de tocar nada.",p2t:"Pieza por pieza.",p2d:"Serpentín, compresor, ventilador y rejilla revisados uno a uno.",p3t:"Todo en su sitio.",p3d:"Montaje nivelado, conexiones selladas y el área limpia al terminar.",p4t:"Frío de verdad.",p4d:"Encendemos, medimos y no nos vamos hasta que su casa enfría.",
+sEy:"Servicios",sT:"Todo lo que su equipo necesita, con un solo número.",sNote:"Textos de ejemplo: en su página final van sus servicios, sus fotos y su logo.",
+s:[["Reparación","Equipos que no enfrían, gotean, saltan el breaker o hacen ruido.","Mismo día, según agenda"],["Instalación","Equipos nuevos split y centrales, dimensionados para su espacio.","Presupuesto por escrito"],["Mantenimiento","Limpieza de serpentín, filtros y revisión de gas para que dure más.","Plan anual"],["Comercial","Locales, oficinas y restaurantes con visitas programadas.","Contratos a medida"]],
+tEy:"Resultados",tT:"Del calor de Miami (95°F / 35°C) a 72°F / 22°C en casa.",tD:"Mueva el termostato. Así se siente un equipo bien instalado y bien mantenido.",b1t:"Antes",b1d:"Aire tibio, factura alta y el equipo trabajando de más.",b2t:"Después",b2d:"Frío parejo, menos consumo y un equipo que dura más.",hot:"Calor sofocante",warm:"Todavía caluroso",ok:"Entendido",cool:"Fresco y cómodo",
+mEy:"Zona de servicio",mT:c=>`Trabajamos en ${c} y alrededores.`,mD:c=>`Desde ${c} cubrimos Miami-Dade. Cuando busque “aire acondicionado cerca de mí”, esta es la página que debe aparecer.`,st1:"reseñas en Yelp",st2:"valoración en Yelp",st3:"atención",st3v:"ES / EN",
+cEy:"Contacto",cT:"Pida su presupuesto hoy.",cD:"Cuéntenos qué le pasa a su equipo y le respondemos en el día hábil.",cLang:"Atendemos en español e inglés.",fN:"Nombre",fP:"Teléfono",fS:"¿Qué necesita?",fD:"Detalles",fB:"Enviar solicitud",fo:["Reparación","Instalación nueva","Mantenimiento","Otro"],foot:"Vista previa · diseño de Despegue Labs",fl1:"¿Su aire no enfría?",
+mTitle:"Así funcionará en su página",mCall:"En su página final, este botón llama directamente a su teléfono o abre su WhatsApp.",mForm:"En su página final, esta solicitud le llega al instante por WhatsApp o email.",
+rib:n=>`Vista previa preparada por Despegue Labs para ${n}. Todavía no es su sitio oficial.`,ribG:"Vista previa preparada por Despegue Labs. Todavía no es su sitio oficial.",
+h1:"Frío perfecto, <em>sin sorpresas.</em>",
+dEy:"Propuesta de Despegue Labs",dT:n=>`${n}, preparamos esta página para usted antes de hablar.`,dTg:"Preparamos esta página para usted antes de hablar.",dD:"Es una vista previa sin compromiso. Si le gusta, la terminamos con su logo, sus fotos y sus servicios, y la conectamos a su ficha de Google.",dSrc:"Datos públicos de Yelp consultados el 30 de noviembre de 2026.",dPlan:"Lo que hacemos por usted, cada mes",
+plan:[["Ficha de Google optimizada","Categorías, servicios, fotos, publicaciones semanales y respuesta a cada reseña."],["Página web como esta","En español e inglés, con botón de llamada, formulario y su zona en el mapa."],["Sistema de reseñas","Tarjeta NFC para la camioneta o la oficina: sus clientes reales dejan reseña con un toque."],["Visibilidad en IA","Preparamos su información para que ChatGPT y Gemini puedan encontrar y citar su negocio."],["Email y seguimiento","Recordatorios de mantenimiento a sus clientes para que vuelvan a llamarle."],["Reporte mensual","Llamadas, visitas y reseñas, explicado en una página."]],
+ctaT:"¿Hablamos 15 minutos?",ctaD:"Responda en el mismo chat de WhatsApp donde recibió este enlace y le mostramos cómo quedaría terminada.",disc:"No garantizamos posiciones en Google ni un número de reseñas: trabajamos su presencia para que los clientes que ya le buscan le encuentren y le elijan.",rev:v=>v===1?"reseña":"reseñas"},
+en:{seeProp:"See the proposal ↓",nServ:"Services",nRes:"Results",nZone:"Area",nCont:"Contact",call:"Call",quote:"Get a quote",lead:"AC repair, installation and maintenance for homes and businesses. Clear diagnosis, written pricing and clean work.",scroll:"Scroll to explore",tempLbl:"temperature in your home",
+p1t:"We open it up.",p1d:"A full diagnosis: we show you the problem before we touch anything.",p2t:"Part by part.",p2d:"Coil, compressor, fan and grille checked one by one.",p3t:"Everything in place.",p3d:"Level mounting, sealed connections and a clean area when we leave.",p4t:"Real cold air.",p4d:"We turn it on, measure, and don't leave until your home cools down.",
+sEy:"Services",sT:"Everything your system needs, one phone number.",sNote:"Sample copy: your final page will show your services, your photos and your logo.",
+s:[["Repair","Units that won't cool, leak, trip the breaker or make noise.","Same day, when available"],["Installation","New split and central systems, sized for your space.","Written quote"],["Maintenance","Coil cleaning, filters and refrigerant check so it lasts longer.","Yearly plan"],["Commercial","Stores, offices and restaurants with scheduled visits.","Custom contracts"]],
+tEy:"Results",tT:"From Miami heat (95°F) to a comfortable 72°F at home.",tD:"Move the thermostat. This is how a well-installed, well-kept system feels.",b1t:"Before",b1d:"Warm air, high bills and a unit working too hard.",b2t:"After",b2d:"Even cooling, lower usage and a unit that lasts.",hot:"Sweltering",warm:"Still too warm",ok:"Got it",cool:"Cool and comfortable",
+mEy:"Service area",mT:c=>`Serving ${c} and nearby.`,mD:c=>`From ${c} we cover Miami-Dade. When people search “AC repair near me”, this is the page that should show up.`,st1:"Yelp reviews",st2:"Yelp rating",st3:"service in",st3v:"ES / EN",
+cEy:"Contact",cT:"Get your quote today.",cD:"Tell us what's wrong with your unit and we'll reply within the business day.",cLang:"We speak Spanish and English.",fN:"Name",fP:"Phone",fS:"What do you need?",fD:"Details",fB:"Send request",fo:["Repair","New installation","Maintenance","Other"],foot:"Preview · designed by Despegue Labs",fl1:"AC not cooling?",
+mTitle:"How it will work on your page",mCall:"On your final page, this button calls your phone directly or opens your WhatsApp.",mForm:"On your final page, this request reaches you instantly by WhatsApp or email.",
+rib:n=>`Preview prepared by Despegue Labs for ${n}. This is not your official site yet.`,ribG:"Preview prepared by Despegue Labs. This is not an official site.",
+h1:"Perfect cooling, <em>no surprises.</em>",
+dEy:"Proposal by Despegue Labs",dT:n=>`${n}, we built this page for you before we even talked.`,dTg:"We built this page for you before we even talked.",dD:"A free, no-commitment preview. If you like it, we finish it with your logo, photos and services, and connect it to your Google profile.",dSrc:"Public Yelp data checked on November 30, 2026.",dPlan:"What we do for you, every month",
+plan:[["Optimized Google profile","Categories, services, photos, weekly posts and a reply to every review."],["A website like this","In Spanish and English, with a call button, a form and your area on the map."],["Review system","NFC card for the truck or office: real customers leave a review with one tap."],["AI visibility","We prepare your info so ChatGPT and Gemini can find and cite your business."],["Email follow-up","Maintenance reminders so your customers call you again."],["Monthly report","Calls, visits and reviews, explained on one page."]],
+ctaT:"Can we talk for 15 minutes?",ctaD:"Reply in the same WhatsApp chat where you got this link and we'll show you the finished version.",disc:"We don't guarantee Google rankings or a number of reviews: we work on your presence so customers already looking for you find you and choose you.",rev:v=>v===1?"review":"reviews"}};
+const ICONS=["M14 34l14-14 6 6-14 14H14zM32 14l6 6M10 42h28","M6 40h40M10 40V16h32v24M16 24h20M16 30h20","M26 6v40M6 26h40M12 12l28 28M40 12L12 40","M8 44V14l18-8 18 8v30M20 44V30h12v14"];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=p=>p&&p.length===12?`(${p.slice(2,5)}) ${p.slice(5,8)}-${p.slice(8)}`:"";
+const ini=n=>n.replace(/&/g," ").split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"AC";
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let lang="en";
+let cur=null;
+function shade(hex,amt){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=v=>Math.round(amt<0?v*(1+amt):v+(255-v)*amt);return"#"+[f(r),f(g),f(b)].map(v=>Math.max(0,Math.min(255,v)).toString(16).padStart(2,"0")).join("")}
+function render(){
+  const id=(location.hash||"").slice(1);if(P[id])cur=id;
+  const d=cur?P[cur]:null,L=T[lang],n=d?d[0]:(lang==="es"?"Su negocio":"Your business"),city=d?d[1]:"Miami",rv=d?d[2]:null,rt=d?d[3]:null,ph=d?d[4]:"",col=(d&&d[5])||"#38bdf8";
+  const root=document.documentElement;root.lang=lang;root.style.setProperty("--brand",col);root.style.setProperty("--brand2",shade(col,-.35));
+  document.title=d?(lang==="es"?`Reparación de aire acondicionado en ${city}, FL · ${n}`:`AC Repair & Installation in ${city}, FL · ${n}`):"Website preview · Despegue Labs";const md=document.querySelector('meta[name="description"]');if(md)md.content=lang==="es"?`${n}: reparación, instalación y mantenimiento de aire acondicionado en ${city} y Miami-Dade.`:`${n}: AC repair, installation and maintenance in ${city} and Miami-Dade.`;
+  for(const el of $$("[data-t]")){const v=L[el.dataset.t];if(typeof v==="string")el.textContent=v}
+  for(const b of $$("[data-lang]"))b.setAttribute("aria-pressed",b.dataset.lang===lang);
+  $("#rib").textContent=d?L.rib(n):L.ribG;$("#bname").textContent=n;$("#fname").textContent=n;$("#mono").textContent=ini(n);
+  $("#kick").textContent=lang==="es"?`Aire acondicionado en ${city}, FL`:`AC repair & installation in ${city}, FL`;
+  $("#h1").innerHTML=L.h1.split(/(<em>.*?<\/em>)/).map(part=>part.startsWith("<em>")?`<em>${part.slice(4,-5).split(" ").map(w=>`<span class="w">${w}</span>`).join(" ")}</em>`:part.trim().split(" ").filter(Boolean).map(w=>`<span class="w">${w}</span>`).join(" ")).join(" ");
+  $$("#h1 .w").forEach((w,i)=>w.style.transitionDelay=(i*70)+"ms");
+  const pf=fmt(ph);$("#callTxt").textContent=pf?`${L.call} ${pf}`:L.call;$("#tel").textContent=pf||"(305) 000-0000";$("#flPhone").textContent=pf||n;
+  const chips=[];if(rv>=5&&rt>=4.5)chips.push(`<span class="chip"><b>${rt.toFixed(1)}★</b> Yelp · ${rv} ${L.rev(rv)}</span>`);chips.push(`<span class="chip"><b>${city}</b> · Miami-Dade</span>`,`<span class="chip"><b>ES / EN</b></span>`);
+  $("#chips").innerHTML=chips.join("");
+  $("#svc").innerHTML=L.s.map((s,i)=>`<article class="card rv"><svg viewBox="0 0 52 52" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[i]}"/></svg><h3></h3><p></p><span class="k"></span></article>`).join("");
+  $$("#svc .card").forEach((c,i)=>{c.querySelector("h3").textContent=L.s[i][0];c.querySelector("p").textContent=L.s[i][1];c.querySelector(".k").textContent=L.s[i][2]});
+  $("#fsel").innerHTML=L.fo.map(o=>`<option></option>`).join("");$$("#fsel option").forEach((o,i)=>o.textContent=L.fo[i]);
+  $("#mT").textContent=L.mT(city);$("#mD").textContent=L.mD(city);
+  const st=[];if(d&&rv>=5&&rt>=4.5){st.push([String(rv),L.st1]);if(rt)st.push([rt.toFixed(1)+"★",L.st2])}st.push([L.st3v,L.st3]);
+  $("#stats").innerHTML=st.map(()=>`<div class="stat"><b></b><span></span></div>`).join("");$$("#stats .stat").forEach((s,i)=>{s.querySelector("b").textContent=st[i][0];s.querySelector("span").textContent=st[i][1]});
+  drawMap(city);
+  $("#dT").textContent=d?L.dT(n):L.dTg;
+  $("#plan").innerHTML=L.plan.map(()=>`<div><b></b><p></p></div>`).join("");$$("#plan div").forEach((x,i)=>{x.querySelector("b").textContent=L.plan[i][0];x.querySelector("p").textContent=L.plan[i][1]});
+  const cmp=$("#cmp");
+  if(d){const max=Math.max(COMP.r,rv,1);const row=(lbl,v,cls)=>{const el=document.createElement("div");el.className="r"+cls;const a=document.createElement("span");a.textContent=lbl;const b=document.createElement("span");b.className="bar";const i=document.createElement("i");i.dataset.w=Math.max(2,v/max*100);b.append(i);const c=document.createElement("span");c.className="n";c.textContent=`${v} ${L.rev(v)}`;el.append(a,b,c);return el};
+    cmp.replaceChildren(row(n,rv,""),row(COMP.n,COMP.r," them"));$("#src").hidden=false;}else{cmp.replaceChildren();$("#src").hidden=true}
+  setDial(+$("#dr").value);observe();
+  if(window.__glColor)window.__glColor(col);
+}
+/* mapa de Florida (contorno simplificado) */
+const FL=[[30.99,-87.6],[31.0,-85.0],[30.7,-84.86],[30.62,-83.2],[30.58,-82.2],[30.7,-81.95],[30.71,-81.45],[30.3,-81.39],[29.9,-81.28],[29.2,-80.98],[28.8,-80.75],[28.4,-80.6],[28.0,-80.52],[27.5,-80.3],[27.0,-80.08],[26.5,-80.04],[26.0,-80.1],[25.75,-80.14],[25.4,-80.3],[25.2,-80.4],[25.13,-80.65],[25.15,-80.95],[25.35,-81.15],[25.8,-81.35],[26.1,-81.8],[26.5,-82.05],[26.9,-82.25],[27.3,-82.55],[27.6,-82.7],[27.9,-82.8],[28.2,-82.75],[28.7,-82.65],[29.0,-82.8],[29.2,-83.1],[29.6,-83.4],[29.9,-83.65],[30.1,-84.0],[30.05,-84.4],[29.9,-84.6],[29.7,-85.0],[29.65,-85.3],[29.9,-85.45],[30.15,-85.75],[30.35,-86.2],[30.4,-86.6],[30.35,-87.2],[30.3,-87.45],[30.55,-87.42]];
+const proj=([la,lo])=>[(lo+87.8)*62*0.88+16,(31.2-la)*62+10];
+function drawMap(city){
+  $("#flp").setAttribute("d","M"+FL.map(p=>proj(p).map(v=>v.toFixed(1)).join(",")).join("L")+"Z");
+  const [x,y]=proj(GEO[city]||GEO.Miami);
+  $("#pin").innerHTML=`<circle class="pulse" cx="${x}" cy="${y}" r="16" fill="var(--brand)"/><circle cx="${x}" cy="${y}" r="70" fill="var(--brand)" opacity=".08"/><circle cx="${x}" cy="${y}" r="8" fill="var(--brand)" stroke="#fff" stroke-width="3"/><line x1="${x}" y1="${y}" x2="${x-150}" y2="${y-70}" stroke="#ffffff55"/><text x="${x-156}" y="${y-78}" text-anchor="end" fill="#fff" font-family="Inter Tight" font-weight="800" font-size="22"></text>`;
+  $("#pin text").textContent=city;
+}
+/* termostato */
+const arc=$("#arc");let lastTick=0;
+$("#ticks").innerHTML=Array.from({length:60},(_,i)=>{const a=i/60*Math.PI*2;const r1=188,r2=i%5?194:200;return`<line x1="${200+r1*Math.sin(a)}" y1="${200-r1*Math.cos(a)}" x2="${200+r2*Math.sin(a)}" y2="${200-r2*Math.cos(a)}" stroke="#ffffff30" stroke-width="2"/>`}).join("");
+function mix(a,b,t){const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16);const c=[16,8,0].map(s=>Math.round(((A>>s)&255)*(1-t)+((B>>s)&255)*t));return"#"+c.map(v=>v.toString(16).padStart(2,"0")).join("")}
+function setDial(v){const t=(95-v)/25;const brand=getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()||"#38bdf8";const c=mix("#ff6a2b",brand.length===7?brand:"#38bdf8",t);
+  $("#dval").textContent=v+"°F";$("#dvalc").textContent=Math.round((v-32)*5/9)+"°C";$("#dlbl").textContent=v<=74?T[lang].cool:v<=82?T[lang].warm:T[lang].hot;arc.style.stroke=c;arc.style.strokeDashoffset=(1055*(1-(0.25+t*.75))).toFixed(0);$("#dial").style.setProperty("--dc",c);$("#dval").style.color=c}
+$("#dr").addEventListener("input",e=>{setDial(+e.target.value);if(Date.now()-lastTick>40){tick();lastTick=Date.now()}});
+/* sonido (Web Audio, solo si el visitante lo activa) */
+let AC=null,hum=null,humGain=null,soundOn=false;
+function ensureAudio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.2}
+  hum=AC.createBufferSource();hum.buffer=buf;hum.loop=true;const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=520;const o=AC.createOscillator();o.frequency.value=58;const og=AC.createGain();og.gain.value=.05;humGain=AC.createGain();humGain.gain.value=0;hum.connect(lp);lp.connect(humGain);o.connect(og);og.connect(humGain);humGain.connect(AC.destination);hum.start();o.start()}catch(e){AC=null}}
+function tick(){if(!soundOn||!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=1800;g.gain.setValueAtTime(.05,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.04);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+.05)}
+function whoosh(){if(!soundOn||!AC)return;const len=AC.sampleRate*.9,b=AC.createBuffer(1,len,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/len);const s=AC.createBufferSource();s.buffer=b;const f=AC.createBiquadFilter();f.type="bandpass";f.frequency.setValueAtTime(400,AC.currentTime);f.frequency.exponentialRampToValueAtTime(2400,AC.currentTime+.8);const g=AC.createGain();g.gain.value=.25;s.connect(f);f.connect(g);g.connect(AC.destination);s.start()}
+$("#snd").addEventListener("click",()=>{ensureAudio();if(!AC)return;soundOn=!soundOn;$("#snd").setAttribute("aria-pressed",soundOn);if(AC.state==="suspended")AC.resume();humGain.gain.setTargetAtTime(soundOn?.32*window.__fan:0,AC.currentTime,.2);if(soundOn)whoosh()});
+window.__fan=.5;
+/* idioma */
+for(const b of $$("[data-lang]"))b.addEventListener("click",()=>{lang=b.dataset.lang;render();$("#hero").classList.add("in")});
+/* revelado */
+let io=null;function observe(){if(io)io.disconnect();io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){e.target.classList.add("in");for(const i of e.target.querySelectorAll?e.target.querySelectorAll(".bar i"):[])i.style.width=i.dataset.w+"%";io.unobserve(e.target)}},{threshold:.15});for(const el of $$(".rv,.cmp"))io.observe(el)}
+/* modal */
+const m=$("#m");const openM=t=>{$("#mtext").textContent=t;m.classList.add("on");$("#mclose").focus()};
+document.addEventListener("click",e=>{if(e.target.closest(".demo"))openM(T[lang].mCall)});
+$("#mclose").addEventListener("click",()=>m.classList.remove("on"));m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("on")});
+addEventListener("keydown",e=>{if(e.key==="Escape")m.classList.remove("on")});
+$("#f").addEventListener("submit",e=>{e.preventDefault();openM(T[lang].mForm)});
+for(const a of $$('a[href^="#"]'))a.addEventListener("click",e=>{const t=document.getElementById(a.getAttribute("href").slice(1));if(t){e.preventDefault();t.scrollIntoView({behavior:reduce?"auto":"smooth"})}});
+addEventListener("hashchange",()=>{if(P[location.hash.slice(1)])render()});
+/* scroll: fases, temperatura, barra, tarjeta flotante */
+const stage=$("#stage"),phases=$$(".phase"),bars=$$("#prog i");let SP=0,lastPhase=-1;
+function onScroll(){const r=stage.getBoundingClientRect(),h=stage.offsetHeight-innerHeight;SP=Math.min(1,Math.max(0,-r.top/h));
+  const ph=SP<.12?0:SP<.34?1:SP<.56?2:SP<.78?3:4;
+  if(ph!==lastPhase){phases.forEach(p=>p.classList.toggle("on",+p.dataset.p===ph));$("#hero").style.opacity=ph===0?1:0;$("#hero").style.pointerEvents=ph===0?"auto":"none";bars.forEach((b,i)=>b.classList.toggle("on",i<=ph));if(ph===4&&lastPhase===3)whoosh();lastPhase=ph}
+  const tv=Math.round(95-Math.max(0,(SP-.62)/.3)*23);const tc=Math.min(1,Math.max(0,(SP-.62)/.3));const tf=Math.max(72,tv);$("#tval").textContent=tf+"°F";$("#tvalc").textContent=Math.round((tf-32)*5/9)+"°C";$("#temp").style.setProperty("--tc",mix("#ff6a2b",(getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()||"#38bdf8"),tc));
+  $("#hint").style.opacity=SP>.03?0:1;$("#top").classList.toggle("solid",scrollY>40);$("#float").classList.toggle("on",scrollY>innerHeight*.9)}
+addEventListener("scroll",onScroll,{passive:true});
+render();onScroll();requestAnimationFrame(()=>setTimeout(()=>$("#hero").classList.add("in"),120));
+
+/* ── 3D: condensadora con metal, aletas, compresor, ventilador y rejilla ── */
+const cv=$("#gl");
+if(window.THREE){try{
+  const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+  const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(32,1,.1,100);
+  const env=new THREE.Scene();const eg=new THREE.BoxGeometry(1,1,1);
+  [[0,6,0,10,.2,10,0xffffff,3],[-6,2,2,.2,4,6,0xbfdfff,2],[6,1,-2,.2,3,5,0xffe3c4,1.6],[0,-4,0,20,.2,20,0x223344,.4]].forEach(([x,y,z,sx,sy,sz,c,i])=>{const mm=new THREE.Mesh(eg,new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i)}));mm.position.set(x,y,z);mm.scale.set(sx,sy,sz);env.add(mm)});
+  env.background=new THREE.Color(0x0b1420);const pm=new THREE.PMREMGenerator(R);S.environment=pm.fromScene(env,.04).texture;
+  S.add(new THREE.HemisphereLight(0xcfe8ff,0x0a0f16,.5));const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(4,7,5);S.add(key);
+  const rim=new THREE.PointLight(0x38bdf8,3,14);rim.position.set(-4,2,-3);S.add(rim);
+  const tex=(()=>{const c=document.createElement("canvas");c.width=512;c.height=512;const x=c.getContext("2d");const g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,"#e9eef1");g.addColorStop(1,"#b8c3c9");x.fillStyle=g;x.fillRect(0,0,512,512);for(let i=0;i<512;i+=7){x.fillStyle="rgba(20,30,38,.55)";x.fillRect(i,18,3,476)}x.strokeStyle="rgba(255,255,255,.6)";x.lineWidth=6;x.strokeRect(6,6,500,500);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t})();
+  const metal=new THREE.MeshStandardMaterial({color:0xdfe6ea,metalness:.75,roughness:.32});
+  const finM=new THREE.MeshStandardMaterial({map:tex,metalness:.55,roughness:.42});
+  const dark=new THREE.MeshStandardMaterial({color:0x1a242d,metalness:.6,roughness:.45});
+  const brandM=new THREE.MeshStandardMaterial({color:0x38bdf8,metalness:.3,roughness:.25,emissive:0x38bdf8,emissiveIntensity:.35});
+  const copper=new THREE.MeshStandardMaterial({color:0xc6784a,metalness:.9,roughness:.3});
+  const U=new THREE.Group();S.add(U);const parts=[];
+  const add=(mesh,ex)=>{const g=new THREE.Group();g.add(mesh);g.userData={base:g.position.clone(),ex:new THREE.Vector3(...ex)};U.add(g);parts.push(g);return g};
+  const pad=new THREE.Mesh(new THREE.BoxGeometry(3.6,.18,3.6),new THREE.MeshStandardMaterial({color:0x5d666d,roughness:.9}));pad.position.y=-1.48;add(pad,[0,-1.2,0]);
+  const sides=new THREE.Group();const sg=new THREE.BoxGeometry(3,2.5,.08);
+  [[0,0,1.46,0],[0,0,-1.46,0],[1.46,0,0,Math.PI/2],[-1.46,0,0,Math.PI/2]].forEach(([x,y,z,r],i)=>{const s=new THREE.Mesh(sg,finM);s.position.set(x,y,z);s.rotation.y=r;sides.add(s)});
+  [[1.47,1.47],[1.47,-1.47],[-1.47,1.47],[-1.47,-1.47]].forEach(([x,z])=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.16,2.6,.16),metal);p.position.set(x,0,z);sides.add(p)});
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(.9,.26,.04),brandM);plate.position.set(-.7,.9,1.52);sides.add(plate);
+  const coilG=add(sides,[0,0,0]);
+  const comp=new THREE.Group();const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,1.3,40),dark);comp.add(cyl);const dome=new THREE.Mesh(new THREE.SphereGeometry(.55,40,20,0,Math.PI*2,0,Math.PI/2),dark);dome.position.y=.65;comp.add(dome);
+  const pipe=new THREE.Mesh(new THREE.TorusGeometry(.45,.06,12,40,Math.PI),copper);pipe.position.set(.5,.5,0);pipe.rotation.z=Math.PI/2;comp.add(pipe);comp.position.y=-.55;add(comp,[0,0,0]);
+  const fan=new THREE.Group();const hub=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.22,32),brandM);fan.add(hub);
+  for(let i=0;i<4;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(1.1,.03,.42),new THREE.MeshStandardMaterial({color:0x2a3640,metalness:.7,roughness:.35}));b.position.set(Math.cos(i*Math.PI/2)*.66,0,Math.sin(i*Math.PI/2)*.66);b.rotation.y=-i*Math.PI/2;b.rotation.x=.38;fan.add(b)}
+  fan.position.y=1.05;const fanG=add(fan,[0,2.2,0]);
+  const top=new THREE.Group();const cap=new THREE.Mesh(new THREE.BoxGeometry(3.2,.12,3.2),metal);top.add(cap);
+  for(let i=1;i<=5;i++){const t=new THREE.Mesh(new THREE.TorusGeometry(i*.26,.025,8,64),dark);t.rotation.x=Math.PI/2;t.position.y=.08;top.add(t)}
+  for(let i=0;i<4;i++){const bar=new THREE.Mesh(new THREE.BoxGeometry(2.7,.04,.05),dark);bar.rotation.y=i*Math.PI/4;bar.position.y=.09;top.add(bar)}
+  const hole=new THREE.Mesh(new THREE.CircleGeometry(1.32,64),new THREE.MeshStandardMaterial({color:0x0b1117,roughness:.8}));hole.rotation.x=-Math.PI/2;hole.position.y=.065;top.add(hole);
+  top.position.y=1.31;const topG=add(top,[0,3.4,0]);
+  coilG.userData.ex.set(0,0,0);
+  const spread=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];sides.children.slice(0,4).forEach((s,i)=>{s.userData={b:s.position.clone(),d:new THREE.Vector3(...spread[i]).multiplyScalar(1.9)}});
+  const N=900,pg=new THREE.BufferGeometry(),pos=new Float32Array(N*3),vel=new Float32Array(N);
+  const reset=i=>{const a=Math.random()*Math.PI*2,r=Math.random()*1.25;pos[i*3]=Math.cos(a)*r;pos[i*3+1]=1.4+Math.random()*.2;pos[i*3+2]=Math.sin(a)*r;vel[i]=.6+Math.random()*1.2};
+  for(let i=0;i<N;i++){reset(i);pos[i*3+1]=1.4+Math.random()*4}
+  pg.setAttribute("position",new THREE.BufferAttribute(pos,3));
+  const dot=(()=>{const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d");const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+  const pmat=new THREE.PointsMaterial({size:.09,map:dot,color:0x38bdf8,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending});const pts=new THREE.Points(pg,pmat);U.add(pts);
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(3,48),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.45}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-1.6;U.add(shadow);
+  window.__glColor=hex=>{const c=new THREE.Color(hex);brandM.color.copy(c);brandM.emissive.copy(c);rim.color.copy(c);pmat.color.copy(c)};
+  window.__glColor(getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()||"#38bdf8");
+  let mx=0,my=0;addEventListener("pointermove",e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
+  const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,clamp=v=>Math.min(1,Math.max(0,v));
+  function size(){const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);C.aspect=w/h;if(w/h>=.9)C.setViewOffset(w,h,-w*.2,0,w,h);else C.clearViewOffset();C.updateProjectionMatrix()}
+  new ResizeObserver(size).observe(cv);size();
+  let spin=0,fs=.5,last=performance.now(),visible=true;new IntersectionObserver(es=>visible=es[0].isIntersecting).observe(cv);
+  function frame(now){requestAnimationFrame(frame);if(!visible)return;const dt=Math.min(.05,(now-last)/1000);last=now;
+    const ex=ease(clamp((SP-.12)/.18))*(1-ease(clamp((SP-.5)/.2)));
+    for(const g of parts){g.position.copy(g.userData.ex).multiplyScalar(ex)}
+    sides.children.slice(0,4).forEach(s=>s.position.copy(s.userData.b).addScaledVector(s.userData.d,ex));
+    const run=SP<.12?.55:SP>.7?1:.15+ex*.1;fs+=(run-fs)*dt*2;window.__fan=fs;if(soundOn&&humGain)humGain.gain.setTargetAtTime(.32*fs,AC.currentTime,.3);
+    fan.rotation.y+=(reduce?0:fs*16)*dt;
+    const blow=SP>.7?1.8:SP<.12?.9:.25;
+    for(let i=0;i<N;i++){pos[i*3+1]+=vel[i]*dt*blow*(reduce?0:1);pos[i*3]*=1+dt*.12*blow;pos[i*3+2]*=1+dt*.12*blow;if(pos[i*3+1]>6)reset(i)}
+    pg.attributes.position.needsUpdate=true;pts.position.y=fanG.position.y;pmat.opacity=.25+.55*(SP>.7?1:SP<.12?.8:.3);
+    spin+=dt*(reduce?0:.18);const narrow=C.aspect<.9;
+    const ang=spin+SP*Math.PI*1.4+mx*.5;const rad=(narrow?16:12.5)+ex*3;const hy=4.2+ex*1.5-my*1.2;
+    C.position.set(Math.sin(ang)*rad,hy,Math.cos(ang)*rad);const off=narrow?0:(SP<.12?-1.6:-1.2);C.lookAt(0,ex*.8+(narrow?-1.2:0),0);
+    U.position.x=0;U.position.y=narrow?1.2:0;
+    R.render(S,C)}
+  requestAnimationFrame(frame);
+}catch(err){cv.style.display="none"}}else{cv.style.display="none"}
+}
+</script>
+</body>
+</html>
