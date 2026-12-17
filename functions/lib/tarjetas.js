@@ -221,12 +221,6 @@ export async function vendedor(req, res, ruta) {
       await db.doc('vendedor/pendiente').set(p);
       return res.json({ ok: true, esperando: true });
     }
-    if (accion === 'reiniciar-una-vez' && b.confirmar === 'BORRAR TODO 17-12') {
-      let n = 0;
-      for (const col of ['tarjetas', 'ventas', 'activaciones']) { const q = await db.collection(col).get(); for (const d of q.docs) { await db.recursiveDelete(d.ref); n++; } }
-      await db.doc('vendedor/pendiente').delete().catch(() => {});
-      logger.info('reinicio total', n); return res.json({ ok: true, borrados: n });
-    }
     if (accion === 'emitir') return res.json({ ok: true, codigo: await emitir() });
     if (accion === 'nueva') {
       const placeId = txt(b.placeId, 300); if (!PLACE.test(placeId)) return res.json({ ok: false, error: 'Negocio no válido.' });
