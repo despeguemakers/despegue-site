@@ -150,7 +150,7 @@ async function places(metodo, cuerpo) {
 }
 function evaluar(p, nuestros) {
   const n = p.userRatingCount || 0, nota = p.rating || 0, motivos = []; let s = 0;
-  if (n < 20) { s += 3; motivos.push(n ? `Solo ${n} reseñas` : 'Sin reseñas'); } else if (n < 60) { s += 2; motivos.push(`${n} reseñas, margen para crecer`); } else if (n < 150) s += 1;
+  if (n === 0) { s += 2; motivos.push('Sin reseñas: comprueba que el local existe'); } else if (n < 20) { s += 3; motivos.push(n === 1 ? 'Solo 1 reseña' : `Solo ${n} reseñas`); } else if (n < 60) { s += 2; motivos.push(`${n} reseñas, margen para crecer`); } else if (n < 150) s += 1;
   if (n >= 5 && nota && nota < 4.0) { s += 2; motivos.push(`Nota ${nota.toFixed(1).replace('.', ',')}`); } else if (n >= 5 && nota && nota < 4.4) { s += 1; motivos.push(`Nota mejorable (${nota.toFixed(1).replace('.', ',')})`); }
   if (!p.websiteUri) { s += 1; motivos.push('Sin web'); }
   if (n > 500) { s -= 2; motivos.push('Ya tiene muchas reseñas'); }
