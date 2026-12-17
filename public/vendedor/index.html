@@ -217,6 +217,7 @@ body:has(.hoja.abierta) .tema-btn{display:none}
     <a class="oro" id="eWa" target="_blank" rel="noopener">Enviar bienvenida por WhatsApp</a>
     <a class="cristal" id="eMail">Enviar bienvenida por email</a>
     <a class="fantasma" id="eRec" target="_blank" rel="noopener">Ver recibo</a>
+    <button class="cristal" id="eOtra" type="button">+ Otra tarjeta para este negocio</button>
   </div>
   <div class="fila" id="hDecide" hidden style="margin-top:16px"><button class="cristal" id="hNoCompro">No compró</button><button class="oro" id="hVendida">✓ Compró</button></div>
   <div class="fila"><button class="fantasma" id="hCerrar">Cancelar</button></div>
@@ -366,11 +367,17 @@ async function reservar(n){
     if(S.esperando !== n) return;
     S.reserva = e.codigo;
     try{ localStorage.setItem("dl-grabando", JSON.stringify({ n:datosDe(n), extra:{ tipo:n.tipo, lat:n.lat, lng:n.lng }, codigo:e.codigo, t:Date.now() })); }catch(x){}
-    const url = "https://despegue.io/t/" + e.codigo, vuelta = "https://despegue.io/vendedor/?grabada=" + e.codigo;
+    const url = "despegue.io/t/" + e.codigo, vuelta = "https://despegue.io/vendedor/?grabada=" + e.codigo;
     const g = $("bGrabar"); g.href = "nfchelper://write?url=" + url + "&callback=" + vuelta;
     g.removeAttribute("aria-disabled"); g.textContent = "Grabar tarjeta";
   }catch(ex){ $("bGrabar").textContent = "Reintenta: " + (ex.message || "sin conexión"); }
 }
+$("bGrabar").addEventListener("click", e => {
+  if(!$("bGrabar").href){ e.preventDefault(); return; }
+  const n = S.esperando; if(!n || !S.reserva) return;
+  const cuerpo = JSON.stringify({ clave:S.clave, ...datosDe(n), codigo:S.reserva });
+  try{ if(!(navigator.sendBeacon && navigator.sendBeacon("/t/v/preparar", new Blob([cuerpo], { type:"text/plain" })))) fetch("/t/v/preparar", { method:"POST", body:cuerpo, keepalive:true, headers:{ "Content-Type":"text/plain;charset=utf-8", "x-clave":S.clave } }); }catch(x){}
+});
 async function alVolver(){
   const q = new URLSearchParams(location.search), c = q.get("grabada"); if(!c) return;
   history.replaceState(null, "", "/vendedor/");
@@ -460,12 +467,15 @@ $("bNueva").addEventListener("click", async () => {
   }catch(ex){ b.disabled = false; b.textContent = "Copiar enlace para esta tarjeta"; $("nTxt").textContent = ex.message; }
 });
 const waNum = v => { let t = String(v || "").replace(/\D/g, ""); if(/^[67]\d{8}$/.test(t)) t = "34" + t; return t; };
-function abrirCliente(codigo, negocio, telefono, cl){
-  pararNfc(); clearInterval(sondeo); S.esperando = null; S.ultima = codigo; S.vendido = { nombre:negocio, telefono };
+function abrirCliente(codigo, negocio, telefono, cl, placeId){
+  pararNfc(); clearInterval(sondeo); S.esperando = null; S.ultima = codigo;
+  S.vendido = (S.vendido && S.vendido.nombre === negocio) ? S.vendido : { nombre:negocio, telefono, id:placeId, placeId };
   $("hoja").classList.add("ok", "abierta"); $("hNueva").hidden = true; $("hManual").hidden = true; $("envios").hidden = true; $("hDecide").hidden = true;
   document.querySelector("#hoja .onda").hidden = true;
   $("hEtq").textContent = "Venta · tarjeta " + codigo; $("hTit").innerHTML = "Datos de <em>" + esc(negocio) + "</em>";
   $("hTxt").textContent = "Apunta el contacto para formalizar la venta y preparar la auditoría de su ficha.";
+  if(!S.ultCliente){ try{ S.ultCliente = JSON.parse(localStorage.getItem("dl-ultcliente") || "null"); }catch(x){} }
+  if(!cl && S.ultCliente && S.ultCliente.negocio === negocio) cl = S.ultCliente.datos;
   cl = cl || {};
   $("cNombre").value = cl.nombre || ""; $("cWa").value = cl.whatsapp || telefono || ""; $("cEmail").value = cl.email || ""; $("cNotas").value = cl.notas || "";
   if(cl.garantia) $("cGarantia").value = cl.garantia; $("cOk").checked = !!cl.consiente; $("cErr").textContent = "";
@@ -473,6 +483,10 @@ function abrirCliente(codigo, negocio, telefono, cl){
   marcar("cargo", cl.cargo); marcar("tarjetas", cl.tarjetas); marcar("formaPago", cl.formaPago); marcar("quienFicha", cl.quienFicha); marcar("interes", cl.interesGestion);
   $("fCliente").hidden = false; $("hCerrar").textContent = "Más tarde"; $("hoja").scrollTop = 0;
 }
+$("eOtra").addEventListener("click", () => {
+  const v = S.vendido; if(!v) return;
+  preparar({ id:v.id || v.placeId, nombre:v.nombre, direccion:v.direccion || "", maps:v.maps || "", telefono:v.telefono || "", nota:v.nota || 0, resenas:v.resenas || 0, tipo:v.tipo || "" });
+});
 $("hNoCompro").addEventListener("click", async () => {
   $("hNoCompro").disabled = true;
   try{ const r = await api("liberar", { codigo:S.ultima }); if(!r.ok){ $("hNoCompro").disabled = false; return hojaError(r.error); }
@@ -512,6 +526,9 @@ $("fCliente").addEventListener("submit", async e => {
   const btn = e.submitter; if(btn) btn.disabled = true;
   try{
     const r = await api("cliente", d); if(!r.ok){ fallo(r.error || "No se pudo guardar. Inténtalo otra vez."); return; }
+    S.ultCliente = { negocio:S.vendido.nombre, datos:{ nombre:d.nombre, cargo:d.cargo, whatsapp:d.whatsapp, email:d.email, quienFicha:d.quienFicha, interesGestion:d.interes, garantia:d.garantia, consiente:d.consiente, formaPago:d.formaPago } };
+    try{ localStorage.setItem("dl-ultcliente", JSON.stringify(S.ultCliente)); }catch(x){}
+    $("eOtra").hidden = !S.vendido.id && !S.vendido.placeId;
     const txt = bienvenida(d, r.recibo); S.recibo = r.recibo; let tel = d.whatsapp.replace(/\D/g, ""); if(/^[67]\d{8}$/.test(tel)) tel = "34" + tel;
     $("eWa").hidden = !tel; $("eWa").textContent = "Enviar bienvenida por WhatsApp"; $("eWa").href = "https://wa.me/" + tel + "?text=" + encodeURIComponent(txt);
     $("eMail").hidden = !d.email; $("eMail").href = "mailto:" + encodeURIComponent(d.email) + "?subject=" + encodeURIComponent("Tu tarjeta de reseñas de Google · Despegue Labs") + "&body=" + encodeURIComponent(txt);
@@ -551,10 +568,10 @@ $("listaT").addEventListener("click", async e => {
   if(l){ if(!confirm("¿Quitar la tarjeta " + l.dataset.liberar + " de este negocio? Sale de la lista y queda libre para el próximo negocio que prepares.")) return;
     l.disabled = true; try{ const r = await api("liberar", { codigo:l.dataset.liberar }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; l.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; l.disabled = false; } return; }
   const dd = e.target.closest("button[data-datos]");
-  if(dd){ const t = S.tarjetas.find(x => x.codigo === dd.dataset.datos); if(t) abrirCliente(t.codigo, t.negocio, t.telefono, t.cliente); return; }
+  if(dd){ const t = S.tarjetas.find(x => x.codigo === dd.dataset.datos); if(t) abrirCliente(t.codigo, t.negocio, t.telefono, t.cliente, t.placeId); return; }
   const b = e.target.closest("button[data-vender]"); if(!b) return; b.disabled = true;
   try{ const r = await api("vender", { codigo:b.dataset.vender });
-    if(r.ok){ const t = S.tarjetas.find(x => x.codigo === b.dataset.vender); cargarTarjetas(); if(t) abrirCliente(t.codigo, t.negocio, t.telefono, t.cliente); }
+    if(r.ok){ const t = S.tarjetas.find(x => x.codigo === b.dataset.vender); cargarTarjetas(); if(t) abrirCliente(t.codigo, t.negocio, t.telefono, t.cliente, t.placeId); }
     else { $("estadoT").textContent = r.error; b.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; b.disabled = false; }
 });
 $("bCopiar").addEventListener("click", async () => {
