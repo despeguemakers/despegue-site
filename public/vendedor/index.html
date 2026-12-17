@@ -387,14 +387,23 @@ $("bNueva").addEventListener("click", async () => {
       "1. Abre <b>NFC Tools</b> → Escribir → Añadir un registro → URL.<br>2. Pega el enlace (NFC Tools ya pone https:// delante).<br>3. Escribir → acerca la tarjeta.<br>4. Acércala otra vez: debe abrirse la ventana de reseñas de Google.";
   }catch(ex){ b.disabled = false; b.textContent = "Copiar enlace para esta tarjeta"; $("nTxt").textContent = ex.message; }
 });
+function abrirCliente(codigo, negocio, telefono, cl){
+  pararNfc(); clearInterval(sondeo); S.esperando = null; S.ultima = codigo; S.vendido = { nombre:negocio, telefono };
+  $("hoja").classList.add("ok", "abierta"); $("hNueva").hidden = true; $("hManual").hidden = true; $("envios").hidden = true; $("hVendida").hidden = true;
+  document.querySelector("#hoja .onda").hidden = true;
+  $("hEtq").textContent = "Venta · tarjeta " + codigo; $("hTit").innerHTML = "Datos de <em>" + esc(negocio) + "</em>";
+  $("hTxt").textContent = "Apunta el contacto para formalizar la venta y preparar la auditoría de su ficha.";
+  cl = cl || {};
+  $("cNombre").value = cl.nombre || ""; $("cWa").value = cl.whatsapp || telefono || ""; $("cEmail").value = cl.email || ""; $("cNotas").value = cl.notas || "";
+  if(cl.garantia) $("cGarantia").value = cl.garantia; $("cOk").checked = !!cl.consiente; $("cErr").textContent = "";
+  const marcar = (campo, txt) => document.querySelectorAll(`#fCliente .op[data-campo="${campo}"] button`).forEach((b, i) => b.setAttribute("aria-pressed", txt ? b.textContent === txt || b.dataset.v == txt : (campo === "cargo" || campo === "tarjetas") && i === 0));
+  marcar("cargo", cl.cargo); marcar("tarjetas", cl.tarjetas); marcar("quienFicha", cl.quienFicha); marcar("interes", cl.interesGestion);
+  $("fCliente").hidden = false; $("hCerrar").textContent = "Más tarde"; $("hoja").scrollTop = 0;
+}
 $("hVendida").addEventListener("click", async () => {
   $("hVendida").disabled = true;
   try{ const r = await api("vender", { codigo:S.ultima }); if(!r.ok) return hojaError(r.error);
-    $("hEtq").textContent = "Venta registrada · tarjeta " + S.ultima; $("hTit").innerHTML = "Datos de <em>" + esc(S.vendido.nombre) + "</em>";
-    $("hTxt").textContent = "La tarjeta ya es suya. Apunta el contacto para la auditoría y la gestión de la ficha.";
-    document.querySelector("#hoja .onda").hidden = true; $("hVendida").hidden = true; $("hCerrar").textContent = "Más tarde";
-    $("cWa").value = S.vendido.telefono || ""; $("cNombre").value = ""; $("cEmail").value = ""; $("cNotas").value = ""; $("cOk").checked = false; $("cErr").textContent = "";
-    $("fCliente").hidden = false; $("hoja").scrollTop = 0; if(navigator.vibrate) navigator.vibrate(60);
+    abrirCliente(S.ultima, S.vendido.nombre, S.vendido.telefono, null); if(navigator.vibrate) navigator.vibrate(60);
   }catch(ex){ hojaError(ex.message); $("hVendida").disabled = false; }
 });
 document.querySelectorAll("#fCliente .op").forEach(g => g.addEventListener("click", e => {
@@ -425,12 +434,13 @@ $("fCliente").addEventListener("submit", async e => {
     $("eMail").hidden = !d.email; $("eMail").href = "mailto:" + encodeURIComponent(d.email) + "?subject=" + encodeURIComponent("Tu tarjeta de reseñas de Google · Despegue Labs") + "&body=" + encodeURIComponent(txt);
     $("fCliente").hidden = true; $("envios").hidden = false; $("hEtq").textContent = "Cliente guardado";
     $("hTxt").textContent = "Envíale la bienvenida ahora, delante de él, para que guarde tu número."; $("hCerrar").textContent = "Cerrar";
+    if(!$("vTarjetas").hidden) cargarTarjetas();
   }catch(ex){ $("cErr").textContent = ex.message; } finally{ if(btn) btn.disabled = false; }
 });
 $("hCerrar").addEventListener("click", async () => {
   pararNfc(); clearInterval(sondeo); $("hoja").classList.remove("abierta");
   if(S.esperando){ S.esperando = null; try{ await api("cancelar"); }catch(e){} }
-  if(S.pos) cerca();
+  if(!$("vTarjetas").hidden) cargarTarjetas();
 });
 
 /* tarjetas */
@@ -438,11 +448,12 @@ async function cargarTarjetas(){
   $("estadoT").textContent = "Cargando…";
   try{
     const r = await api("tarjetas"); if(!r.ok) return $("estadoT").textContent = r.error;
-    const act = r.tarjetas.filter(t => t.estado === "activa" || t.estado === "pendiente");
+    const act = r.tarjetas.filter(t => t.estado === "activa" || t.estado === "pendiente"); S.tarjetas = act;
     $("rAct").textContent = act.filter(t => t.vendida).length; $("rSin").textContent = act.filter(t => !t.vendida).length;
     $("rLib").textContent = r.libres || 0;
     $("listaT").innerHTML = act.map(t => `<div class="tj"><div><b>${esc(t.negocio || "Sin nombre")}</b><small>${esc(t.direccion)}</small><code>${esc(t.codigo)}</code> <small style="display:inline">· ${t.estado === "pendiente" ? "la activó el cliente" : t.vendida ? "vendida" : "sin vender"}</small>
-      ${t.por === "vendedor" ? `<br>${!t.vendida ? `<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">La compró</button> ` : ""}<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-liberar="${esc(t.codigo)}">No compró</button>` : ""}</div>
+      ${t.cliente ? `<small>👤 ${esc(t.cliente.nombre || "Sin nombre")}${t.cliente.whatsapp ? " · " + esc(t.cliente.whatsapp) : ""}${t.cliente.email ? " · " + esc(t.cliente.email) : ""}</small>` : t.vendida ? `<small style="color:var(--peligro)">Faltan los datos del cliente</small>` : ""}
+      ${t.por === "vendedor" ? `<br>${!t.vendida ? `<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">La compró</button> ` : `<button class="oro" style="margin-top:6px;padding:7px 12px;font-size:13px" data-datos="${esc(t.codigo)}">Datos del cliente</button> `}<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-liberar="${esc(t.codigo)}">No compró</button>` : ""}</div>
       <div class="n"><b>${t.escaneos}</b>toques</div></div>`).join("") || `<p class="vacio">Aún no hay tarjetas enlazadas.</p>`;
     $("estadoT").textContent = "";
   }catch(ex){ $("estadoT").textContent = ex.message; }
@@ -452,8 +463,12 @@ $("listaT").addEventListener("click", async e => {
   const l = e.target.closest("button[data-liberar]");
   if(l){ if(!confirm("¿Quitar la tarjeta " + l.dataset.liberar + " de este negocio? Sale de la lista y queda libre para el próximo negocio que prepares.")) return;
     l.disabled = true; try{ const r = await api("liberar", { codigo:l.dataset.liberar }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; l.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; l.disabled = false; } return; }
+  const dd = e.target.closest("button[data-datos]");
+  if(dd){ const t = S.tarjetas.find(x => x.codigo === dd.dataset.datos); if(t) abrirCliente(t.codigo, t.negocio, t.telefono, t.cliente); return; }
   const b = e.target.closest("button[data-vender]"); if(!b) return; b.disabled = true;
-  try{ const r = await api("vender", { codigo:b.dataset.vender }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; b.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; b.disabled = false; }
+  try{ const r = await api("vender", { codigo:b.dataset.vender });
+    if(r.ok){ const t = S.tarjetas.find(x => x.codigo === b.dataset.vender); cargarTarjetas(); if(t) abrirCliente(t.codigo, t.negocio, t.telefono, t.cliente); }
+    else { $("estadoT").textContent = r.error; b.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; b.disabled = false; }
 });
 $("bCopiar").addEventListener("click", async () => {
   const b = $("bCopiar"); b.disabled = true;
