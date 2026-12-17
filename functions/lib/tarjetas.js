@@ -124,7 +124,7 @@ async function api(req, res) {
 const SAL = 'c483188ca32c5c2c';
 const CLAVE = Buffer.from('ee6bbf1661efa75e4545edddd4704afff45ad5f7c45909ca1adc572aa3a96711', 'hex');
 const claveOk = k => { const h = createHash('sha256').update(SAL + ':' + String(k || '').trim().toLowerCase()).digest(); return timingSafeEqual(h, CLAVE); };
-const LIMITE_DIA = 400;
+const LIMITE_MES = 1000; // cupo gratis mensual de Google para Nearby/Text Search Enterprise: no generar coste
 const TIPOS = {
   restauracion: ['restaurant', 'cafe', 'bar', 'bakery', 'meal_takeaway', 'ice_cream_shop'],
   belleza: ['hair_care', 'beauty_salon', 'nail_salon', 'barber_shop', 'spa'],
@@ -137,11 +137,11 @@ TIPOS.todos = Object.values(TIPOS).flat();
 const CAMPOS = ['id', 'displayName', 'formattedAddress', 'shortFormattedAddress', 'location', 'rating', 'userRatingCount', 'primaryTypeDisplayName', 'googleMapsUri', 'websiteUri', 'nationalPhoneNumber', 'internationalPhoneNumber', 'businessStatus'].map(c => 'places.' + c).join(',');
 
 async function cupo() {
-  const dia = new Date().toISOString().slice(0, 10), ref = db.doc(`vendedor/uso-${dia}`);
-  return db.runTransaction(async t => { const n = ((await t.get(ref)).data()?.n || 0); if (n >= LIMITE_DIA) return false; t.set(ref, { n: n + 1 }, { merge: true }); return true; });
+  const mes = new Date().toISOString().slice(0, 7), ref = db.doc(`vendedor/uso-${mes}`);
+  return db.runTransaction(async t => { const n = ((await t.get(ref)).data()?.n || 0); if (n >= LIMITE_MES) return false; t.set(ref, { n: n + 1 }, { merge: true }); return true; });
 }
 async function places(metodo, cuerpo) {
-  if (!(await cupo())) throw new Error('Límite diario de búsquedas alcanzado. Mañana se reinicia.');
+  if (!(await cupo())) throw new Error('Llegaste a las 1.000 búsquedas gratis de este mes. El día 1 se reinicia.');
   const cl = await clienteGoogle();
   const r = await cl.request({ url: `https://places.googleapis.com/v1/places:${metodo}`, method: 'POST', data: cuerpo, validateStatus: () => true,
     headers: { 'X-Goog-FieldMask': CAMPOS, 'X-Goog-User-Project': 'despegue-labs', 'Content-Type': 'application/json' } });
