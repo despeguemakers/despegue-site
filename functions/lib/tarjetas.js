@@ -319,7 +319,7 @@ async function analizar(b) {
   const lat = num(b.lat, -90, 90), lng = num(b.lng, -180, 180);
   const categoria = txt(b.tipo, 60) || 'negocios';
   const ref = db.doc(`analisis/${placeId}`), prev = (await ref.get()).data();
-  if (prev && prev.creado > Date.now() - 3 * 864e5 && !b.refrescar) return { ok: true, ...prev.datos, cache: true };
+  if (prev && prev.v === 2 && prev.creado > Date.now() - 3 * 864e5 && !b.refrescar) return { ok: true, ...prev.datos, cache: true };
   const c = { textQuery: categoria, pageSize: 20, languageCode: 'es', regionCode: 'ES' };
   if (lat !== null && lng !== null) c.locationBias = { circle: { center: { latitude: lat, longitude: lng }, radius: 1500 } };
   const lista = (await places('searchText', c)).filter(p => !p.businessStatus || p.businessStatus === 'OPERATIONAL');
@@ -335,18 +335,18 @@ async function analizar(b) {
   if (top3.length) {
     const g = top3.length === 1 ? 'El primero de su zona' : `Los ${top3.length} primeros de su zona`;
     const gm = top3.length === 1 ? 'del primero' : `de los ${top3.length} primeros`;
-    if (m3.resenas > yo.resenas) argumentos.push(top3.length === 1 ? `${g} tiene ${m3.resenas} reseñas; él tiene ${yo.resenas}.` : `${g} tienen de media ${m3.resenas} reseñas; él tiene ${yo.resenas}.`);
-    if (m3.nota && yo.nota && m3.nota > yo.nota) argumentos.push(`Nota ${top3.length === 1 ? '' : 'media '}${gm}: ${f1(m3.nota)} ★; la suya: ${f1(yo.nota)} ★.`);
-    if (!yo.web && m3.web) argumentos.push(top3.length === 1 ? 'El primero tiene web enlazada en su ficha; él no.' : `${m3.web === top3.length ? 'Todos' : m3.web} ${m3.web === top3.length ? 'los' : 'de los'} ${top3.length} primeros ${m3.web === 1 ? 'tiene' : 'tienen'} web enlazada en su ficha; él no.`);
+    if (m3.resenas > yo.resenas) argumentos.push(top3.length === 1 ? `${g} tiene ${m3.resenas} reseñas; este negocio, ${yo.resenas}.` : `${g} tienen de media ${m3.resenas} reseñas; este negocio, ${yo.resenas}.`);
+    if (m3.nota && yo.nota && m3.nota > yo.nota) argumentos.push(`Nota ${top3.length === 1 ? '' : 'media '}${gm}: ${f1(m3.nota)} ★; este negocio: ${f1(yo.nota)} ★.`);
+    if (!yo.web && m3.web) argumentos.push(top3.length === 1 ? 'El primero tiene web enlazada en su ficha; este negocio no.' : `${m3.web === top3.length ? 'Todos' : m3.web} ${m3.web === top3.length ? 'los' : 'de los'} ${top3.length} primeros ${m3.web === 1 ? 'tiene' : 'tienen'} web enlazada en su ficha; este negocio no.`);
   }
-  if (lider && lider.resenas > yo.resenas) argumentos.push(`${lider.nombre} tiene ${lider.resenas} reseñas: ${lider.resenas - yo.resenas} más que él.`);
-  if (pos > 2) argumentos.push(`Cuando alguien cerca busca «${categoria}» en Google Maps, aparece en el puesto ${pos + 1}. Los 3 primeros se llevan la mayor parte de la atención.`);
+  if (lider && lider.resenas > yo.resenas) argumentos.push(`${lider.nombre} tiene ${lider.resenas} reseñas: ${lider.resenas - yo.resenas} más que este negocio.`);
+  if (pos > 2) argumentos.push(`Cuando alguien cerca busca «${categoria}» en Google Maps, este negocio aparece en el puesto ${pos + 1} de ${todos.length}.`);
   if (pos < 0) argumentos.push(`No aparece entre los 20 primeros resultados de «${categoria}» en su zona.`);
   if (!argumentos.length) argumentos.push('Está bien posicionado: la tarjeta le ayuda a mantener la ventaja con reseñas recientes.');
   const objetivo = Math.max(0, m3.resenas - yo.resenas);
   const datos = { categoria, posicion: pos >= 0 ? pos + 1 : null, total: todos.length, yo, top3, lider, mediaTop3: m3, mediaZona: mz, argumentos,
     proyeccion: objetivo ? { objetivo, dias1: objetivo, dias3: Math.ceil(objetivo / 3) } : null, fecha: new Date().toISOString() };
-  await ref.set({ creado: Date.now(), datos });
+  await ref.set({ v: 2, creado: Date.now(), datos });
   return { ok: true, ...datos };
 }
 
