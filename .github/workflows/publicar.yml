@@ -55,6 +55,8 @@ jobs:
         with:
           workload_identity_provider: projects/353573775302/locations/global/workloadIdentityPools/github/providers/despegue-site
           service_account: github-publicar@despegue-labs.iam.gserviceaccount.com
+      - name: API de Google Maps (Places) para el modo vendedor
+        run: gcloud services enable places.googleapis.com --project despegue-labs -q && echo "Places activada" || echo "::warning::No se pudo activar Places API con esta cuenta"
       - name: Publicar
         run: |
           npm i -g firebase-tools@14 >/dev/null
