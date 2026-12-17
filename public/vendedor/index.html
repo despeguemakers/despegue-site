@@ -80,7 +80,7 @@ select{border:1px solid var(--borde);background:var(--fondo);border-radius:999px
 .onda{width:92px;height:92px;margin:14px auto 12px;border-radius:50%;display:grid;place-items:center;background:rgba(201,164,92,.14);position:relative}
 .onda::before,.onda::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--oro);animation:onda 2s infinite}
 .onda::after{animation-delay:1s}
-@keyframes onda{from{transform:scale(.8);opacity:1}to{transform:scale(1.7);opacity:0}}
+@keyframes onda{from{transform:scale(.8);opacity:1}to{transform:scale(1.3);opacity:0}}
 .onda svg{width:40px;height:40px;stroke:var(--oro2);fill:none;stroke-width:1.8;stroke-linecap:round}
 .hoja.ok .onda{background:rgba(61,220,151,.16)}.hoja.ok .onda::before,.hoja.ok .onda::after{display:none}
 .hoja p{color:var(--suave);text-align:center}
@@ -104,6 +104,7 @@ summary{cursor:pointer}
 .entrar input{width:100%;margin:18px 0 10px;border:1px solid var(--borde);background:var(--panel);border-radius:999px;padding:15px 18px;text-align:center;letter-spacing:.08em;outline:none}
 .entrar .oro{width:100%}
 [hidden]{display:none!important}
+body:has(.hoja.abierta) .tema-btn{display:none}
 .hoja{max-height:92dvh;overflow-y:auto}
 .form{display:grid;gap:10px;margin-top:12px;text-align:left}
 .form label{font-size:12px;color:var(--suave);display:grid;gap:5px}
@@ -175,7 +176,12 @@ summary{cursor:pointer}
   <div class="etq" style="text-align:center" id="hEtq">Tarjeta preparada</div>
   <h2 style="text-align:center" id="hTit"></h2>
   <div class="onda"><svg viewBox="0 0 24 24"><path d="M6 8.5a7 7 0 0 1 0 7M9.5 6a11 11 0 0 1 0 12M13 3.5a15 15 0 0 1 0 17"/></svg></div>
-  <p id="hTxt">Acerca el móvil a una tarjeta <b>en blanco o sin vender</b>. Quedará enlazada a este negocio.</p>
+  <p id="hTxt">Si la tarjeta <b>ya está grabada</b>, acércala al móvil y quedará enlazada a este negocio.</p>
+  <div class="bloque" id="hNueva" style="margin-top:14px;text-align:center">
+    <span class="etq">¿Tarjeta en blanco?</span>
+    <button class="oro" id="bNueva" style="width:100%;margin-top:10px">Copiar enlace para esta tarjeta</button>
+    <p id="nTxt" style="margin-top:8px;font-size:13px">Te copio su enlace ya enlazado a este negocio. Lo pegas en NFC Tools y grabas.</p>
+  </div>
   <details id="hManual"><summary>¿No lee la tarjeta? Escribe su código</summary>
     <form class="codigo" id="fCodigo"><input id="codigo" maxlength="8" placeholder="AB23CDEF" autocomplete="off"><button class="cristal" type="submit">Enlazar</button></form></details>
   <form class="form" id="fCliente" hidden novalidate>
@@ -298,8 +304,10 @@ $("lista").addEventListener("click", e => { const b = e.target.closest("button[d
 let sondeo = null;
 async function preparar(n){
   S.esperando = n; S.prep = n; $("hoja").classList.remove("ok"); $("hEtq").textContent = "Tarjeta preparada";
-  $("hTit").innerHTML = esc(n.nombre); $("hTxt").innerHTML = "Acerca el móvil a una tarjeta <b>en blanco o sin vender</b>. Quedará enlazada a este negocio.";
-  $("hManual").hidden = false; $("hCerrar").textContent = "Cancelar"; $("hVendida").hidden = true; $("fCliente").hidden = true; $("envios").hidden = true;
+  $("hTit").innerHTML = esc(n.nombre); $("hTxt").innerHTML = "Si la tarjeta <b>ya está grabada</b>, acércala al móvil y quedará enlazada a este negocio.";
+  $("hManual").hidden = false; $("hNueva").hidden = false; $("bNueva").disabled = false; $("bNueva").textContent = "Copiar enlace para esta tarjeta";
+  $("nTxt").textContent = "Te copio su enlace ya enlazado a este negocio. Lo pegas en NFC Tools y grabas.";
+  $("hCerrar").textContent = "Cancelar"; $("hVendida").hidden = true; $("fCliente").hidden = true; $("envios").hidden = true; S.prepT = Date.now();
   document.querySelector("#hoja .onda").hidden = false; $("hoja").classList.add("abierta");
   try{
     const r = await api("preparar", { placeId:n.id, nombre:n.nombre, direccion:n.direccion, maps:n.maps, telefono:n.telefono, nota:n.nota, resenas:n.resenas });
@@ -343,7 +351,7 @@ async function nfc(n){
 }
 function hojaError(t){ $("hTxt").textContent = t || "No se pudo preparar."; }
 function hojaOk(codigo, negocio){
-  pararNfc(); clearInterval(sondeo); S.esperando = null; $("hoja").classList.add("ok"); $("hEtq").textContent = "Tarjeta " + codigo;
+  pararNfc(); clearInterval(sondeo); $("hNueva").hidden = true; S.esperando = null; $("hoja").classList.add("ok"); $("hEtq").textContent = "Tarjeta " + codigo;
   $("hTit").innerHTML = "Lista para <em>" + esc(negocio) + "</em>";
   $("hTxt").textContent = "Vuelve a acercarla: debe abrirse la ventana de reseñas de Google. Si no la compran, no hagas nada: se reutiliza en el siguiente negocio."; $("hManual").hidden = true; $("hCerrar").textContent = "No la compró";
   S.ultima = codigo; S.vendido = (S.prep && S.prep.nombre === negocio) ? S.prep : { nombre:negocio }; $("hVendida").hidden = false; $("hVendida").disabled = false; $("hVendida").textContent = "✓ La compró";
@@ -351,7 +359,7 @@ function hojaOk(codigo, negocio){
 }
 async function comprobar(){
   try{ const r = await api("estado"); if(r.ok && !r.pendiente && r.ultima && S.esperando && r.ultima.negocio === S.esperando.nombre) hojaOk(r.ultima.codigo, r.ultima.negocio);
-       else if(r.ok && !r.pendiente && !r.ultima && S.esperando){ clearInterval(sondeo); hojaError("Pasaron 10 minutos. Pulsa «Preparar tarjeta» otra vez."); } }catch(e){}
+       else if(r.ok && !r.pendiente && S.esperando && Date.now() - (S.prepT || 0) > 590000){ clearInterval(sondeo); hojaError("Pasaron 10 minutos. Pulsa «Preparar tarjeta» otra vez."); } }catch(e){}
 }
 document.addEventListener("visibilitychange", () => { if(!document.hidden && S.esperando) comprobar(); });
 $("fCodigo").addEventListener("submit", async e => {
@@ -361,6 +369,23 @@ $("fCodigo").addEventListener("submit", async e => {
   let r = await api("preparar", datos);
   if(!r.ok && r.ocupada && confirm(r.error + " ¿Cambiarla a " + n.nombre + "?")) r = await api("preparar", { ...datos, forzar:true });
   if(r.ok){ await api("cancelar"); hojaOk(r.codigo, r.negocio); } else hojaError(r.error);
+});
+$("bNueva").addEventListener("click", async () => {
+  const n = S.esperando; if(!n) return; const b = $("bNueva"); b.disabled = true; b.textContent = "Creando enlace…";
+  const pedir = api("nueva", datosDe(n)).then(r => { if(!r.ok) throw new Error(r.error || "No se pudo crear."); S.nuevaR = r; return r.url; });
+  let copiado = false;
+  try{
+    if(navigator.clipboard && window.ClipboardItem){ await navigator.clipboard.write([new ClipboardItem({ "text/plain": pedir.then(u => new Blob([u], { type:"text/plain" })) })]); copiado = true; }
+    else if(navigator.clipboard){ await navigator.clipboard.writeText(await pedir); copiado = true; }
+  }catch(e){}
+  try{
+    const url = await pedir, r = S.nuevaR;
+    try{ await api("cancelar"); }catch(e){}
+    hojaOk(r.codigo, r.negocio);
+    $("hTit").innerHTML = "Enlace " + (copiado ? "copiado" : "listo") + " para <em>" + esc(r.negocio) + "</em>";
+    $("hTxt").innerHTML = (copiado ? "" : "Mantén pulsado y copia:<br>") + "<b style=\"user-select:all;-webkit-user-select:all;word-break:break-all\">" + esc(url) + "</b><br><br>" +
+      "1. Abre <b>NFC Tools</b> → Escribir → Añadir un registro → URL.<br>2. Pega (si ya pone https:// delante, borra ese trozo).<br>3. Escribir → acerca la tarjeta.<br>4. Acércala otra vez: debe abrirse la ventana de reseñas de Google.";
+  }catch(ex){ b.disabled = false; b.textContent = "Copiar enlace para esta tarjeta"; $("nTxt").textContent = ex.message; }
 });
 $("hVendida").addEventListener("click", async () => {
   $("hVendida").disabled = true;
