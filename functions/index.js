@@ -13,6 +13,7 @@ import { db, FieldValue, clienteGoogle, secreto } from './lib/comun.js';
 import * as N from './lib/negocio.js';
 import * as VID from './lib/video.js';
 import * as IMP from './lib/importar.js';
+import { servirTarjeta } from './lib/tarjetas.js';
 import { readFileSync, existsSync } from 'node:fs';
 import sharp from 'sharp';
 
@@ -132,6 +133,7 @@ main{max-width:1120px;margin:auto;padding:8px 20px 64px;display:grid;gap:20px;gr
 export const landing = onRequest({ memory: '512MiB', concurrency: 40, timeoutSeconds: 30 }, async (req, res) => {
   try {
     const ruta = req.path.replace(/\/+$/, '');
+    if (ruta === '/t' || ruta.startsWith('/t/')) return await servirTarjeta(req, res, ruta);
     let m = ruta.match(/^(\/inmobiliaria)?\/l\/([a-z0-9-]{3,60})\/og\.jpg$/);
     if (m) return await servirOG(res, m[2]);
     m = ruta.match(/^(\/inmobiliaria)?\/l\/([a-z0-9-]{3,60})\/reel(\.jpg)?$/);

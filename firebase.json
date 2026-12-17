@@ -61,6 +61,20 @@
       ],
       "rewrites": [
         {
+          "source": "/t",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
+          "source": "/t/**",
+          "function": {
+            "functionId": "landing",
+            "region": "europe-southwest1"
+          }
+        },
+        {
           "source": "/l/**",
           "function": {
             "functionId": "landing",
