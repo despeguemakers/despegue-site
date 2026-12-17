@@ -434,6 +434,7 @@ function hojaOk(codigo, negocio){
   $("hTit").innerHTML = "Lista para <em>" + esc(negocio) + "</em>";
   $("hTxt").textContent = "Vuelve a acercarla: debe abrirse la ventana de reseñas de Google. Después marca si la compró."; $("hManual").hidden = true; $("hCerrar").textContent = "Cerrar";
   S.ultima = codigo; S.vendido = (S.prep && S.prep.nombre === negocio) ? S.prep : { nombre:negocio }; $("hDecide").hidden = false; $("hVendida").disabled = false; $("hNoCompro").disabled = false;
+  if(extraPara(negocio)) setTimeout(() => autoExtra(codigo, negocio), 0);
   if(navigator.vibrate) navigator.vibrate([40, 60, 40]);
 }
 async function comprobar(){
@@ -467,6 +468,33 @@ $("bNueva").addEventListener("click", async () => {
   }catch(ex){ b.disabled = false; b.textContent = "Copiar enlace para esta tarjeta"; $("nTxt").textContent = ex.message; }
 });
 const waNum = v => { let t = String(v || "").replace(/\D/g, ""); if(/^[67]\d{8}$/.test(t)) t = "34" + t; return t; };
+/* Otra tarjeta para un cliente que ya compró: al enlazarla se marca vendida y copia sus datos, sin formulario. */
+function otraTarjeta(t){
+  S.extra = { placeId:t.placeId, negocio:t.negocio, origen:t.codigo, cliente:t.cliente };
+  try{ localStorage.setItem("dl-extra", JSON.stringify({ ...S.extra, t:Date.now() })); }catch(x){}
+  preparar({ id:t.placeId, nombre:t.negocio, direccion:t.direccion || "", maps:"", telefono:t.telefono || "", nota:t.nota || 0, resenas:t.resenas || 0 });
+  $("hEtq").textContent = "Otra tarjeta para este cliente";
+}
+function extraPara(negocio){
+  let x = S.extra; if(!x){ try{ x = JSON.parse(localStorage.getItem("dl-extra") || "null"); }catch(e){} }
+  return x && x.negocio === negocio && (!x.t || Date.now() - x.t < 3600000) ? x : null;
+}
+async function autoExtra(codigo, negocio){
+  const x = extraPara(negocio); if(!x) return false;
+  $("hDecide").hidden = true; $("hTxt").textContent = "Añadiendo la tarjeta al cliente…";
+  try{
+    const v = await api("vender", { codigo }); if(!v.ok) throw new Error(v.error);
+    const c = x.cliente || {};
+    const r = await api("cliente", { codigo, nombre:c.nombre, cargo:c.cargo, whatsapp:c.whatsapp, email:c.email, tarjetas:1, precio:0, quienFicha:c.quienFicha,
+      interes:c.interesGestion, garantia:c.garantia, consiente:!!c.consiente, formaPago:c.formaPago, notas:"Tarjeta adicional del mismo cliente (primera: " + x.origen + ")" });
+    if(!r.ok) throw new Error(r.error);
+    $("hEtq").textContent = "Tarjeta " + codigo; $("hTit").innerHTML = "✓ Añadida a <em>" + esc(negocio) + "</em>";
+    $("hTxt").textContent = "Queda vendida con los datos del cliente. ¿Lleva otra? Pulsa «+ Otra más».";
+    $("eOtra").hidden = false; $("eOtra").textContent = "+ Otra más para este cliente"; $("envios").hidden = false; $("eWa").hidden = true; $("eMail").hidden = true; $("eRec").hidden = true;
+    S.vendido = { nombre:negocio, id:x.placeId, placeId:x.placeId }; $("hCerrar").textContent = "Terminar";
+    return true;
+  }catch(ex){ hojaError("No se pudo añadir: " + ex.message + ". Márcala en Tarjetas."); $("hDecide").hidden = false; return false; }
+}
 function abrirCliente(codigo, negocio, telefono, cl, placeId){
   pararNfc(); clearInterval(sondeo); S.esperando = null; S.ultima = codigo;
   S.vendido = (S.vendido && S.vendido.nombre === negocio) ? S.vendido : { nombre:negocio, telefono, id:placeId, placeId };
@@ -485,6 +513,8 @@ function abrirCliente(codigo, negocio, telefono, cl, placeId){
 }
 $("eOtra").addEventListener("click", () => {
   const v = S.vendido; if(!v) return;
+  if(!extraPara(v.nombre)){ const c = S.ultCliente && S.ultCliente.negocio === v.nombre ? S.ultCliente.datos : null;
+    if(c){ S.extra = { placeId:v.id || v.placeId, negocio:v.nombre, origen:S.ultima, cliente:{ ...c } }; try{ localStorage.setItem("dl-extra", JSON.stringify({ ...S.extra, t:Date.now() })); }catch(x){} } }
   preparar({ id:v.id || v.placeId, nombre:v.nombre, direccion:v.direccion || "", maps:v.maps || "", telefono:v.telefono || "", nota:v.nota || 0, resenas:v.resenas || 0, tipo:v.tipo || "" });
 });
 $("hNoCompro").addEventListener("click", async () => {
@@ -540,7 +570,7 @@ $("fCliente").addEventListener("submit", async e => {
   }catch(ex){ fallo("Sin conexión: no se guardó. Revisa la cobertura y pulsa otra vez «Guardar cliente»."); } finally{ if(btn) btn.disabled = false; }
 });
 $("hCerrar").addEventListener("click", async () => {
-  pararNfc(); clearInterval(sondeo); $("hoja").classList.remove("abierta");
+  pararNfc(); clearInterval(sondeo); S.extra = null; try{ localStorage.removeItem("dl-extra"); }catch(x){} $("hoja").classList.remove("abierta");
   if(S.esperando){ S.esperando = null; try{ await api("cancelar"); }catch(e){} }
   if(!$("vTarjetas").hidden) cargarTarjetas();
 });
@@ -552,12 +582,13 @@ async function cargarTarjetas(){
     const r = await api("tarjetas"); if(!r.ok) return $("estadoT").textContent = r.error;
     const act = r.tarjetas.filter(t => t.estado === "activa" || t.estado === "pendiente")
       .sort((a, b) => (b.vendida - a.vendida) || (b.resenas - a.resenas)); S.tarjetas = act;
+    const porCliente = {}; act.filter(t => t.vendida && t.placeId).forEach(t => porCliente[t.placeId] = (porCliente[t.placeId] || 0) + 1);
     $("rAct").textContent = act.filter(t => t.vendida).length; $("rSin").textContent = act.filter(t => !t.vendida).length;
     $("rLib").textContent = r.libres || 0;
-    $("listaT").innerHTML = act.map(t => `<div class="tj"><div><b>${esc(t.negocio || "Sin nombre")}</b><small>${esc(t.direccion)}</small>${t.resenas ? `<small>★ ${String(t.nota).replace(".", ",")} · ${t.resenas} reseñas</small>` : ""}<code>${esc(t.codigo)}</code> <small style="display:inline">· ${t.estado === "pendiente" ? "la activó el cliente" : t.vendida ? "vendida" : "sin vender"}</small>
+    $("listaT").innerHTML = act.map(t => `<div class="tj"><div><b>${esc(t.negocio || "Sin nombre")}</b><small>${esc(t.direccion)}</small>${t.resenas ? `<small>★ ${String(t.nota).replace(".", ",")} · ${t.resenas} reseñas</small>` : ""}${t.vendida && porCliente[t.placeId] > 1 ? `<small style="color:var(--oro2)">🗂 ${porCliente[t.placeId]} tarjetas de este cliente</small>` : ""}<code>${esc(t.codigo)}</code> <small style="display:inline">· ${t.estado === "pendiente" ? "la activó el cliente" : t.vendida ? "vendida" : "sin vender"}</small>
       ${t.cliente ? `<small>👤 ${esc(t.cliente.nombre || "Sin nombre")}${t.cliente.whatsapp ? " · " + esc(t.cliente.whatsapp) : ""}${t.cliente.email ? " · " + esc(t.cliente.email) : ""}</small>` : t.vendida ? `<small style="color:var(--peligro)">Faltan los datos del cliente</small>` : ""}
       ${t.cliente && t.cliente.whatsapp ? `<br><a class="oro" style="margin-top:6px;padding:7px 12px;font-size:13px" href="tel:${esc(t.cliente.whatsapp.replace(/\s/g, ""))}">Llamar</a> <a class="fantasma" style="margin-top:6px;padding:6px 11px" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum(t.cliente.whatsapp))}">WhatsApp</a>` : ""}
-      ${t.por === "vendedor" ? `<br>${!t.vendida ? `<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">La compró</button> ` : `<button class="${t.cliente ? "fantasma" : "oro"}" style="margin-top:6px;padding:${t.cliente ? "6px 11px" : "7px 12px;font-size:13px"}" data-datos="${esc(t.codigo)}">${t.cliente ? "Editar datos" : "Datos del cliente"}</button> `}<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-liberar="${esc(t.codigo)}">No compró</button>` : ""}</div>
+      ${t.por === "vendedor" ? `<br>${!t.vendida ? `<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">La compró</button> ` : `<button class="${t.cliente ? "fantasma" : "oro"}" style="margin-top:6px;padding:${t.cliente ? "6px 11px" : "7px 12px;font-size:13px"}" data-datos="${esc(t.codigo)}">${t.cliente ? "Editar datos" : "Datos del cliente"}</button> ${t.cliente && t.placeId ? `<button class="oro" style="margin-top:6px;padding:7px 12px;font-size:13px" data-otra="${esc(t.codigo)}">+ Otra tarjeta</button> ` : ""}`}<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-liberar="${esc(t.codigo)}">No compró</button>` : ""}</div>
       <div class="n"><b>${t.escaneos}</b>toques</div></div>`).join("") || `<p class="vacio">Aún no hay tarjetas enlazadas.</p>`;
     $("estadoT").textContent = "";
   }catch(ex){ $("estadoT").textContent = ex.message; }
@@ -567,6 +598,8 @@ $("listaT").addEventListener("click", async e => {
   const l = e.target.closest("button[data-liberar]");
   if(l){ if(!confirm("¿Quitar la tarjeta " + l.dataset.liberar + " de este negocio? Sale de la lista y queda libre para el próximo negocio que prepares.")) return;
     l.disabled = true; try{ const r = await api("liberar", { codigo:l.dataset.liberar }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; l.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; l.disabled = false; } return; }
+  const ot = e.target.closest("button[data-otra]");
+  if(ot){ const t = S.tarjetas.find(x => x.codigo === ot.dataset.otra); if(t) otraTarjeta(t); return; }
   const dd = e.target.closest("button[data-datos]");
   if(dd){ const t = S.tarjetas.find(x => x.codigo === dd.dataset.datos); if(t) abrirCliente(t.codigo, t.negocio, t.telefono, t.cliente, t.placeId); return; }
   const b = e.target.closest("button[data-vender]"); if(!b) return; b.disabled = true;
