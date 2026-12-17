@@ -190,8 +190,11 @@ body:has(.hoja.abierta) .tema-btn{display:none}
   <p id="hTxt">Si la tarjeta <b>ya está grabada</b>, acércala al móvil y quedará enlazada a este negocio.</p>
   <div class="bloque" id="hNueva" style="margin-top:14px;text-align:center">
     <span class="etq">¿Tarjeta en blanco?</span>
-    <button class="oro" id="bNueva" style="width:100%;margin-top:10px">Copiar enlace para esta tarjeta</button>
-    <p id="nTxt" style="margin-top:8px;font-size:13px">Te copio su enlace ya enlazado a este negocio. Lo pegas en NFC Tools y grabas.</p>
+    <a class="oro" id="bGrabar" style="width:100%;margin-top:10px" aria-disabled="true">Preparando…</a>
+    <p id="nTxt" style="margin-top:8px;font-size:13px">Se abre NFC Helper con el enlace puesto: acerca la tarjeta y vuelves aquí solo.</p>
+    <details style="margin-top:6px"><summary>¿No tienes NFC Helper?</summary>
+      <p style="margin-top:8px"><a href="https://apps.apple.com/app/nfc-helper/id6472720100" target="_blank" rel="noopener" style="color:var(--oro2)">Instálala gratis (una vez)</a> · o <button class="fantasma" id="bNueva" type="button" style="padding:5px 10px">copiar el enlace</button></p>
+    </details>
   </div>
   <details id="hManual"><summary>¿No lee la tarjeta? Escribe su código</summary>
     <form class="codigo" id="fCodigo"><input id="codigo" maxlength="8" placeholder="AB23CDEF" autocomplete="off"><button class="cristal" type="submit">Enlazar</button></form></details>
@@ -215,7 +218,8 @@ body:has(.hoja.abierta) .tema-btn{display:none}
     <a class="cristal" id="eMail">Enviar bienvenida por email</a>
     <a class="fantasma" id="eRec" target="_blank" rel="noopener">Ver recibo</a>
   </div>
-  <div class="fila"><button class="fantasma" id="hCerrar">Cancelar</button><button class="oro" id="hVendida" hidden>✓ La compró</button></div>
+  <div class="fila" id="hDecide" hidden style="margin-top:16px"><button class="cristal" id="hNoCompro">No compró</button><button class="oro" id="hVendida">✓ Compró</button></div>
+  <div class="fila"><button class="fantasma" id="hCerrar">Cancelar</button></div>
 </aside>
 
 <script>
@@ -343,16 +347,46 @@ let sondeo = null;
 async function preparar(n){
   S.esperando = n; S.prep = n; $("hoja").classList.remove("ok"); $("hEtq").textContent = "Tarjeta preparada";
   $("hTit").innerHTML = esc(n.nombre); $("hTxt").innerHTML = "Si la tarjeta <b>ya está grabada</b>, acércala al móvil y quedará enlazada a este negocio.";
-  $("hManual").hidden = false; $("hNueva").hidden = false; $("bNueva").disabled = false; $("bNueva").textContent = "Copiar enlace para esta tarjeta";
-  $("nTxt").textContent = "Te copio su enlace ya enlazado a este negocio. Lo pegas en NFC Tools y grabas.";
-  $("hCerrar").textContent = "Cancelar"; $("hVendida").hidden = true; $("fCliente").hidden = true; $("envios").hidden = true; S.prepT = Date.now();
+  $("hManual").hidden = false; $("hNueva").hidden = NFC; $("bNueva").disabled = false; $("bNueva").textContent = "copiar el enlace"; $("hDecide").hidden = true;
+  $("nTxt").textContent = "Se abre NFC Helper con el enlace puesto: acerca la tarjeta y vuelves aquí solo.";
+  const g = $("bGrabar"); g.removeAttribute("href"); g.setAttribute("aria-disabled", "true"); g.textContent = "Preparando…";
+  $("hCerrar").textContent = "Cancelar"; $("hVendida").hidden = false; $("fCliente").hidden = true; $("envios").hidden = true; S.prepT = Date.now();
   document.querySelector("#hoja .onda").hidden = false; $("hoja").classList.add("abierta");
   try{
     const r = await api("preparar", { placeId:n.id, nombre:n.nombre, direccion:n.direccion, maps:n.maps, telefono:n.telefono, nota:n.nota, resenas:n.resenas });
     if(!r.ok) return hojaError(r.error);
     clearInterval(sondeo); sondeo = setInterval(comprobar, 2500);
-    if(NFC) nfc(n);
+    if(NFC) nfc(n); else reservar(n);
   }catch(ex){ hojaError(ex.message); }
+}
+/* iPhone: se reserva un código y el botón abre NFC Helper (gratis) con el enlace ya puesto; al terminar vuelve a ?grabada=CÓDIGO. */
+async function reservar(n){
+  try{
+    const e = await api("emitir"); if(!e.ok) throw new Error(e.error);
+    if(S.esperando !== n) return;
+    S.reserva = e.codigo;
+    try{ localStorage.setItem("dl-grabando", JSON.stringify({ n:datosDe(n), extra:{ tipo:n.tipo, lat:n.lat, lng:n.lng }, codigo:e.codigo, t:Date.now() })); }catch(x){}
+    const url = "https://despegue.io/t/" + e.codigo, vuelta = "https://despegue.io/vendedor/?grabada=" + e.codigo;
+    const g = $("bGrabar"); g.href = "nfchelper://write?url=" + url + "&callback=" + vuelta;
+    g.removeAttribute("aria-disabled"); g.textContent = "Grabar tarjeta";
+  }catch(ex){ $("bGrabar").textContent = "Reintenta: " + (ex.message || "sin conexión"); }
+}
+async function alVolver(){
+  const q = new URLSearchParams(location.search), c = q.get("grabada"); if(!c) return;
+  history.replaceState(null, "", "/vendedor/");
+  let g = null; try{ g = JSON.parse(localStorage.getItem("dl-grabando") || "null"); }catch(x){}
+  if(!g || g.codigo !== c) return;
+  S.prep = { ...g.n, id:g.n.placeId, nombre:g.n.nombre }; S.esperando = S.prep;
+  $("hoja").classList.add("abierta"); $("hTit").innerHTML = esc(g.n.nombre); $("hTxt").textContent = "Enlazando la tarjeta…";
+  $("hNueva").hidden = true; $("hManual").hidden = true; $("fCliente").hidden = true; $("envios").hidden = true;
+  try{
+    const r = await api("preparar", { ...g.n, codigo:c });
+    if(!r.ok) return hojaError(r.error);
+    try{ await api("cancelar"); localStorage.removeItem("dl-grabando"); }catch(x){}
+    hojaOk(r.codigo, r.negocio);
+    $("hTit").innerHTML = "Tarjeta grabada para <em>" + esc(r.negocio) + "</em>";
+    $("hTxt").textContent = "Acércala para probar: debe abrirse la ventana de reseñas de Google. Luego dime si la compró.";
+  }catch(ex){ hojaError("No se pudo enlazar: " + ex.message + ". Acerca la tarjeta: se enlaza sola."); }
 }
 /* Android (Chrome): la app lee la tarjeta, la graba con su dirección de despegue.io si hace falta y la enlaza. Sin NFC Tools. */
 const NFC = "NDEFReader" in window;
@@ -391,8 +425,8 @@ function hojaError(t){ $("hTxt").textContent = t || "No se pudo preparar."; }
 function hojaOk(codigo, negocio){
   pararNfc(); clearInterval(sondeo); $("hNueva").hidden = true; S.esperando = null; $("hoja").classList.add("ok"); $("hEtq").textContent = "Tarjeta " + codigo;
   $("hTit").innerHTML = "Lista para <em>" + esc(negocio) + "</em>";
-  $("hTxt").textContent = "Vuelve a acercarla: debe abrirse la ventana de reseñas de Google. Si la compra, márcalo en la pestaña Tarjetas."; $("hManual").hidden = true; $("hCerrar").textContent = "Cerrar";
-  S.ultima = codigo; S.vendido = (S.prep && S.prep.nombre === negocio) ? S.prep : { nombre:negocio }; $("hVendida").hidden = true;
+  $("hTxt").textContent = "Vuelve a acercarla: debe abrirse la ventana de reseñas de Google. Después marca si la compró."; $("hManual").hidden = true; $("hCerrar").textContent = "Cerrar";
+  S.ultima = codigo; S.vendido = (S.prep && S.prep.nombre === negocio) ? S.prep : { nombre:negocio }; $("hDecide").hidden = false; $("hVendida").disabled = false; $("hNoCompro").disabled = false;
   if(navigator.vibrate) navigator.vibrate([40, 60, 40]);
 }
 async function comprobar(){
@@ -428,7 +462,7 @@ $("bNueva").addEventListener("click", async () => {
 const waNum = v => { let t = String(v || "").replace(/\D/g, ""); if(/^[67]\d{8}$/.test(t)) t = "34" + t; return t; };
 function abrirCliente(codigo, negocio, telefono, cl){
   pararNfc(); clearInterval(sondeo); S.esperando = null; S.ultima = codigo; S.vendido = { nombre:negocio, telefono };
-  $("hoja").classList.add("ok", "abierta"); $("hNueva").hidden = true; $("hManual").hidden = true; $("envios").hidden = true; $("hVendida").hidden = true;
+  $("hoja").classList.add("ok", "abierta"); $("hNueva").hidden = true; $("hManual").hidden = true; $("envios").hidden = true; $("hDecide").hidden = true;
   document.querySelector("#hoja .onda").hidden = true;
   $("hEtq").textContent = "Venta · tarjeta " + codigo; $("hTit").innerHTML = "Datos de <em>" + esc(negocio) + "</em>";
   $("hTxt").textContent = "Apunta el contacto para formalizar la venta y preparar la auditoría de su ficha.";
@@ -439,6 +473,13 @@ function abrirCliente(codigo, negocio, telefono, cl){
   marcar("cargo", cl.cargo); marcar("tarjetas", cl.tarjetas); marcar("formaPago", cl.formaPago); marcar("quienFicha", cl.quienFicha); marcar("interes", cl.interesGestion);
   $("fCliente").hidden = false; $("hCerrar").textContent = "Más tarde"; $("hoja").scrollTop = 0;
 }
+$("hNoCompro").addEventListener("click", async () => {
+  $("hNoCompro").disabled = true;
+  try{ const r = await api("liberar", { codigo:S.ultima }); if(!r.ok){ $("hNoCompro").disabled = false; return hojaError(r.error); }
+    $("hDecide").hidden = true; $("hEtq").textContent = "Tarjeta libre"; $("hTit").textContent = "Lista para el próximo negocio";
+    $("hTxt").textContent = "La tarjeta queda libre. En el siguiente negocio pulsa «Preparar tarjeta» y acércala: se enlaza sola."; $("hCerrar").textContent = "Cerrar";
+  }catch(ex){ $("hNoCompro").disabled = false; hojaError(ex.message); }
+});
 $("hVendida").addEventListener("click", async () => {
   $("hVendida").disabled = true;
   try{ const r = await api("vender", { codigo:S.ultima }); if(!r.ok) return hojaError(r.error);
@@ -530,7 +571,7 @@ $("bCopiar").addEventListener("click", async () => {
     try{ const u = await pedir; $("gTxt").innerHTML = "Mantén pulsado y copia: <b style=\"user-select:all\">" + esc(u) + "</b>"; }catch(e){ $("gTxt").textContent = ex.message; }
   }finally{ b.disabled = false; }
 });
-function iniciar(){ $("vEntrar").hidden = true; $("app").hidden = false; }
+function iniciar(){ $("vEntrar").hidden = true; $("app").hidden = false; alVolver(); }
 if(S.clave) iniciar(); else $("vEntrar").hidden = false;
 </script>
 <script src="/assets/tema.js" defer></script>
