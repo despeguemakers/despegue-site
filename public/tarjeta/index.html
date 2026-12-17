@@ -440,6 +440,17 @@ async function boot(){
   if(!CONFIG.ENDPOINT) return demo();
   if(!card.uid){ chip("Sin tarjeta", false); return view("sNoCard"); }
   chip("Tarjeta " + shortId(card.uid), true);
+  if(new URLSearchParams(location.search).get("lista") === "1"){
+    try{
+      const r0 = await fetch(CONFIG.ENDPOINT + "?uid=" + encodeURIComponent(card.uid)); const x = await r0.json();
+      if(x.ok && x.status === "activa"){
+        chip("Tarjeta " + shortId(card.uid) + " · activa", true);
+        const ul = document.querySelector("#sDone .next li:last-child"); if(ul) ul.hidden = true;
+        $("doneText").textContent = "Tarjeta lista para " + (x.negocio || "el negocio") + ". Vuelve a acercarla al móvil: se abrirá la ventana de reseñas de Google.";
+        return view("sDone");
+      }
+    }catch(e){}
+  }
   try{
     const r = await fetch(CONFIG.ENDPOINT + "?uid=" + encodeURIComponent(card.uid) + "&c=" + encodeURIComponent(card.ctr));
     const res = await r.json();
