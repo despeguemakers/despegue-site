@@ -63,6 +63,7 @@ export async function servirTarjeta(req, res, ruta) {
   const d = (await ref.get()).data();
   const estado = estadoDe(d), dest = destinoDe(d);
   await registrarEscaneo(ref, req.query.c, estado);
+  if (estado === 'activa' && d?.por === 'vendedor' && d?.vendida !== true) { const r = await consumirPendiente(c); if (r) return ir(`${ACTIVAR}?u=${c}&lista=1`); }
   if ((estado === 'activa' || estado === 'pendiente') && dest) return ir(dest);
   if (estado === 'nueva') { const r = await consumirPendiente(c); if (r) return ir(`${ACTIVAR}?u=${c}&lista=1`); }
   return ir(`${ACTIVAR}?u=${c}`);
@@ -199,12 +200,13 @@ export async function vendedor(req, res, ruta) {
       const codigo = limpiar(b.codigo);
       if (codigo) {
         if (!valido(codigo)) return res.json({ ok: false, error: 'Ese código no es de nuestras tarjetas.' });
-        const r = await asignar(codigo, p, b.forzar === true);
+        const r = await asignar(codigo, p, { forzar: b.forzar === true });
         return res.json(r);
       }
       await db.doc('vendedor/pendiente').set(p);
       return res.json({ ok: true, esperando: true });
     }
+    if (accion === 'vender') { const c = limpiar(b.codigo); if (!valido(c)) return res.json({ ok: false, error: 'Código no válido.' }); return res.json(await vender(c, b.vendida !== false)); }
     if (accion === 'cancelar') { await db.doc('vendedor/pendiente').delete(); return res.json({ ok: true }); }
     if (accion === 'estado') {
       const d = (await db.doc('vendedor/pendiente').get()).data();
@@ -212,7 +214,7 @@ export async function vendedor(req, res, ruta) {
     }
     if (accion === 'tarjetas') {
       const s = await db.collection('tarjetas').limit(300).get();
-      const t = []; s.forEach(d => { const x = d.data(); t.push({ codigo: d.id, estado: estadoDe(x), negocio: x.negocio || '', direccion: x.direccion || x.ciudad || '', escaneos: x.escaneos || 0,
+      const t = []; s.forEach(d => { const x = d.data(); t.push({ codigo: d.id, estado: estadoDe(x), negocio: x.negocio || '', direccion: x.direccion || x.ciudad || '', escaneos: x.escaneos || 0, vendida: esDeCliente(x),
         ultimo: x.ultimoEscaneo?.toDate ? x.ultimoEscaneo.toDate().toISOString() : (x.ultimoEscaneo || ''), asignada: x.asignada?.toDate ? x.asignada.toDate().toISOString() : '' }); });
       t.sort((a, b) => String(b.asignada || b.ultimo).localeCompare(String(a.asignada || a.ultimo)));
       return res.json({ ok: true, tarjetas: t, total: HUELLAS.size - 1 });
@@ -221,16 +223,29 @@ export async function vendedor(req, res, ruta) {
   } catch (e) { logger.error('vendedor', accion, e.message); return res.json({ ok: false, error: e.message || 'Error del servidor.' }); }
 }
 
-async function asignar(codigo, p, forzar) {
+/* Una tarjeta es de un cliente (no se reutiliza sola) si se marcó vendida o si la activó el propio cliente. */
+const esDeCliente = x => !!x && (x.vendida === true || (x.por !== 'vendedor' && x.estado && x.estado !== 'nueva'));
+async function asignar(codigo, p, { forzar = false, soloSinVender = false } = {}) {
   const ref = db.doc(`tarjetas/${codigo}`);
   return db.runTransaction(async t => {
     const x = (await t.get(ref)).data();
-    if (x && x.placeId && x.placeId !== p.placeId && !forzar) return { ok: false, ocupada: true, negocio: x.negocio || '', error: `Esta tarjeta ya es de ${x.negocio || 'otro negocio'}.` };
+    const ocupada = { ok: false, ocupada: true, negocio: x?.negocio || '', error: `Esta tarjeta ya es de ${x?.negocio || 'otro negocio'}.` };
+    if (esDeCliente(x) && x.placeId !== p.placeId && !forzar) return ocupada;
+    if (x && x.placeId && x.placeId !== p.placeId && !forzar && !soloSinVender) return ocupada;
     t.set(ref, { codigo, estado: 'activa', placeId: p.placeId, negocio: p.negocio, direccion: p.direccion, destino: p.maps, telefono: p.telefono,
-      asignada: FieldValue.serverTimestamp(), por: 'vendedor', escaneos: x?.escaneos || 0 }, { merge: true });
-    t.create(db.collection('ventas').doc(), { fecha: FieldValue.serverTimestamp(), codigo, placeId: p.placeId, negocio: p.negocio, direccion: p.direccion, telefono: p.telefono,
-      notaAlVender: p.nota, resenasAlVender: p.resenas, estadoCRM: 'tarjeta vendida', notas: '' });
+      nota: p.nota || 0, resenas: p.resenas || 0, asignada: FieldValue.serverTimestamp(), por: 'vendedor', vendida: false, escaneos: x?.escaneos || 0 }, { merge: true });
     return { ok: true, codigo, negocio: p.negocio };
+  });
+}
+async function vender(codigo, si) {
+  const ref = db.doc(`tarjetas/${codigo}`);
+  return db.runTransaction(async t => {
+    const x = (await t.get(ref)).data();
+    if (!x || !x.placeId) return { ok: false, error: 'Esa tarjeta no tiene negocio.' };
+    t.set(ref, { vendida: si, vendidaEn: si ? FieldValue.serverTimestamp() : null }, { merge: true });
+    if (si && x.vendida !== true) t.create(db.collection('ventas').doc(), { fecha: FieldValue.serverTimestamp(), codigo, placeId: x.placeId, negocio: x.negocio || '', direccion: x.direccion || '',
+      telefono: x.telefono || '', notaAlVender: x.nota || 0, resenasAlVender: x.resenas || 0, estadoCRM: 'tarjeta vendida', notas: '' });
+    return { ok: true };
   });
 }
 
@@ -239,6 +254,6 @@ export async function consumirPendiente(codigo) {
   const ref = db.doc('vendedor/pendiente');
   const p = await db.runTransaction(async t => { const d = (await t.get(ref)).data(); if (!d || !(d.hasta > Date.now())) return null; t.set(ref, { hasta: 0, asignadaA: codigo }, { merge: true }); return d; });
   if (!p) return null;
-  const r = await asignar(codigo, p, false);
+  const r = await asignar(codigo, p, { soloSinVender: true });
   return r.ok ? r : null;
 }
