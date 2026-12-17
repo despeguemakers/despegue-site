@@ -264,11 +264,11 @@ export async function vendedor(req, res, ruta) {
       return res.json({ ok: true, pendiente: d && d.hasta > Date.now() ? { negocio: d.negocio, hasta: d.hasta } : null, ultima: d?.asignadaA ? { codigo: d.asignadaA, negocio: d.negocio } : null });
     }
     if (accion === 'tarjetas') {
-      const s = await db.collection('tarjetas').limit(300).get();
+      const s = await db.collection('tarjetas').limit(1000).get();
       const t = []; s.forEach(d => { const x = d.data(); t.push({ codigo: d.id, estado: estadoDe(x), negocio: x.negocio || '', direccion: x.direccion || x.ciudad || '', escaneos: x.escaneos || 0, vendida: esDeCliente(x), por: x.por || '', telefono: x.telefono || '', cliente: x.cliente || null, nota: x.nota || 0, resenas: x.resenas || 0,
         ultimo: x.ultimoEscaneo?.toDate ? x.ultimoEscaneo.toDate().toISOString() : (x.ultimoEscaneo || ''), asignada: x.asignada?.toDate ? x.asignada.toDate().toISOString() : '' }); });
       t.sort((a, b) => String(b.asignada || b.ultimo).localeCompare(String(a.asignada || a.ultimo)));
-      return res.json({ ok: true, tarjetas: t.filter(x => x.estado !== 'nueva'), libres: t.filter(x => x.estado === 'nueva').length, total: HUELLAS.size - 1 });
+      return res.json({ ok: true, tarjetas: t.filter(x => x.estado !== 'nueva'), libres: s.docs.filter(d => d.data().liberada && estadoDe(d.data()) === 'nueva').length, total: HUELLAS.size - 1 });
     }
     return res.status(404).json({ ok: false, error: 'Acción desconocida.' });
   } catch (e) { logger.error('vendedor', accion, e.message); return res.json({ ok: false, error: e.message || 'Error del servidor.' }); }
