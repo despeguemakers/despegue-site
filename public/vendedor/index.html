@@ -104,6 +104,17 @@ summary{cursor:pointer}
 .entrar input{width:100%;margin:18px 0 10px;border:1px solid var(--borde);background:var(--panel);border-radius:999px;padding:15px 18px;text-align:center;letter-spacing:.08em;outline:none}
 .entrar .oro{width:100%}
 [hidden]{display:none!important}
+.ana{margin-top:12px;border-top:1px dashed var(--borde);padding-top:12px;display:grid;gap:10px}
+.ana .big{display:flex;gap:10px}
+.ana .kpi{flex:1;border:1px solid var(--borde);border-radius:16px;padding:10px 12px}
+.ana .kpi b{display:block;font:400 30px/1 "Instrument Serif",serif;color:var(--oro2)}
+.ana .kpi span{font-size:11.5px;color:var(--suave)}
+.ana ol{margin:0;padding-left:18px;font-size:13.5px}
+.ana ol li{margin:3px 0}
+.ana ol li.yo{color:var(--oro2);font-weight:600}
+.ana ul{margin:0;padding-left:18px;font-size:13.5px;display:grid;gap:4px}
+.ana .nota{font-size:11.5px;color:var(--suave)}
+.ana .proy{border-radius:14px;padding:10px 12px;background:rgba(201,164,92,.12);font-size:13.5px}
 body:has(.hoja.abierta) .tema-btn{display:none}
 .hoja{max-height:92dvh;overflow-y:auto}
 .form{display:grid;gap:10px;margin-top:12px;text-align:left}
@@ -190,6 +201,7 @@ body:has(.hoja.abierta) .tema-btn{display:none}
     <label>WhatsApp<input id="cWa" type="tel" inputmode="tel" placeholder="+34 600 000 000"></label>
     <label>Email<input id="cEmail" type="email" inputmode="email" autocomplete="off" placeholder="nombre@negocio.com"></label>
     <div><span class="etq">Compró</span><div class="op" data-campo="tarjetas"><button type="button" aria-pressed="true" data-v="1" data-p="40">1 tarjeta · 40 €</button><button type="button" aria-pressed="false" data-v="2" data-p="60">2 tarjetas · 60 €</button></div></div>
+    <div><span class="etq">Forma de pago</span><div class="op" data-campo="formaPago"><button type="button" aria-pressed="true">Efectivo</button><button type="button" aria-pressed="false">Bizum</button><button type="button" aria-pressed="false">Tarjeta</button><button type="button" aria-pressed="false">Transferencia</button></div></div>
     <div><span class="etq">¿Quién lleva su ficha de Google?</span><div class="op" data-campo="quienFicha"><button type="button" aria-pressed="false">Nadie</button><button type="button" aria-pressed="false">Él/ella</button><button type="button" aria-pressed="false">Una agencia</button></div></div>
     <div><span class="etq">¿Le interesa que le llevemos la ficha?</span><div class="op" data-campo="interes"><button type="button" aria-pressed="false">Sí</button><button type="button" aria-pressed="false">Tal vez</button><button type="button" aria-pressed="false">No</button></div></div>
     <label>Garantía<input id="cGarantia" value="Si la tarjeta deja de funcionar en 12 meses, te la cambiamos gratis."></label>
@@ -201,6 +213,7 @@ body:has(.hoja.abierta) .tema-btn{display:none}
   <div class="envios" id="envios" hidden>
     <a class="oro" id="eWa" target="_blank" rel="noopener">Enviar bienvenida por WhatsApp</a>
     <a class="cristal" id="eMail">Enviar bienvenida por email</a>
+    <a class="fantasma" id="eRec" target="_blank" rel="noopener">Ver recibo</a>
   </div>
   <div class="fila"><button class="fantasma" id="hCerrar">Cancelar</button><button class="oro" id="hVendida" hidden>✓ La compró</button></div>
 </aside>
@@ -293,12 +306,37 @@ function pintar(lista, porCercania){
       ${n.motivos.length ? `<div class="motivos">${n.motivos.map(m => `<span>${esc(m)}</span>`).join("")}</div>` : ""}
       <div class="acciones">
         ${n.prioridad === "cliente" ? `<span class="fantasma">Tarjeta ${esc(n.tarjeta)}</span>` : `<button class="oro" data-i="${i}">Preparar tarjeta</button>`}
+        ${n.prioridad !== "cliente" ? `<button class="fantasma" data-ana="${i}">Análisis</button>` : ""}
         <a class="fantasma" href="${esc(ruta(n))}" target="_blank" rel="noopener">Cómo llegar</a>
         ${n.telefono ? `<a class="fantasma" href="tel:${esc(n.telefono.replace(/\s/g, ""))}">Llamar</a>` : ""}
       </div>
+      <div class="ana" id="ana${i}" hidden></div>
     </article>`).join("") : `<p class="vacio">No encontré negocios con ficha aquí. Amplía el radio o cambia de categoría.</p>`;
 }
-$("lista").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if(b) preparar(S.negocios[Number(b.dataset.i)]); });
+$("lista").addEventListener("click", e => {
+  const b = e.target.closest("button[data-i]"); if(b) return preparar(S.negocios[Number(b.dataset.i)]);
+  const a = e.target.closest("button[data-ana]"); if(a) analisis(Number(a.dataset.ana), a);
+});
+const f1 = n => Number(n || 0).toFixed(1).replace(".", ",");
+async function analisis(i, btn){
+  const n = S.negocios[i], box = $("ana" + i);
+  if(!box.hidden){ box.hidden = true; btn.textContent = "Análisis"; return; }
+  box.hidden = false; btn.textContent = "Ocultar"; box.innerHTML = `<p class="nota">Consultando Google…</p>`;
+  try{
+    const r = await api("analizar", { placeId:n.id, tipo:n.tipo, nombre:n.nombre, lat:n.lat, lng:n.lng, nota:n.nota, resenas:n.resenas, web:!!n.web });
+    if(!r.ok){ box.innerHTML = `<p class="nota" style="color:var(--peligro)">${esc(r.error || "No se pudo analizar.")}</p>`; return; }
+    const yoId = n.id, lista = r.top3.map(x => `<li>${esc(x.nombre)} · ★ ${f1(x.nota)} · ${x.resenas} reseñas</li>`).join("");
+    box.innerHTML = `
+      <div class="big">
+        <div class="kpi"><b>${r.posicion ? r.posicion + "º" : "+20"}</b><span>en Google Maps para «${esc(r.categoria)}» en su zona</span></div>
+        <div class="kpi"><b>${r.yo.resenas}</b><span>reseñas suyas · ${r.top3.length > 1 ? "media de los " + r.top3.length + " primeros" : "el primero"}: ${r.mediaTop3.resenas}</span></div>
+      </div>
+      <div><span class="etq">${r.top3.length === 1 ? "El primero" : "Los " + r.top3.length + " primeros"} de su zona en Google</span><ol>${lista || "<li>Sin competidores en la búsqueda</li>"}</ol></div>
+      <div><span class="etq">Por qué le ganan</span><ul>${r.argumentos.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>
+      ${r.proyeccion ? `<div class="proy"><b>Ejemplo de cálculo</b>: le faltan <b>${r.proyeccion.objetivo}</b> reseñas para igualar ${r.top3.length > 1 ? "la media de los " + r.top3.length + " primeros" : "al primero"}. Con 1 reseña al día serían ${r.proyeccion.dias1} días; con 3 al día, ${r.proyeccion.dias3}. Es aritmética, no una promesa.</div>` : ""}
+      <p class="nota">Datos de Google Maps consultados el ${new Date(r.fecha).toLocaleDateString("es-ES", { day:"numeric", month:"short" })}. El puesto puede variar según desde dónde se busque.</p>`;
+  }catch(ex){ box.innerHTML = `<p class="nota" style="color:var(--peligro)">${esc(ex.message)}</p>`; }
+}
 
 /* tarjeta preparada */
 let sondeo = null;
@@ -353,8 +391,8 @@ function hojaError(t){ $("hTxt").textContent = t || "No se pudo preparar."; }
 function hojaOk(codigo, negocio){
   pararNfc(); clearInterval(sondeo); $("hNueva").hidden = true; S.esperando = null; $("hoja").classList.add("ok"); $("hEtq").textContent = "Tarjeta " + codigo;
   $("hTit").innerHTML = "Lista para <em>" + esc(negocio) + "</em>";
-  $("hTxt").textContent = "Vuelve a acercarla: debe abrirse la ventana de reseñas de Google. Si no la compran, no hagas nada: se reutiliza en el siguiente negocio."; $("hManual").hidden = true; $("hCerrar").textContent = "No la compró";
-  S.ultima = codigo; S.vendido = (S.prep && S.prep.nombre === negocio) ? S.prep : { nombre:negocio }; $("hVendida").hidden = false; $("hVendida").disabled = false; $("hVendida").textContent = "✓ La compró";
+  $("hTxt").textContent = "Vuelve a acercarla: debe abrirse la ventana de reseñas de Google. Si la compra, márcalo en la pestaña Tarjetas."; $("hManual").hidden = true; $("hCerrar").textContent = "Cerrar";
+  S.ultima = codigo; S.vendido = (S.prep && S.prep.nombre === negocio) ? S.prep : { nombre:negocio }; $("hVendida").hidden = true;
   if(navigator.vibrate) navigator.vibrate([40, 60, 40]);
 }
 async function comprobar(){
@@ -396,8 +434,8 @@ function abrirCliente(codigo, negocio, telefono, cl){
   cl = cl || {};
   $("cNombre").value = cl.nombre || ""; $("cWa").value = cl.whatsapp || telefono || ""; $("cEmail").value = cl.email || ""; $("cNotas").value = cl.notas || "";
   if(cl.garantia) $("cGarantia").value = cl.garantia; $("cOk").checked = !!cl.consiente; $("cErr").textContent = "";
-  const marcar = (campo, txt) => document.querySelectorAll(`#fCliente .op[data-campo="${campo}"] button`).forEach((b, i) => b.setAttribute("aria-pressed", txt ? b.textContent === txt || b.dataset.v == txt : (campo === "cargo" || campo === "tarjetas") && i === 0));
-  marcar("cargo", cl.cargo); marcar("tarjetas", cl.tarjetas); marcar("quienFicha", cl.quienFicha); marcar("interes", cl.interesGestion);
+  const marcar = (campo, txt) => document.querySelectorAll(`#fCliente .op[data-campo="${campo}"] button`).forEach((b, i) => b.setAttribute("aria-pressed", txt ? b.textContent === txt || b.dataset.v == txt : (campo === "cargo" || campo === "tarjetas" || campo === "formaPago") && i === 0));
+  marcar("cargo", cl.cargo); marcar("tarjetas", cl.tarjetas); marcar("formaPago", cl.formaPago); marcar("quienFicha", cl.quienFicha); marcar("interes", cl.interesGestion);
   $("fCliente").hidden = false; $("hCerrar").textContent = "Más tarde"; $("hoja").scrollTop = 0;
 }
 $("hVendida").addEventListener("click", async () => {
@@ -410,11 +448,12 @@ document.querySelectorAll("#fCliente .op").forEach(g => g.addEventListener("clic
   const b = e.target.closest("button"); if(!b) return; g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
 }));
 const elegido = c => { const b = document.querySelector(`#fCliente .op[data-campo="${c}"] button[aria-pressed="true"]`); return b ? b : null; };
-function bienvenida(d){
+function bienvenida(d, rec){
   const hola = d.nombre ? "Hola " + d.nombre : "Hola";
   return hola + ", soy Manuel, de Despegue Labs. Gracias por confiar en nosotros con la tarjeta de reseñas de " + S.vendido.nombre + ".\n\n" +
     "• Cómo usarla: el cliente acerca el móvil a la tarjeta y se abre directamente la ventana para dejar su reseña en Google. Pídesela a todos tus clientes por igual, sin ofrecer nada a cambio.\n" +
     "• Garantía: " + d.garantia + "\n" +
+    (rec ? "• Tu recibo nº " + rec.numero + ": " + rec.url + "\n" : "") +
     "• De regalo: te preparo una auditoría gratuita de tu ficha de Google con lo que se puede mejorar. ¿Te la envío por aquí esta semana?\n\n" +
     "Guarda este número para lo que necesites.";
 }
@@ -423,15 +462,16 @@ $("fCliente").addEventListener("submit", async e => {
   const t = elegido("tarjetas");
   const d = { codigo:S.ultima, nombre:$("cNombre").value.trim(), cargo:elegido("cargo")?.textContent || "", whatsapp:$("cWa").value.trim(), email:$("cEmail").value.trim(),
     tarjetas:Number(t?.dataset.v || 1), precio:Number(t?.dataset.p || 0), quienFicha:elegido("quienFicha")?.textContent || "", interes:elegido("interes")?.textContent || "",
-    garantia:$("cGarantia").value.trim(), notas:$("cNotas").value.trim(), consiente:$("cOk").checked };
+    garantia:$("cGarantia").value.trim(), notas:$("cNotas").value.trim(), consiente:$("cOk").checked, formaPago:elegido("formaPago")?.textContent || "" };
   if(!d.whatsapp && !d.email) return $("cErr").textContent = "Pon al menos un WhatsApp o un email.";
   if(!d.consiente) return $("cErr").textContent = "Pregúntale si acepta que le escribamos y marca la casilla.";
   const btn = e.submitter; if(btn) btn.disabled = true;
   try{
     const r = await api("cliente", d); if(!r.ok){ $("cErr").textContent = r.error; return; }
-    const txt = bienvenida(d); let tel = d.whatsapp.replace(/\D/g, ""); if(/^[67]\d{8}$/.test(tel)) tel = "34" + tel;
-    $("eWa").hidden = !tel; $("eWa").href = "https://wa.me/" + tel + "?text=" + encodeURIComponent(txt);
+    const txt = bienvenida(d, r.recibo); S.recibo = r.recibo; let tel = d.whatsapp.replace(/\D/g, ""); if(/^[67]\d{8}$/.test(tel)) tel = "34" + tel;
+    $("eWa").hidden = !tel; $("eWa").textContent = "Enviar bienvenida y recibo por WhatsApp"; $("eWa").href = "https://wa.me/" + tel + "?text=" + encodeURIComponent(txt);
     $("eMail").hidden = !d.email; $("eMail").href = "mailto:" + encodeURIComponent(d.email) + "?subject=" + encodeURIComponent("Tu tarjeta de reseñas de Google · Despegue Labs") + "&body=" + encodeURIComponent(txt);
+    $("eRec").hidden = !r.recibo; if(r.recibo){ $("eRec").href = r.recibo.url; $("eRec").textContent = "Ver recibo " + r.recibo.numero; }
     $("fCliente").hidden = true; $("envios").hidden = false; $("hEtq").textContent = "Cliente guardado";
     $("hTxt").textContent = "Envíale la bienvenida ahora, delante de él, para que guarde tu número."; $("hCerrar").textContent = "Cerrar";
     if(!$("vTarjetas").hidden) cargarTarjetas();
