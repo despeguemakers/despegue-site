@@ -9,7 +9,7 @@
      tarjetas/{código}/escaneos/{auto}
      activaciones/{auto}      datos del formulario + puntuación del lead
    Para pasar una tarjeta a "activa" (directo a la ventana de reseña): poner el campo placeId en tarjetas/{código}. */
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { db, FieldValue, logger, clienteGoogle } from './comun.js';
 
@@ -18,6 +18,21 @@ const ACTIVAR = '/tarjeta/';
 const huella = c => createHash('sha256').update('despegue-nfc:' + c).digest('hex');
 export const limpiar = u => String(u || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
 export const valido = c => /^[A-Z2-9]{8}$/.test(c) && HUELLAS.has(huella(c));
+/* Válida si es de las 100 impresas o si la emitió el servidor al grabarla desde la app (modo NFC automático). */
+async function esValida(c) {
+  if (valido(c)) return true;
+  if (!/^[A-Z2-9]{8}$/.test(c)) return false;
+  return (await db.doc(`tarjetas/${c}`).get()).data()?.emitida === true;
+}
+const ALFA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+async function emitir() {
+  for (let i = 0; i < 5; i++) {
+    const b = randomBytes(8); const c = [...b].map(x => ALFA[x % 32]).join('');
+    if (valido(c)) continue;
+    try { await db.doc(`tarjetas/${c}`).create({ codigo: c, estado: 'nueva', emitida: true, creada: FieldValue.serverTimestamp(), escaneos: 0 }); return c; } catch { /* existe: otro intento */ }
+  }
+  throw new Error('No se pudo crear el código. Inténtalo de nuevo.');
+}
 const MAPS = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|g\.page|(www\.)?google\.[a-z.]{2,6}\/maps|maps\.google\.[a-z.]{2,6})(\/|\?|$)/i;
 const PLACE = /^[A-Za-z0-9_-]{10,300}$/;
 
@@ -58,7 +73,7 @@ export async function servirTarjeta(req, res, ruta) {
   const c = limpiar(m?.[1] || req.query.u || req.query.uid);
   const ir = u => res.redirect(302, u);
   if (!c) return ir(ACTIVAR);
-  if (!valido(c)) return ir(`${ACTIVAR}?u=${c}`);
+  if (!(await esValida(c))) return ir(`${ACTIVAR}?u=${c}`);
   const ref = db.doc(`tarjetas/${c}`);
   const d = (await ref.get()).data();
   const estado = estadoDe(d), dest = destinoDe(d);
@@ -72,7 +87,7 @@ export async function servirTarjeta(req, res, ruta) {
 async function api(req, res) {
   if (req.method === 'GET') {
     const c = limpiar(req.query.uid || req.query.u);
-    if (!valido(c)) return res.json({ ok: false, status: 'desconocida' });
+    if (!(await esValida(c))) return res.json({ ok: false, status: 'desconocida' });
     const d = (await db.doc(`tarjetas/${c}`).get()).data();
     const estado = estadoDe(d), dest = destinoDe(d);
     return res.json({ ok: true, status: estado, dest: (estado === 'activa' || estado === 'pendiente') ? dest : '', negocio: estado === 'activa' ? (d?.negocio || '') : '' });
@@ -82,7 +97,7 @@ async function api(req, res) {
   try { d = typeof req.body === 'string' ? JSON.parse(req.body) : (Buffer.isBuffer(req.body) ? JSON.parse(req.body.toString('utf8')) : req.body); }
   catch { return res.json({ ok: false, error: 'Datos no válidos. Vuelve a intentarlo.' }); }
   const c = limpiar(d?.uid);
-  if (!valido(c)) return res.json({ ok: false, error: 'No reconocemos esta tarjeta. Vuelve a acercar el móvil a la tarjeta.' });
+  if (!(await esValida(c))) return res.json({ ok: false, error: 'No reconocemos esta tarjeta. Vuelve a acercar el móvil a la tarjeta.' });
   if (d.privacy !== true) return res.json({ ok: false, error: 'Falta aceptar la política de privacidad.' });
   const f = {
     business: txt(d.business, 120), city: txt(d.city, 80), maps: txt(d.maps, 600), name: txt(d.name, 80),
@@ -199,16 +214,17 @@ export async function vendedor(req, res, ruta) {
         nota: num(b.nota, 0, 5) || 0, resenas: num(b.resenas, 0, 1e7) || 0, hasta: Date.now() + 10 * 60 * 1000, creada: Date.now() };
       const codigo = limpiar(b.codigo);
       if (codigo) {
-        if (!valido(codigo)) return res.json({ ok: false, error: 'Ese código no es de nuestras tarjetas.' });
-        const r = await asignar(codigo, p, { forzar: b.forzar === true });
+        if (!(await esValida(codigo))) return res.json({ ok: false, error: 'Ese código no es de nuestras tarjetas.' });
+        const r = await asignar(codigo, p, { forzar: b.forzar === true, soloSinVender: true });
         return res.json(r);
       }
       await db.doc('vendedor/pendiente').set(p);
       return res.json({ ok: true, esperando: true });
     }
-    if (accion === 'vender') { const c = limpiar(b.codigo); if (!valido(c)) return res.json({ ok: false, error: 'Código no válido.' }); return res.json(await vender(c, b.vendida !== false)); }
+    if (accion === 'emitir') return res.json({ ok: true, codigo: await emitir() });
+    if (accion === 'vender') { const c = limpiar(b.codigo); if (!(await esValida(c))) return res.json({ ok: false, error: 'Código no válido.' }); return res.json(await vender(c, b.vendida !== false)); }
     if (accion === 'cliente') {
-      const c = limpiar(b.codigo); if (!valido(c)) return res.json({ ok: false, error: 'Código no válido.' });
+      const c = limpiar(b.codigo); if (!(await esValida(c))) return res.json({ ok: false, error: 'Código no válido.' });
       const cl = { nombre: txt(b.nombre, 80), cargo: txt(b.cargo, 30), whatsapp: txt(b.whatsapp, 30), email: txt(b.email, 120), tarjetas: num(b.tarjetas, 1, 20) || 1,
         precio: num(b.precio, 0, 10000) || 0, quienFicha: txt(b.quienFicha, 30), interesGestion: txt(b.interes, 10), garantia: txt(b.garantia, 200), notas: txt(b.notas, 600),
         consiente: b.consiente === true, fecha: new Date().toISOString() };
@@ -232,7 +248,7 @@ export async function vendedor(req, res, ruta) {
       const t = []; s.forEach(d => { const x = d.data(); t.push({ codigo: d.id, estado: estadoDe(x), negocio: x.negocio || '', direccion: x.direccion || x.ciudad || '', escaneos: x.escaneos || 0, vendida: esDeCliente(x), por: x.por || '',
         ultimo: x.ultimoEscaneo?.toDate ? x.ultimoEscaneo.toDate().toISOString() : (x.ultimoEscaneo || ''), asignada: x.asignada?.toDate ? x.asignada.toDate().toISOString() : '' }); });
       t.sort((a, b) => String(b.asignada || b.ultimo).localeCompare(String(a.asignada || a.ultimo)));
-      return res.json({ ok: true, tarjetas: t, total: HUELLAS.size - 1 });
+      return res.json({ ok: true, tarjetas: t.filter(x => x.estado !== 'nueva' || x.escaneos), total: HUELLAS.size - 1 });
     }
     return res.status(404).json({ ok: false, error: 'Acción desconocida.' });
   } catch (e) { logger.error('vendedor', accion, e.message); return res.json({ ok: false, error: e.message || 'Error del servidor.' }); }
