@@ -69,6 +69,7 @@ export async function servirTarjeta(req, res, ruta) {
   res.set('Cache-Control', 'no-store');
   if (ruta === '/t/api') return api(req, res);
   if (ruta.startsWith('/t/v/')) return vendedor(req, res, ruta);
+  if (ruta.startsWith('/t/recibo/')) return recibo(req, res, ruta);
   const m = ruta.match(/^\/t\/([A-Za-z0-9]{4,20})$/);
   const c = limpiar(m?.[1] || req.query.u || req.query.uid);
   const ir = u => res.redirect(302, u);
@@ -226,6 +227,7 @@ export async function vendedor(req, res, ruta) {
       await db.doc(`tarjetas/${c}`).set({ estado: 'nueva', placeId: '', negocio: '', direccion: '', destino: '', telefono: '', vendida: false, por: 'vendedor', cliente: FieldValue.delete(), liberada: FieldValue.serverTimestamp() }, { merge: true });
       return res.json({ ok: true });
     }
+    if (accion === 'analizar') return res.json(await analizar(b));
     if (accion === 'emitir') return res.json({ ok: true, codigo: await emitir() });
     if (accion === 'nueva') {
       const placeId = txt(b.placeId, 300); if (!PLACE.test(placeId)) return res.json({ ok: false, error: 'Negocio no válido.' });
@@ -239,7 +241,7 @@ export async function vendedor(req, res, ruta) {
       const c = limpiar(b.codigo); if (!(await esValida(c))) return res.json({ ok: false, error: 'Código no válido.' });
       const cl = { nombre: txt(b.nombre, 80), cargo: txt(b.cargo, 30), whatsapp: txt(b.whatsapp, 30), email: txt(b.email, 120), tarjetas: num(b.tarjetas, 1, 20) || 1,
         precio: num(b.precio, 0, 10000) || 0, quienFicha: txt(b.quienFicha, 30), interesGestion: txt(b.interes, 10), garantia: txt(b.garantia, 200), notas: txt(b.notas, 600),
-        consiente: b.consiente === true, fecha: new Date().toISOString() };
+        consiente: b.consiente === true, formaPago: txt(b.formaPago, 20), fecha: new Date().toISOString() };
       if (cl.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cl.email)) return res.json({ ok: false, error: 'Revisa el email.' });
       if (!cl.whatsapp && !cl.email) return res.json({ ok: false, error: 'Pon al menos un WhatsApp o un email.' });
       await db.doc(`tarjetas/${c}`).set({ cliente: cl }, { merge: true });
@@ -247,8 +249,14 @@ export async function vendedor(req, res, ruta) {
       vs.forEach(d => { const f = d.data().fecha?.toMillis?.() || 0; if (!ultima || f > ultima.f) ultima = { ref: d.ref, f }; });
       const datos = { contacto: cl.nombre, cargo: cl.cargo, whatsapp: cl.whatsapp, email: cl.email, tarjetasVendidas: cl.tarjetas, precio: cl.precio, quienFicha: cl.quienFicha,
         interesGestion: cl.interesGestion, garantia: cl.garantia, notas: cl.notas, consiente: cl.consiente, estadoCRM: cl.interesGestion === 'Sí' ? 'auditoría pendiente' : 'tarjeta vendida' };
-      if (ultima) await ultima.ref.set(datos, { merge: true }); else await db.collection('ventas').add({ fecha: FieldValue.serverTimestamp(), codigo: c, ...datos });
-      return res.json({ ok: true });
+      const tj = (await db.doc(`tarjetas/${c}`).get()).data() || {};
+      const vref = ultima ? ultima.ref : db.collection('ventas').doc();
+      const previo = ultima ? (await vref.get()).data()?.recibo : null;
+      let numero = previo?.numero;
+      if (!numero) numero = await db.runTransaction(async t => { const k = db.doc('vendedor/contador'); const n = ((await t.get(k)).data()?.n || 0) + 1; t.set(k, { n }, { merge: true }); return `R-${new Date().getFullYear()}-${String(n).padStart(4, '0')}`; });
+      const rc = { numero, token: previo?.token || randomBytes(12).toString('hex'), fecha: previo?.fecha || new Date().toISOString(), unidades: cl.tarjetas, importe: cl.precio, formaPago: cl.formaPago, garantia: cl.garantia };
+      await vref.set({ ...(ultima ? {} : { fecha: FieldValue.serverTimestamp(), codigo: c, placeId: tj.placeId || '' }), negocio: tj.negocio || '', direccion: tj.direccion || '', ...datos, formaPago: cl.formaPago, recibo: rc }, { merge: true });
+      return res.json({ ok: true, recibo: { numero, url: `https://despegue.io/t/recibo/${vref.id}.${rc.token}` } });
     }
     if (accion === 'cancelar') { await db.doc('vendedor/pendiente').delete(); return res.json({ ok: true }); }
     if (accion === 'estado') {
@@ -299,4 +307,84 @@ export async function consumirPendiente(codigo) {
   if (!p) return null;
   const r = await asignar(codigo, p, { soloSinVender: true });
   return r.ok ? r : null;
+}
+
+
+/* ───── Análisis de venta: solo datos que devuelve Google en este momento. ─────
+   Posición = lugar del negocio en la búsqueda de Google Maps "<categoría>" desde su propia ubicación (radio 1,5 km).
+   Se guarda 3 días por negocio para no gastar cupo. Las proyecciones son aritmética simple y se marcan como ejemplo. */
+const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+async function analizar(b) {
+  const placeId = txt(b.placeId, 300); if (!PLACE.test(placeId)) return { ok: false, error: 'Negocio no válido.' };
+  const lat = num(b.lat, -90, 90), lng = num(b.lng, -180, 180);
+  const categoria = txt(b.tipo, 60) || 'negocios';
+  const ref = db.doc(`analisis/${placeId}`), prev = (await ref.get()).data();
+  if (prev && prev.creado > Date.now() - 3 * 864e5 && !b.refrescar) return { ok: true, ...prev.datos, cache: true };
+  const c = { textQuery: categoria, pageSize: 20, languageCode: 'es', regionCode: 'ES' };
+  if (lat !== null && lng !== null) c.locationBias = { circle: { center: { latitude: lat, longitude: lng }, radius: 1500 } };
+  const lista = (await places('searchText', c)).filter(p => !p.businessStatus || p.businessStatus === 'OPERATIONAL');
+  const fila = p => ({ id: p.id, nombre: p.displayName?.text || '', nota: p.rating || 0, resenas: p.userRatingCount || 0, web: !!p.websiteUri });
+  const todos = lista.map(fila), pos = todos.findIndex(x => x.id === placeId);
+  const yo = pos >= 0 ? todos[pos] : { id: placeId, nombre: txt(b.nombre, 120), nota: num(b.nota, 0, 5) || 0, resenas: num(b.resenas, 0, 1e7) || 0, web: !!b.web };
+  const rivales = todos.filter(x => x.id !== placeId);
+  const top3 = rivales.slice(0, 3), lider = rivales.slice().sort((a, z) => z.resenas - a.resenas)[0] || null;
+  const m3 = { nota: +media(top3.filter(x => x.nota).map(x => x.nota)).toFixed(1), resenas: Math.round(media(top3.map(x => x.resenas))), web: top3.filter(x => x.web).length };
+  const mz = { nota: +media(rivales.filter(x => x.nota).map(x => x.nota)).toFixed(1), resenas: Math.round(media(rivales.map(x => x.resenas))) };
+  const f1 = n => n.toFixed(1).replace('.', ',');
+  const argumentos = [];
+  if (top3.length) {
+    const g = top3.length === 1 ? 'El primero de su zona' : `Los ${top3.length} primeros de su zona`;
+    const gm = top3.length === 1 ? 'del primero' : `de los ${top3.length} primeros`;
+    if (m3.resenas > yo.resenas) argumentos.push(top3.length === 1 ? `${g} tiene ${m3.resenas} reseñas; él tiene ${yo.resenas}.` : `${g} tienen de media ${m3.resenas} reseñas; él tiene ${yo.resenas}.`);
+    if (m3.nota && yo.nota && m3.nota > yo.nota) argumentos.push(`Nota ${top3.length === 1 ? '' : 'media '}${gm}: ${f1(m3.nota)} ★; la suya: ${f1(yo.nota)} ★.`);
+    if (!yo.web && m3.web) argumentos.push(top3.length === 1 ? 'El primero tiene web enlazada en su ficha; él no.' : `${m3.web === top3.length ? 'Todos' : m3.web} ${m3.web === top3.length ? 'los' : 'de los'} ${top3.length} primeros ${m3.web === 1 ? 'tiene' : 'tienen'} web enlazada en su ficha; él no.`);
+  }
+  if (lider && lider.resenas > yo.resenas) argumentos.push(`${lider.nombre} tiene ${lider.resenas} reseñas: ${lider.resenas - yo.resenas} más que él.`);
+  if (pos > 2) argumentos.push(`Cuando alguien cerca busca «${categoria}» en Google Maps, aparece en el puesto ${pos + 1}. Los 3 primeros se llevan la mayor parte de la atención.`);
+  if (pos < 0) argumentos.push(`No aparece entre los 20 primeros resultados de «${categoria}» en su zona.`);
+  if (!argumentos.length) argumentos.push('Está bien posicionado: la tarjeta le ayuda a mantener la ventaja con reseñas recientes.');
+  const objetivo = Math.max(0, m3.resenas - yo.resenas);
+  const datos = { categoria, posicion: pos >= 0 ? pos + 1 : null, total: todos.length, yo, top3, lider, mediaTop3: m3, mediaZona: mz, argumentos,
+    proyeccion: objetivo ? { objetivo, dias1: objetivo, dias3: Math.ceil(objetivo / 3) } : null, fecha: new Date().toISOString() };
+  await ref.set({ creado: Date.now(), datos });
+  return { ok: true, ...datos };
+}
+
+/* ───── Justificante de compra ───── */
+const eu = n => (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const escH = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export async function recibo(req, res, ruta) {
+  res.set('Cache-Control', 'no-store'); res.set('X-Robots-Tag', 'noindex');
+  const m = ruta.match(/^\/t\/recibo\/([A-Za-z0-9]{10,40})\.([a-f0-9]{24})$/);
+  const d = m ? (await db.doc(`ventas/${m[1]}`).get()).data() : null;
+  if (!d || !d.recibo || d.recibo.token !== m[2]) return res.status(404).send('<!doctype html><meta charset=utf-8><p style="font:16px system-ui;padding:40px">Recibo no encontrado.</p>');
+  const r = d.recibo, fecha = new Date(r.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' });
+  res.send(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Recibo ${escH(r.numero)} · Despegue Labs</title><link rel="icon" href="/assets/home/favicon-48.png">
+<style>@font-face{font-family:"Instrument Serif";src:url(/assets/fonts/instrument-serif.woff2) format("woff2")}@font-face{font-family:Geist;src:url(/assets/fonts/geist.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:Unbounded;src:url(/assets/home/unbounded.woff2) format("woff2");font-weight:200 900}
+*{box-sizing:border-box;margin:0}body{background:#F6F1E7;color:#0E1838;font:15px/1.5 Geist,system-ui,sans-serif;padding:28px 14px}
+.hoja{max-width:620px;margin:auto;background:#FFFDF8;border-radius:22px;padding:34px 30px;box-shadow:0 20px 50px rgba(14,24,56,.10)}
+.cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.marca{display:flex;gap:10px;align-items:center}.marca img{width:40px;height:40px}
+.marca b{font:700 17px Unbounded,sans-serif;display:block}.marca span{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#9A7B3C}
+.num{text-align:right;font-size:12.5px;color:#5A6688}.num b{display:block;font-size:15px;color:#0E1838}
+h1{font:400 34px/1.05 "Instrument Serif",serif;margin:26px 0 4px}h1 em{color:#9A7B3C}.sub{color:#5A6688}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:22px 0}.etq{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8a90a2;margin-bottom:4px}
+table{width:100%;border-collapse:collapse;margin-top:6px}th,td{text-align:left;padding:11px 0;border-bottom:1px solid #ECE5D6}th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8a90a2;font-weight:500}
+td:last-child,th:last-child{text-align:right;white-space:nowrap}.total td{border:0;font-size:19px;font-weight:700;padding-top:16px}
+.gar{margin-top:20px;background:#F6F1E7;border-radius:14px;padding:14px 16px;font-size:13.5px}.pie{margin-top:22px;font-size:11.5px;color:#8a90a2}
+.imp{display:block;margin:20px auto 0;background:#0E1838;color:#fff;border:0;border-radius:999px;padding:12px 22px;font:600 14px Geist,sans-serif;cursor:pointer}
+@media print{body{background:#fff;padding:0}.hoja{box-shadow:none}.imp{display:none}}@media(max-width:520px){.dos{grid-template-columns:1fr}.hoja{padding:26px 20px}}</style></head>
+<body><main class="hoja"><div class="cab"><div class="marca"><img src="/assets/home/logo-96.png" alt=""><div><b>Despegue</b><span>Labs</span></div></div>
+<div class="num">Recibo nº<b>${escH(r.numero)}</b>${escH(fecha)}</div></div>
+<h1>Gracias, <em>${escH(d.negocio)}</em></h1><p class="sub">Justificante de compra de tu tarjeta de reseñas de Google.</p>
+<div class="dos"><div><div class="etq">Cliente</div><b>${escH(d.negocio)}</b><br>${escH(d.direccion || '')}${d.contacto ? '<br>Atendido por ' + escH(d.contacto) : ''}${d.whatsapp ? '<br>' + escH(d.whatsapp) : ''}${d.email ? '<br>' + escH(d.email) : ''}</div>
+<div><div class="etq">Vendedor</div><b>Despegue Labs</b><br>despegue.io</div></div>
+<table><tr><th>Concepto</th><th>Uds.</th><th>Importe</th></tr>
+<tr><td>Tarjeta NFC de reseñas de Google<br><small style="color:#8a90a2">Tarjeta ${escH(d.codigo)}</small></td><td>${escH(r.unidades)}</td><td>${eu(r.importe)}</td></tr>
+<tr class="total"><td>Total pagado</td><td></td><td>${eu(r.importe)}</td></tr></table>
+<p style="margin-top:6px;color:#5A6688">Forma de pago: ${escH(r.formaPago || '—')}</p>
+${r.garantia ? `<div class="gar"><b>Garantía.</b> ${escH(r.garantia)}</div>` : ''}
+<p class="pie">Este recibo justifica el pago recibido; no sustituye a una factura. Si necesitas factura, respóndenos con tus datos fiscales.</p>
+<button class="imp" onclick="print()">Guardar en PDF o imprimir</button></main></body></html>`);
 }
