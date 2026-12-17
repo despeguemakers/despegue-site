@@ -149,7 +149,7 @@ summary{cursor:pointer}
   <main id="vTarjetas" hidden>
     <h1>Tus <em>tarjetas</em></h1>
     <p class="lead">Cada tarjeta, su negocio y cuántas veces la han tocado.</p>
-    <div class="resumen"><div><b id="rAct">–</b><span>activas</span></div><div><b id="rLib">–</b><span>libres</span></div><div><b id="rToq">–</b><span>toques</span></div></div>
+    <div class="resumen"><div><b id="rAct">–</b><span>vendidas</span></div><div><b id="rSin">–</b><span>sin vender</span></div><div><b id="rToq">–</b><span>toques</span></div></div>
     <div class="lista" id="listaT"></div>
     <p class="estado" id="estadoT"></p>
   </main>
@@ -159,10 +159,10 @@ summary{cursor:pointer}
   <div class="etq" style="text-align:center" id="hEtq">Tarjeta preparada</div>
   <h2 style="text-align:center" id="hTit"></h2>
   <div class="onda"><svg viewBox="0 0 24 24"><path d="M6 8.5a7 7 0 0 1 0 7M9.5 6a11 11 0 0 1 0 12M13 3.5a15 15 0 0 1 0 17"/></svg></div>
-  <p id="hTxt">Acerca el móvil a una tarjeta <b>en blanco</b>. Quedará enlazada a este negocio.</p>
+  <p id="hTxt">Acerca el móvil a una tarjeta <b>en blanco o sin vender</b>. Quedará enlazada a este negocio.</p>
   <details id="hManual"><summary>¿No lee la tarjeta? Escribe su código</summary>
     <form class="codigo" id="fCodigo"><input id="codigo" maxlength="8" placeholder="AB23CDEF" autocomplete="off"><button class="cristal" type="submit">Enlazar</button></form></details>
-  <div class="fila"><button class="fantasma" id="hCerrar">Cancelar</button></div>
+  <div class="fila"><button class="fantasma" id="hCerrar">Cancelar</button><button class="oro" id="hVendida" hidden>✓ La compró</button></div>
 </aside>
 
 <script>
@@ -236,6 +236,7 @@ function dist(n){
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 const fm = m => m == null ? "" : m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
+const ruta = n => "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + encodeURIComponent(n.nombre + (n.direccion ? ", " + n.direccion : "")) + "&destination_place_id=" + encodeURIComponent(n.id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 function pintar(lista, porCercania){
   lista.forEach(n => n.d = dist(n));
@@ -252,6 +253,7 @@ function pintar(lista, porCercania){
       ${n.motivos.length ? `<div class="motivos">${n.motivos.map(m => `<span>${esc(m)}</span>`).join("")}</div>` : ""}
       <div class="acciones">
         ${n.prioridad === "cliente" ? `<span class="fantasma">Tarjeta ${esc(n.tarjeta)}</span>` : `<button class="oro" data-i="${i}">Preparar tarjeta</button>`}
+        <a class="fantasma" href="${esc(ruta(n))}" target="_blank" rel="noopener">Cómo llegar</a>
         ${n.maps ? `<a class="fantasma" href="${esc(n.maps)}" target="_blank" rel="noopener">Ver ficha</a>` : ""}
         ${n.telefono ? `<a class="fantasma" href="tel:${esc(n.telefono.replace(/\s/g, ""))}">Llamar</a>` : ""}
       </div>
@@ -263,8 +265,8 @@ $("lista").addEventListener("click", e => { const b = e.target.closest("button[d
 let sondeo = null;
 async function preparar(n){
   S.esperando = n; $("hoja").classList.remove("ok"); $("hEtq").textContent = "Tarjeta preparada";
-  $("hTit").innerHTML = esc(n.nombre); $("hTxt").innerHTML = "Acerca el móvil a una tarjeta <b>en blanco</b>. Quedará enlazada a este negocio.";
-  $("hManual").hidden = false; $("hCerrar").textContent = "Cancelar"; $("hoja").classList.add("abierta");
+  $("hTit").innerHTML = esc(n.nombre); $("hTxt").innerHTML = "Acerca el móvil a una tarjeta <b>en blanco o sin vender</b>. Quedará enlazada a este negocio.";
+  $("hManual").hidden = false; $("hCerrar").textContent = "Cancelar"; $("hVendida").hidden = true; $("hoja").classList.add("abierta");
   try{
     const r = await api("preparar", { placeId:n.id, nombre:n.nombre, direccion:n.direccion, maps:n.maps, telefono:n.telefono, nota:n.nota, resenas:n.resenas });
     if(!r.ok) return hojaError(r.error);
@@ -275,7 +277,8 @@ function hojaError(t){ $("hTxt").textContent = t || "No se pudo preparar."; }
 function hojaOk(codigo, negocio){
   clearInterval(sondeo); S.esperando = null; $("hoja").classList.add("ok"); $("hEtq").textContent = "Tarjeta " + codigo;
   $("hTit").innerHTML = "Lista para <em>" + esc(negocio) + "</em>";
-  $("hTxt").textContent = "Vuelve a acercarla: debe abrirse la ventana de reseñas de Google. Si se abre, entra con ella."; $("hManual").hidden = true; $("hCerrar").textContent = "Hecho";
+  $("hTxt").textContent = "Vuelve a acercarla: debe abrirse la ventana de reseñas de Google. Si no la compran, no hagas nada: se reutiliza en el siguiente negocio."; $("hManual").hidden = true; $("hCerrar").textContent = "No la compró";
+  S.ultima = codigo; $("hVendida").hidden = false; $("hVendida").disabled = false; $("hVendida").textContent = "✓ La compró";
   if(navigator.vibrate) navigator.vibrate([40, 60, 40]);
 }
 async function comprobar(){
@@ -291,6 +294,13 @@ $("fCodigo").addEventListener("submit", async e => {
   if(!r.ok && r.ocupada && confirm(r.error + " ¿Cambiarla a " + n.nombre + "?")) r = await api("preparar", { ...datos, forzar:true });
   if(r.ok){ await api("cancelar"); hojaOk(r.codigo, r.negocio); } else hojaError(r.error);
 });
+$("hVendida").addEventListener("click", async () => {
+  $("hVendida").disabled = true;
+  try{ const r = await api("vender", { codigo:S.ultima }); if(!r.ok) return hojaError(r.error);
+    $("hEtq").textContent = "Venta registrada"; $("hTxt").textContent = "Esta tarjeta ya es del cliente: no se cambiará aunque la toques al preparar otra.";
+    $("hVendida").textContent = "✓ Vendida"; $("hCerrar").textContent = "Cerrar"; if(navigator.vibrate) navigator.vibrate(60);
+  }catch(ex){ hojaError(ex.message); $("hVendida").disabled = false; }
+});
 $("hCerrar").addEventListener("click", async () => {
   clearInterval(sondeo); $("hoja").classList.remove("abierta");
   if(S.esperando){ S.esperando = null; try{ await api("cancelar"); }catch(e){} }
@@ -303,14 +313,19 @@ async function cargarTarjetas(){
   try{
     const r = await api("tarjetas"); if(!r.ok) return $("estadoT").textContent = r.error;
     const act = r.tarjetas.filter(t => t.estado === "activa" || t.estado === "pendiente");
-    $("rAct").textContent = act.length; $("rLib").textContent = Math.max(0, r.total - act.length);
+    $("rAct").textContent = act.filter(t => t.vendida).length; $("rSin").textContent = act.filter(t => !t.vendida).length;
     $("rToq").textContent = r.tarjetas.reduce((s, t) => s + t.escaneos, 0);
-    $("listaT").innerHTML = act.map(t => `<div class="tj"><div><b>${esc(t.negocio || "Sin nombre")}</b><small>${esc(t.direccion)}</small><code>${esc(t.codigo)}</code>${t.estado === "pendiente" ? " <small style='display:inline'>· la activó el cliente</small>" : ""}</div>
+    $("listaT").innerHTML = act.map(t => `<div class="tj"><div><b>${esc(t.negocio || "Sin nombre")}</b><small>${esc(t.direccion)}</small><code>${esc(t.codigo)}</code> <small style="display:inline">· ${t.estado === "pendiente" ? "la activó el cliente" : t.vendida ? "vendida" : "sin vender"}</small>
+      ${!t.vendida ? `<br><button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">Marcar vendida</button>` : ""}</div>
       <div class="n"><b>${t.escaneos}</b>toques</div></div>`).join("") || `<p class="vacio">Aún no hay tarjetas enlazadas.</p>`;
     $("estadoT").textContent = "";
   }catch(ex){ $("estadoT").textContent = ex.message; }
 }
 
+$("listaT").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-vender]"); if(!b) return; b.disabled = true;
+  try{ const r = await api("vender", { codigo:b.dataset.vender }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; b.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; b.disabled = false; }
+});
 function iniciar(){ $("vEntrar").hidden = true; $("app").hidden = false; }
 if(S.clave) iniciar(); else $("vEntrar").hidden = false;
 </script>
