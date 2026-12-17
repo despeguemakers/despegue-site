@@ -221,6 +221,11 @@ export async function vendedor(req, res, ruta) {
       await db.doc('vendedor/pendiente').set(p);
       return res.json({ ok: true, esperando: true });
     }
+    if (accion === 'liberar') {
+      const c = limpiar(b.codigo); if (!(await esValida(c))) return res.json({ ok: false, error: 'Código no válido.' });
+      await db.doc(`tarjetas/${c}`).set({ estado: 'nueva', placeId: '', negocio: '', direccion: '', destino: '', telefono: '', vendida: false, por: 'vendedor', cliente: FieldValue.delete(), liberada: FieldValue.serverTimestamp() }, { merge: true });
+      return res.json({ ok: true });
+    }
     if (accion === 'emitir') return res.json({ ok: true, codigo: await emitir() });
     if (accion === 'nueva') {
       const placeId = txt(b.placeId, 300); if (!PLACE.test(placeId)) return res.json({ ok: false, error: 'Negocio no válido.' });
@@ -255,7 +260,7 @@ export async function vendedor(req, res, ruta) {
       const t = []; s.forEach(d => { const x = d.data(); t.push({ codigo: d.id, estado: estadoDe(x), negocio: x.negocio || '', direccion: x.direccion || x.ciudad || '', escaneos: x.escaneos || 0, vendida: esDeCliente(x), por: x.por || '',
         ultimo: x.ultimoEscaneo?.toDate ? x.ultimoEscaneo.toDate().toISOString() : (x.ultimoEscaneo || ''), asignada: x.asignada?.toDate ? x.asignada.toDate().toISOString() : '' }); });
       t.sort((a, b) => String(b.asignada || b.ultimo).localeCompare(String(a.asignada || a.ultimo)));
-      return res.json({ ok: true, tarjetas: t.filter(x => x.estado !== 'nueva' || x.escaneos), total: HUELLAS.size - 1 });
+      return res.json({ ok: true, tarjetas: t.filter(x => x.estado !== 'nueva'), libres: t.filter(x => x.estado === 'nueva').length, total: HUELLAS.size - 1 });
     }
     return res.status(404).json({ ok: false, error: 'Acción desconocida.' });
   } catch (e) { logger.error('vendedor', accion, e.message); return res.json({ ok: false, error: e.message || 'Error del servidor.' }); }

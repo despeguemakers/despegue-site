@@ -161,7 +161,7 @@ body:has(.hoja.abierta) .tema-btn{display:none}
   <main id="vTarjetas" hidden>
     <h1>Tus <em>tarjetas</em></h1>
     <p class="lead">Cada tarjeta, su negocio y cuántas veces la han tocado.</p>
-    <div class="resumen"><div><b id="rAct">–</b><span>vendidas</span></div><div><b id="rSin">–</b><span>sin vender</span></div><div><b id="rToq">–</b><span>toques</span></div></div>
+    <div class="resumen"><div><b id="rAct">–</b><span>vendidas</span></div><div><b id="rSin">–</b><span>sin vender</span></div><div><b id="rLib">–</b><span>libres</span></div></div>
     <div class="bloque" style="margin-bottom:12px">
       <span class="etq">Grabar una tarjeta en blanco (una sola vez por tarjeta)</span>
       <button class="oro" id="bCopiar" style="width:100%;margin-top:10px">Copiar enlace para grabar</button>
@@ -440,9 +440,9 @@ async function cargarTarjetas(){
     const r = await api("tarjetas"); if(!r.ok) return $("estadoT").textContent = r.error;
     const act = r.tarjetas.filter(t => t.estado === "activa" || t.estado === "pendiente");
     $("rAct").textContent = act.filter(t => t.vendida).length; $("rSin").textContent = act.filter(t => !t.vendida).length;
-    $("rToq").textContent = r.tarjetas.reduce((s, t) => s + t.escaneos, 0);
+    $("rLib").textContent = r.libres || 0;
     $("listaT").innerHTML = act.map(t => `<div class="tj"><div><b>${esc(t.negocio || "Sin nombre")}</b><small>${esc(t.direccion)}</small><code>${esc(t.codigo)}</code> <small style="display:inline">· ${t.estado === "pendiente" ? "la activó el cliente" : t.vendida ? "vendida" : "sin vender"}</small>
-      ${!t.vendida ? `<br><button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">Marcar vendida</button>` : t.por === "vendedor" ? `<br><button class="fantasma" style="margin-top:6px;padding:6px 11px" data-liberar="${esc(t.codigo)}">Liberar tarjeta</button>` : ""}</div>
+      ${t.por === "vendedor" ? `<br>${!t.vendida ? `<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">La compró</button> ` : ""}<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-liberar="${esc(t.codigo)}">No compró</button>` : ""}</div>
       <div class="n"><b>${t.escaneos}</b>toques</div></div>`).join("") || `<p class="vacio">Aún no hay tarjetas enlazadas.</p>`;
     $("estadoT").textContent = "";
   }catch(ex){ $("estadoT").textContent = ex.message; }
@@ -450,8 +450,8 @@ async function cargarTarjetas(){
 
 $("listaT").addEventListener("click", async e => {
   const l = e.target.closest("button[data-liberar]");
-  if(l){ if(!confirm("¿Liberar la tarjeta " + l.dataset.liberar + "? Volverá a «sin vender» y se cambiará al próximo negocio que prepares.")) return;
-    l.disabled = true; try{ const r = await api("vender", { codigo:l.dataset.liberar, vendida:false }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; l.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; l.disabled = false; } return; }
+  if(l){ if(!confirm("¿Quitar la tarjeta " + l.dataset.liberar + " de este negocio? Sale de la lista y queda libre para el próximo negocio que prepares.")) return;
+    l.disabled = true; try{ const r = await api("liberar", { codigo:l.dataset.liberar }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; l.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; l.disabled = false; } return; }
   const b = e.target.closest("button[data-vender]"); if(!b) return; b.disabled = true;
   try{ const r = await api("vender", { codigo:b.dataset.vender }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; b.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; b.disabled = false; }
 });
