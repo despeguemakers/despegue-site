@@ -222,6 +222,13 @@ export async function vendedor(req, res, ruta) {
       return res.json({ ok: true, esperando: true });
     }
     if (accion === 'emitir') return res.json({ ok: true, codigo: await emitir() });
+    if (accion === 'nueva') {
+      const placeId = txt(b.placeId, 300); if (!PLACE.test(placeId)) return res.json({ ok: false, error: 'Negocio no válido.' });
+      const p = { placeId, negocio: txt(b.nombre, 120), direccion: txt(b.direccion, 200), maps: MAPS.test(String(b.maps || '')) ? txt(b.maps, 600) : '', telefono: txt(b.telefono, 40),
+        nota: num(b.nota, 0, 5) || 0, resenas: num(b.resenas, 0, 1e7) || 0 };
+      const codigo = await emitir(); const r = await asignar(codigo, p, {});
+      return res.json(r.ok ? { ...r, url: 'https://despegue.io/t/' + codigo } : r);
+    }
     if (accion === 'vender') { const c = limpiar(b.codigo); if (!(await esValida(c))) return res.json({ ok: false, error: 'Código no válido.' }); return res.json(await vender(c, b.vendida !== false)); }
     if (accion === 'cliente') {
       const c = limpiar(b.codigo); if (!(await esValida(c))) return res.json({ ok: false, error: 'Código no válido.' });
