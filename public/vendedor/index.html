@@ -425,6 +425,7 @@ $("bNueva").addEventListener("click", async () => {
       "1. Abre <b>NFC Tools</b> → Escribir → Añadir un registro → URL.<br>2. Pega el enlace (NFC Tools ya pone https:// delante).<br>3. Escribir → acerca la tarjeta.<br>4. Acércala otra vez: debe abrirse la ventana de reseñas de Google.";
   }catch(ex){ b.disabled = false; b.textContent = "Copiar enlace para esta tarjeta"; $("nTxt").textContent = ex.message; }
 });
+const waNum = v => { let t = String(v || "").replace(/\D/g, ""); if(/^[67]\d{8}$/.test(t)) t = "34" + t; return t; };
 function abrirCliente(codigo, negocio, telefono, cl){
   pararNfc(); clearInterval(sondeo); S.esperando = null; S.ultima = codigo; S.vendido = { nombre:negocio, telefono };
   $("hoja").classList.add("ok", "abierta"); $("hNueva").hidden = true; $("hManual").hidden = true; $("envios").hidden = true; $("hVendida").hidden = true;
@@ -453,7 +454,7 @@ function bienvenida(d, rec){
   return hola + ", soy Manuel, de Despegue Labs. Gracias por confiar en nosotros con la tarjeta de reseñas de " + S.vendido.nombre + ".\n\n" +
     "• Cómo usarla: el cliente acerca el móvil a la tarjeta y se abre directamente la ventana para dejar su reseña en Google. Pídesela a todos tus clientes por igual, sin ofrecer nada a cambio.\n" +
     "• Garantía: " + d.garantia + "\n" +
-    (rec ? "• Tu recibo nº " + rec.numero + ": " + rec.url + "\n" : "") +
+
     "• De regalo: te preparo una auditoría gratuita de tu ficha de Google con lo que se puede mejorar. ¿Te la envío por aquí esta semana?\n\n" +
     "Guarda este número para lo que necesites.";
 }
@@ -463,19 +464,22 @@ $("fCliente").addEventListener("submit", async e => {
   const d = { codigo:S.ultima, nombre:$("cNombre").value.trim(), cargo:elegido("cargo")?.textContent || "", whatsapp:$("cWa").value.trim(), email:$("cEmail").value.trim(),
     tarjetas:Number(t?.dataset.v || 1), precio:Number(t?.dataset.p || 0), quienFicha:elegido("quienFicha")?.textContent || "", interes:elegido("interes")?.textContent || "",
     garantia:$("cGarantia").value.trim(), notas:$("cNotas").value.trim(), consiente:$("cOk").checked, formaPago:elegido("formaPago")?.textContent || "" };
-  if(!d.whatsapp && !d.email) return $("cErr").textContent = "Pon al menos un WhatsApp o un email.";
-  if(!d.consiente) return $("cErr").textContent = "Pregúntale si acepta que le escribamos y marca la casilla.";
+  const fallo = t => { $("cErr").textContent = t; $("cErr").scrollIntoView({ block:"center", behavior:"smooth" }); };
+  if(!d.whatsapp && !d.email) return fallo("Pon al menos un WhatsApp o un email.");
+  if(d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return fallo("Revisa el email.");
+  if(!d.consiente) return fallo("Pregúntale si acepta que le escribamos y marca la casilla.");
   const btn = e.submitter; if(btn) btn.disabled = true;
   try{
-    const r = await api("cliente", d); if(!r.ok){ $("cErr").textContent = r.error; return; }
+    const r = await api("cliente", d); if(!r.ok){ fallo(r.error || "No se pudo guardar. Inténtalo otra vez."); return; }
     const txt = bienvenida(d, r.recibo); S.recibo = r.recibo; let tel = d.whatsapp.replace(/\D/g, ""); if(/^[67]\d{8}$/.test(tel)) tel = "34" + tel;
-    $("eWa").hidden = !tel; $("eWa").textContent = "Enviar bienvenida y recibo por WhatsApp"; $("eWa").href = "https://wa.me/" + tel + "?text=" + encodeURIComponent(txt);
+    $("eWa").hidden = !tel; $("eWa").textContent = "Enviar bienvenida por WhatsApp"; $("eWa").href = "https://wa.me/" + tel + "?text=" + encodeURIComponent(txt);
     $("eMail").hidden = !d.email; $("eMail").href = "mailto:" + encodeURIComponent(d.email) + "?subject=" + encodeURIComponent("Tu tarjeta de reseñas de Google · Despegue Labs") + "&body=" + encodeURIComponent(txt);
-    $("eRec").hidden = !r.recibo; if(r.recibo){ $("eRec").href = r.recibo.url; $("eRec").textContent = "Ver recibo " + r.recibo.numero; }
+    $("eRec").hidden = true;
     $("fCliente").hidden = true; $("envios").hidden = false; $("hEtq").textContent = "Cliente guardado";
-    $("hTxt").textContent = "Envíale la bienvenida ahora, delante de él, para que guarde tu número."; $("hCerrar").textContent = "Cerrar";
+    $("hTit").innerHTML = "✓ Datos guardados de <em>" + esc(S.vendido.nombre) + "</em>";
+    $("hTxt").textContent = "Quedan en la pestaña Tarjetas. Si quieres, envíale ahora la bienvenida para que guarde tu número."; $("hCerrar").textContent = "Cerrar";
     if(!$("vTarjetas").hidden) cargarTarjetas();
-  }catch(ex){ $("cErr").textContent = ex.message; } finally{ if(btn) btn.disabled = false; }
+  }catch(ex){ fallo("Sin conexión: no se guardó. Revisa la cobertura y pulsa otra vez «Guardar cliente»."); } finally{ if(btn) btn.disabled = false; }
 });
 $("hCerrar").addEventListener("click", async () => {
   pararNfc(); clearInterval(sondeo); $("hoja").classList.remove("abierta");
@@ -488,12 +492,14 @@ async function cargarTarjetas(){
   $("estadoT").textContent = "Cargando…";
   try{
     const r = await api("tarjetas"); if(!r.ok) return $("estadoT").textContent = r.error;
-    const act = r.tarjetas.filter(t => t.estado === "activa" || t.estado === "pendiente"); S.tarjetas = act;
+    const act = r.tarjetas.filter(t => t.estado === "activa" || t.estado === "pendiente")
+      .sort((a, b) => (b.vendida - a.vendida) || (b.resenas - a.resenas)); S.tarjetas = act;
     $("rAct").textContent = act.filter(t => t.vendida).length; $("rSin").textContent = act.filter(t => !t.vendida).length;
     $("rLib").textContent = r.libres || 0;
-    $("listaT").innerHTML = act.map(t => `<div class="tj"><div><b>${esc(t.negocio || "Sin nombre")}</b><small>${esc(t.direccion)}</small><code>${esc(t.codigo)}</code> <small style="display:inline">· ${t.estado === "pendiente" ? "la activó el cliente" : t.vendida ? "vendida" : "sin vender"}</small>
+    $("listaT").innerHTML = act.map(t => `<div class="tj"><div><b>${esc(t.negocio || "Sin nombre")}</b><small>${esc(t.direccion)}</small>${t.resenas ? `<small>★ ${String(t.nota).replace(".", ",")} · ${t.resenas} reseñas</small>` : ""}<code>${esc(t.codigo)}</code> <small style="display:inline">· ${t.estado === "pendiente" ? "la activó el cliente" : t.vendida ? "vendida" : "sin vender"}</small>
       ${t.cliente ? `<small>👤 ${esc(t.cliente.nombre || "Sin nombre")}${t.cliente.whatsapp ? " · " + esc(t.cliente.whatsapp) : ""}${t.cliente.email ? " · " + esc(t.cliente.email) : ""}</small>` : t.vendida ? `<small style="color:var(--peligro)">Faltan los datos del cliente</small>` : ""}
-      ${t.por === "vendedor" ? `<br>${!t.vendida ? `<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">La compró</button> ` : `<button class="oro" style="margin-top:6px;padding:7px 12px;font-size:13px" data-datos="${esc(t.codigo)}">Datos del cliente</button> `}<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-liberar="${esc(t.codigo)}">No compró</button>` : ""}</div>
+      ${t.cliente && t.cliente.whatsapp ? `<br><a class="oro" style="margin-top:6px;padding:7px 12px;font-size:13px" href="tel:${esc(t.cliente.whatsapp.replace(/\s/g, ""))}">Llamar</a> <a class="fantasma" style="margin-top:6px;padding:6px 11px" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum(t.cliente.whatsapp))}">WhatsApp</a>` : ""}
+      ${t.por === "vendedor" ? `<br>${!t.vendida ? `<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">La compró</button> ` : `<button class="${t.cliente ? "fantasma" : "oro"}" style="margin-top:6px;padding:${t.cliente ? "6px 11px" : "7px 12px;font-size:13px"}" data-datos="${esc(t.codigo)}">${t.cliente ? "Editar datos" : "Datos del cliente"}</button> `}<button class="fantasma" style="margin-top:6px;padding:6px 11px" data-liberar="${esc(t.codigo)}">No compró</button>` : ""}</div>
       <div class="n"><b>${t.escaneos}</b>toques</div></div>`).join("") || `<p class="vacio">Aún no hay tarjetas enlazadas.</p>`;
     $("estadoT").textContent = "";
   }catch(ex){ $("estadoT").textContent = ex.message; }
