@@ -207,6 +207,21 @@ export async function vendedor(req, res, ruta) {
       return res.json({ ok: true, esperando: true });
     }
     if (accion === 'vender') { const c = limpiar(b.codigo); if (!valido(c)) return res.json({ ok: false, error: 'Código no válido.' }); return res.json(await vender(c, b.vendida !== false)); }
+    if (accion === 'cliente') {
+      const c = limpiar(b.codigo); if (!valido(c)) return res.json({ ok: false, error: 'Código no válido.' });
+      const cl = { nombre: txt(b.nombre, 80), cargo: txt(b.cargo, 30), whatsapp: txt(b.whatsapp, 30), email: txt(b.email, 120), tarjetas: num(b.tarjetas, 1, 20) || 1,
+        precio: num(b.precio, 0, 10000) || 0, quienFicha: txt(b.quienFicha, 30), interesGestion: txt(b.interes, 10), garantia: txt(b.garantia, 200), notas: txt(b.notas, 600),
+        consiente: b.consiente === true, fecha: new Date().toISOString() };
+      if (cl.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cl.email)) return res.json({ ok: false, error: 'Revisa el email.' });
+      if (!cl.whatsapp && !cl.email) return res.json({ ok: false, error: 'Pon al menos un WhatsApp o un email.' });
+      await db.doc(`tarjetas/${c}`).set({ cliente: cl }, { merge: true });
+      const vs = await db.collection('ventas').where('codigo', '==', c).get(); let ultima = null;
+      vs.forEach(d => { const f = d.data().fecha?.toMillis?.() || 0; if (!ultima || f > ultima.f) ultima = { ref: d.ref, f }; });
+      const datos = { contacto: cl.nombre, cargo: cl.cargo, whatsapp: cl.whatsapp, email: cl.email, tarjetasVendidas: cl.tarjetas, precio: cl.precio, quienFicha: cl.quienFicha,
+        interesGestion: cl.interesGestion, garantia: cl.garantia, notas: cl.notas, consiente: cl.consiente, estadoCRM: cl.interesGestion === 'Sí' ? 'auditoría pendiente' : 'tarjeta vendida' };
+      if (ultima) await ultima.ref.set(datos, { merge: true }); else await db.collection('ventas').add({ fecha: FieldValue.serverTimestamp(), codigo: c, ...datos });
+      return res.json({ ok: true });
+    }
     if (accion === 'cancelar') { await db.doc('vendedor/pendiente').delete(); return res.json({ ok: true }); }
     if (accion === 'estado') {
       const d = (await db.doc('vendedor/pendiente').get()).data();
@@ -214,7 +229,7 @@ export async function vendedor(req, res, ruta) {
     }
     if (accion === 'tarjetas') {
       const s = await db.collection('tarjetas').limit(300).get();
-      const t = []; s.forEach(d => { const x = d.data(); t.push({ codigo: d.id, estado: estadoDe(x), negocio: x.negocio || '', direccion: x.direccion || x.ciudad || '', escaneos: x.escaneos || 0, vendida: esDeCliente(x),
+      const t = []; s.forEach(d => { const x = d.data(); t.push({ codigo: d.id, estado: estadoDe(x), negocio: x.negocio || '', direccion: x.direccion || x.ciudad || '', escaneos: x.escaneos || 0, vendida: esDeCliente(x), por: x.por || '',
         ultimo: x.ultimoEscaneo?.toDate ? x.ultimoEscaneo.toDate().toISOString() : (x.ultimoEscaneo || ''), asignada: x.asignada?.toDate ? x.asignada.toDate().toISOString() : '' }); });
       t.sort((a, b) => String(b.asignada || b.ultimo).localeCompare(String(a.asignada || a.ultimo)));
       return res.json({ ok: true, tarjetas: t, total: HUELLAS.size - 1 });

@@ -23,7 +23,7 @@
 html,body{background:var(--fondo);color:var(--txt);font:15px/1.45 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 body{min-height:100dvh;padding:max(14px,env(safe-area-inset-top)) 16px 110px;max-width:640px;margin:0 auto}
 body::before{content:"";position:fixed;inset:-20% -20% auto;height:60vh;background:radial-gradient(closest-side,rgba(201,164,92,.18),transparent);pointer-events:none;z-index:-1}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 .cab{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border:1px solid var(--borde);border-radius:999px;background:var(--panel);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);position:sticky;top:max(10px,env(safe-area-inset-top));z-index:20;box-shadow:var(--sombra)}
 .marca{display:flex;align-items:center;gap:9px;text-decoration:none;color:inherit}
@@ -104,6 +104,17 @@ summary{cursor:pointer}
 .entrar input{width:100%;margin:18px 0 10px;border:1px solid var(--borde);background:var(--panel);border-radius:999px;padding:15px 18px;text-align:center;letter-spacing:.08em;outline:none}
 .entrar .oro{width:100%}
 [hidden]{display:none!important}
+.hoja{max-height:92dvh;overflow-y:auto}
+.form{display:grid;gap:10px;margin-top:12px;text-align:left}
+.form label{font-size:12px;color:var(--suave);display:grid;gap:5px}
+.form input,.form textarea{border:1px solid var(--borde);background:transparent;border-radius:14px;padding:11px 13px;outline:none;width:100%}
+.form input:focus,.form textarea:focus{border-color:var(--oro)}
+.op{display:flex;gap:6px;flex-wrap:wrap}
+.op button{border:1px solid var(--borde);background:none;border-radius:999px;padding:8px 12px;font-size:13.5px;cursor:pointer;color:var(--txt)}
+.op button[aria-pressed="true"]{border-color:var(--oro);background:rgba(201,164,92,.16)}
+.check{display:flex!important;grid-template-columns:none;gap:9px!important;align-items:flex-start;color:var(--txt)!important;font-size:13px!important}
+.check input{width:auto;margin-top:2px}
+.envios{display:grid;gap:8px;margin-top:14px}
 .tema-btn{left:auto;right:16px;bottom:max(16px,env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -162,6 +173,24 @@ summary{cursor:pointer}
   <p id="hTxt">Acerca el móvil a una tarjeta <b>en blanco o sin vender</b>. Quedará enlazada a este negocio.</p>
   <details id="hManual"><summary>¿No lee la tarjeta? Escribe su código</summary>
     <form class="codigo" id="fCodigo"><input id="codigo" maxlength="8" placeholder="AB23CDEF" autocomplete="off"><button class="cristal" type="submit">Enlazar</button></form></details>
+  <form class="form" id="fCliente" hidden novalidate>
+    <label>Nombre de quien te atiende<input id="cNombre" autocomplete="off" placeholder="Ej.: Carmen"></label>
+    <div><span class="etq">Es</span><div class="op" data-campo="cargo"><button type="button" aria-pressed="true">Dueño/a</button><button type="button" aria-pressed="false">Encargado/a</button><button type="button" aria-pressed="false">Empleado/a</button></div></div>
+    <label>WhatsApp<input id="cWa" type="tel" inputmode="tel" placeholder="+34 600 000 000"></label>
+    <label>Email<input id="cEmail" type="email" inputmode="email" autocomplete="off" placeholder="nombre@negocio.com"></label>
+    <div><span class="etq">Compró</span><div class="op" data-campo="tarjetas"><button type="button" aria-pressed="true" data-v="1" data-p="40">1 tarjeta · 40 €</button><button type="button" aria-pressed="false" data-v="2" data-p="60">2 tarjetas · 60 €</button></div></div>
+    <div><span class="etq">¿Quién lleva su ficha de Google?</span><div class="op" data-campo="quienFicha"><button type="button" aria-pressed="false">Nadie</button><button type="button" aria-pressed="false">Él/ella</button><button type="button" aria-pressed="false">Una agencia</button></div></div>
+    <div><span class="etq">¿Le interesa que le llevemos la ficha?</span><div class="op" data-campo="interes"><button type="button" aria-pressed="false">Sí</button><button type="button" aria-pressed="false">Tal vez</button><button type="button" aria-pressed="false">No</button></div></div>
+    <label>Garantía<input id="cGarantia" value="Si la tarjeta deja de funcionar en 12 meses, te la cambiamos gratis."></label>
+    <label>Notas<textarea id="cNotas" rows="2" placeholder="Horario, mejor momento para llamar…"></textarea></label>
+    <label class="check"><input type="checkbox" id="cOk"> Acepta que Despegue Labs le contacte por WhatsApp o email sobre su tarjeta y su ficha de Google.</label>
+    <button class="oro" type="submit">Guardar cliente</button>
+    <p class="estado error" id="cErr"></p>
+  </form>
+  <div class="envios" id="envios" hidden>
+    <a class="oro" id="eWa" target="_blank" rel="noopener">Enviar bienvenida por WhatsApp</a>
+    <a class="cristal" id="eMail">Enviar bienvenida por email</a>
+  </div>
   <div class="fila"><button class="fantasma" id="hCerrar">Cancelar</button><button class="oro" id="hVendida" hidden>✓ La compró</button></div>
 </aside>
 
@@ -243,7 +272,7 @@ function pintar(lista, porCercania){
   if(porCercania) lista.sort((a, b) => ORDEN[a.prioridad] - ORDEN[b.prioridad] || b.puntos - a.puntos || (a.d ?? 1e9) - (b.d ?? 1e9));
   S.negocios = lista;
   const altas = lista.filter(n => n.prioridad === "alta").length;
-  estado(lista.length ? `${lista.length} negocios con ficha · ${altas} para tocar puerta` : "");
+  estado(lista.length ? `${lista.length} ${lista.length === 1 ? "negocio" : "negocios"} con ficha · ${altas} para tocar puerta` : "");
   $("lista").innerHTML = lista.length ? lista.map((n, i) => `
     <article class="neg" data-p="${n.prioridad}">
       <span class="prio">${ROT[n.prioridad]}</span>
@@ -254,7 +283,6 @@ function pintar(lista, porCercania){
       <div class="acciones">
         ${n.prioridad === "cliente" ? `<span class="fantasma">Tarjeta ${esc(n.tarjeta)}</span>` : `<button class="oro" data-i="${i}">Preparar tarjeta</button>`}
         <a class="fantasma" href="${esc(ruta(n))}" target="_blank" rel="noopener">Cómo llegar</a>
-        ${n.maps ? `<a class="fantasma" href="${esc(n.maps)}" target="_blank" rel="noopener">Ver ficha</a>` : ""}
         ${n.telefono ? `<a class="fantasma" href="tel:${esc(n.telefono.replace(/\s/g, ""))}">Llamar</a>` : ""}
       </div>
     </article>`).join("") : `<p class="vacio">No encontré negocios con ficha aquí. Amplía el radio o cambia de categoría.</p>`;
@@ -264,9 +292,10 @@ $("lista").addEventListener("click", e => { const b = e.target.closest("button[d
 /* tarjeta preparada */
 let sondeo = null;
 async function preparar(n){
-  S.esperando = n; $("hoja").classList.remove("ok"); $("hEtq").textContent = "Tarjeta preparada";
+  S.esperando = n; S.prep = n; $("hoja").classList.remove("ok"); $("hEtq").textContent = "Tarjeta preparada";
   $("hTit").innerHTML = esc(n.nombre); $("hTxt").innerHTML = "Acerca el móvil a una tarjeta <b>en blanco o sin vender</b>. Quedará enlazada a este negocio.";
-  $("hManual").hidden = false; $("hCerrar").textContent = "Cancelar"; $("hVendida").hidden = true; $("hoja").classList.add("abierta");
+  $("hManual").hidden = false; $("hCerrar").textContent = "Cancelar"; $("hVendida").hidden = true; $("fCliente").hidden = true; $("envios").hidden = true;
+  document.querySelector("#hoja .onda").hidden = false; $("hoja").classList.add("abierta");
   try{
     const r = await api("preparar", { placeId:n.id, nombre:n.nombre, direccion:n.direccion, maps:n.maps, telefono:n.telefono, nota:n.nota, resenas:n.resenas });
     if(!r.ok) return hojaError(r.error);
@@ -278,7 +307,7 @@ function hojaOk(codigo, negocio){
   clearInterval(sondeo); S.esperando = null; $("hoja").classList.add("ok"); $("hEtq").textContent = "Tarjeta " + codigo;
   $("hTit").innerHTML = "Lista para <em>" + esc(negocio) + "</em>";
   $("hTxt").textContent = "Vuelve a acercarla: debe abrirse la ventana de reseñas de Google. Si no la compran, no hagas nada: se reutiliza en el siguiente negocio."; $("hManual").hidden = true; $("hCerrar").textContent = "No la compró";
-  S.ultima = codigo; $("hVendida").hidden = false; $("hVendida").disabled = false; $("hVendida").textContent = "✓ La compró";
+  S.ultima = codigo; S.vendido = (S.prep && S.prep.nombre === negocio) ? S.prep : { nombre:negocio }; $("hVendida").hidden = false; $("hVendida").disabled = false; $("hVendida").textContent = "✓ La compró";
   if(navigator.vibrate) navigator.vibrate([40, 60, 40]);
 }
 async function comprobar(){
@@ -297,9 +326,42 @@ $("fCodigo").addEventListener("submit", async e => {
 $("hVendida").addEventListener("click", async () => {
   $("hVendida").disabled = true;
   try{ const r = await api("vender", { codigo:S.ultima }); if(!r.ok) return hojaError(r.error);
-    $("hEtq").textContent = "Venta registrada"; $("hTxt").textContent = "Esta tarjeta ya es del cliente: no se cambiará aunque la toques al preparar otra.";
-    $("hVendida").textContent = "✓ Vendida"; $("hCerrar").textContent = "Cerrar"; if(navigator.vibrate) navigator.vibrate(60);
+    $("hEtq").textContent = "Venta registrada · tarjeta " + S.ultima; $("hTit").innerHTML = "Datos de <em>" + esc(S.vendido.nombre) + "</em>";
+    $("hTxt").textContent = "La tarjeta ya es suya. Apunta el contacto para la auditoría y la gestión de la ficha.";
+    document.querySelector("#hoja .onda").hidden = true; $("hVendida").hidden = true; $("hCerrar").textContent = "Más tarde";
+    $("cWa").value = S.vendido.telefono || ""; $("cNombre").value = ""; $("cEmail").value = ""; $("cNotas").value = ""; $("cOk").checked = false; $("cErr").textContent = "";
+    $("fCliente").hidden = false; $("hoja").scrollTop = 0; if(navigator.vibrate) navigator.vibrate(60);
   }catch(ex){ hojaError(ex.message); $("hVendida").disabled = false; }
+});
+document.querySelectorAll("#fCliente .op").forEach(g => g.addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return; g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+}));
+const elegido = c => { const b = document.querySelector(`#fCliente .op[data-campo="${c}"] button[aria-pressed="true"]`); return b ? b : null; };
+function bienvenida(d){
+  const hola = d.nombre ? "Hola " + d.nombre : "Hola";
+  return hola + ", soy Manuel, de Despegue Labs. Gracias por confiar en nosotros con la tarjeta de reseñas de " + S.vendido.nombre + ".\n\n" +
+    "• Cómo usarla: el cliente acerca el móvil a la tarjeta y se abre directamente la ventana para dejar su reseña en Google. Pídesela a todos tus clientes por igual, sin ofrecer nada a cambio.\n" +
+    "• Garantía: " + d.garantia + "\n" +
+    "• De regalo: te preparo una auditoría gratuita de tu ficha de Google con lo que se puede mejorar. ¿Te la envío por aquí esta semana?\n\n" +
+    "Guarda este número para lo que necesites.";
+}
+$("fCliente").addEventListener("submit", async e => {
+  e.preventDefault(); $("cErr").textContent = "";
+  const t = elegido("tarjetas");
+  const d = { codigo:S.ultima, nombre:$("cNombre").value.trim(), cargo:elegido("cargo")?.textContent || "", whatsapp:$("cWa").value.trim(), email:$("cEmail").value.trim(),
+    tarjetas:Number(t?.dataset.v || 1), precio:Number(t?.dataset.p || 0), quienFicha:elegido("quienFicha")?.textContent || "", interes:elegido("interes")?.textContent || "",
+    garantia:$("cGarantia").value.trim(), notas:$("cNotas").value.trim(), consiente:$("cOk").checked };
+  if(!d.whatsapp && !d.email) return $("cErr").textContent = "Pon al menos un WhatsApp o un email.";
+  if(!d.consiente) return $("cErr").textContent = "Pregúntale si acepta que le escribamos y marca la casilla.";
+  const btn = e.submitter; if(btn) btn.disabled = true;
+  try{
+    const r = await api("cliente", d); if(!r.ok){ $("cErr").textContent = r.error; return; }
+    const txt = bienvenida(d); let tel = d.whatsapp.replace(/\D/g, ""); if(/^[67]\d{8}$/.test(tel)) tel = "34" + tel;
+    $("eWa").hidden = !tel; $("eWa").href = "https://wa.me/" + tel + "?text=" + encodeURIComponent(txt);
+    $("eMail").hidden = !d.email; $("eMail").href = "mailto:" + encodeURIComponent(d.email) + "?subject=" + encodeURIComponent("Tu tarjeta de reseñas de Google · Despegue Labs") + "&body=" + encodeURIComponent(txt);
+    $("fCliente").hidden = true; $("envios").hidden = false; $("hEtq").textContent = "Cliente guardado";
+    $("hTxt").textContent = "Envíale la bienvenida ahora, delante de él, para que guarde tu número."; $("hCerrar").textContent = "Cerrar";
+  }catch(ex){ $("cErr").textContent = ex.message; } finally{ if(btn) btn.disabled = false; }
 });
 $("hCerrar").addEventListener("click", async () => {
   clearInterval(sondeo); $("hoja").classList.remove("abierta");
@@ -316,13 +378,16 @@ async function cargarTarjetas(){
     $("rAct").textContent = act.filter(t => t.vendida).length; $("rSin").textContent = act.filter(t => !t.vendida).length;
     $("rToq").textContent = r.tarjetas.reduce((s, t) => s + t.escaneos, 0);
     $("listaT").innerHTML = act.map(t => `<div class="tj"><div><b>${esc(t.negocio || "Sin nombre")}</b><small>${esc(t.direccion)}</small><code>${esc(t.codigo)}</code> <small style="display:inline">· ${t.estado === "pendiente" ? "la activó el cliente" : t.vendida ? "vendida" : "sin vender"}</small>
-      ${!t.vendida ? `<br><button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">Marcar vendida</button>` : ""}</div>
+      ${!t.vendida ? `<br><button class="fantasma" style="margin-top:6px;padding:6px 11px" data-vender="${esc(t.codigo)}">Marcar vendida</button>` : t.por === "vendedor" ? `<br><button class="fantasma" style="margin-top:6px;padding:6px 11px" data-liberar="${esc(t.codigo)}">Liberar tarjeta</button>` : ""}</div>
       <div class="n"><b>${t.escaneos}</b>toques</div></div>`).join("") || `<p class="vacio">Aún no hay tarjetas enlazadas.</p>`;
     $("estadoT").textContent = "";
   }catch(ex){ $("estadoT").textContent = ex.message; }
 }
 
 $("listaT").addEventListener("click", async e => {
+  const l = e.target.closest("button[data-liberar]");
+  if(l){ if(!confirm("¿Liberar la tarjeta " + l.dataset.liberar + "? Volverá a «sin vender» y se cambiará al próximo negocio que prepares.")) return;
+    l.disabled = true; try{ const r = await api("vender", { codigo:l.dataset.liberar, vendida:false }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; l.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; l.disabled = false; } return; }
   const b = e.target.closest("button[data-vender]"); if(!b) return; b.disabled = true;
   try{ const r = await api("vender", { codigo:b.dataset.vender }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; b.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; b.disabled = false; }
 });
