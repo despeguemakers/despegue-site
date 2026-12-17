@@ -460,6 +460,14 @@ async function boot(){
       location.replace(res.dest); return;
     }
   }catch(e){ chip("Sin conexión", false); $("err").textContent = "No pudimos comprobar la tarjeta. Revisa tu conexión y vuelve a acercar el móvil."; }
+  let vend = false; try{ vend = !!localStorage.getItem("dl-vendedor"); }catch(e){}
+  if(vend){
+    chip("Tarjeta " + shortId(card.uid) + " · libre", true);
+    const ul = document.querySelector("#sDone .next"); if(ul) ul.hidden = true;
+    document.querySelector("#sDone .big").textContent = "Tarjeta libre";
+    $("doneText").innerHTML = 'No está enlazada a ningún negocio. En la app pulsa «Preparar tarjeta» en el siguiente negocio y acércala: se enlaza sola.<br><br><a href="/vendedor/" style="color:inherit;font-weight:700">Abrir la app de vendedor →</a>';
+    return view("sDone");
+  }
   chip("Tarjeta " + shortId(card.uid) + " · nueva", true); view("form");
 }
 
