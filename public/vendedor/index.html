@@ -161,6 +161,11 @@ summary{cursor:pointer}
     <h1>Tus <em>tarjetas</em></h1>
     <p class="lead">Cada tarjeta, su negocio y cuántas veces la han tocado.</p>
     <div class="resumen"><div><b id="rAct">–</b><span>vendidas</span></div><div><b id="rSin">–</b><span>sin vender</span></div><div><b id="rToq">–</b><span>toques</span></div></div>
+    <div class="bloque" style="margin-bottom:12px">
+      <span class="etq">Grabar una tarjeta en blanco (una sola vez por tarjeta)</span>
+      <button class="oro" id="bCopiar" style="width:100%;margin-top:10px">Copiar enlace para grabar</button>
+      <p id="gTxt" class="lead" style="margin:10px 0 0;font-size:13.5px">Pulsa el botón, abre <b>NFC Tools</b> → Escribir → Añadir un registro → URL → pega → Escribir, y acerca la tarjeta. Cada pulsación da un enlace nuevo: uno por tarjeta.</p>
+    </div>
     <div class="lista" id="listaT"></div>
     <p class="estado" id="estadoT"></p>
   </main>
@@ -300,11 +305,45 @@ async function preparar(n){
     const r = await api("preparar", { placeId:n.id, nombre:n.nombre, direccion:n.direccion, maps:n.maps, telefono:n.telefono, nota:n.nota, resenas:n.resenas });
     if(!r.ok) return hojaError(r.error);
     clearInterval(sondeo); sondeo = setInterval(comprobar, 2500);
+    if(NFC) nfc(n);
   }catch(ex){ hojaError(ex.message); }
+}
+/* Android (Chrome): la app lee la tarjeta, la graba con su dirección de despegue.io si hace falta y la enlaza. Sin NFC Tools. */
+const NFC = "NDEFReader" in window;
+const datosDe = n => ({ placeId:n.id, nombre:n.nombre, direccion:n.direccion, maps:n.maps, telefono:n.telefono, nota:n.nota, resenas:n.resenas });
+function pararNfc(){ try{ S.nfcCtrl && S.nfcCtrl.abort(); }catch(e){} S.nfcCtrl = null; }
+async function nfc(n){
+  pararNfc();
+  const lector = new NDEFReader(), ctrl = new AbortController(); S.nfcCtrl = ctrl;
+  $("hTxt").innerHTML = "Acerca <b>cualquier tarjeta</b> a la parte de atrás del móvil y déjala quieta. La grabo y la enlazo yo.";
+  try{ await lector.scan({ signal:ctrl.signal }); }
+  catch(ex){ return hojaError(ex.name === "NotAllowedError" ? "Permite el NFC para despegue.io (te lo pide Chrome) y vuelve a pulsar «Preparar tarjeta»." : ex.name === "NotReadableError" || ex.name === "NotSupportedError" ? "Activa el NFC del móvil en Ajustes → Conexiones y vuelve a pulsar «Preparar tarjeta»." : "No pude usar el NFC: " + ex.message); }
+  lector.onreadingerror = () => { if(!S.nfcOcupado) $("hTxt").textContent = "No pude leerla. Sepárala un momento y vuelve a acercarla."; };
+  lector.onreading = async ev => {
+    if(S.nfcOcupado || S.nfcCtrl !== ctrl) return; S.nfcOcupado = true;
+    try{
+      let codigo = "";
+      for(const r of ev.message.records){
+        if(r.recordType === "url" || r.recordType === "absolute-url"){ const m = new TextDecoder().decode(r.data).match(/despegue\.io\/t\/([A-Za-z0-9]{8})(?![A-Za-z0-9])/); if(m) codigo = m[1].toUpperCase(); }
+      }
+      if(!codigo){
+        $("hTxt").textContent = "Grabando la tarjeta… no la muevas.";
+        const e = await api("emitir"); if(!e.ok) throw new Error(e.error);
+        await lector.write({ records:[{ recordType:"url", data:"https://despegue.io/t/" + e.codigo }] }, { overwrite:true });
+        codigo = e.codigo;
+      }
+      $("hTxt").textContent = "Enlazando con " + n.nombre + "…";
+      const r = await api("preparar", { ...datosDe(n), codigo });
+      if(r.ok){ pararNfc(); try{ await api("cancelar"); }catch(e){} hojaOk(r.codigo, r.negocio); }
+      else hojaError((r.error || "No se pudo enlazar.") + " Prueba con otra tarjeta.");
+    }catch(ex){
+      hojaError(ex.name === "NetworkError" || ex.name === "AbortError" && S.nfcCtrl === ctrl ? "Se separó la tarjeta antes de terminar. Vuelve a acercarla y déjala quieta 2 segundos." : (ex.message || "No se pudo grabar la tarjeta."));
+    }finally{ S.nfcOcupado = false; }
+  };
 }
 function hojaError(t){ $("hTxt").textContent = t || "No se pudo preparar."; }
 function hojaOk(codigo, negocio){
-  clearInterval(sondeo); S.esperando = null; $("hoja").classList.add("ok"); $("hEtq").textContent = "Tarjeta " + codigo;
+  pararNfc(); clearInterval(sondeo); S.esperando = null; $("hoja").classList.add("ok"); $("hEtq").textContent = "Tarjeta " + codigo;
   $("hTit").innerHTML = "Lista para <em>" + esc(negocio) + "</em>";
   $("hTxt").textContent = "Vuelve a acercarla: debe abrirse la ventana de reseñas de Google. Si no la compran, no hagas nada: se reutiliza en el siguiente negocio."; $("hManual").hidden = true; $("hCerrar").textContent = "No la compró";
   S.ultima = codigo; S.vendido = (S.prep && S.prep.nombre === negocio) ? S.prep : { nombre:negocio }; $("hVendida").hidden = false; $("hVendida").disabled = false; $("hVendida").textContent = "✓ La compró";
@@ -364,7 +403,7 @@ $("fCliente").addEventListener("submit", async e => {
   }catch(ex){ $("cErr").textContent = ex.message; } finally{ if(btn) btn.disabled = false; }
 });
 $("hCerrar").addEventListener("click", async () => {
-  clearInterval(sondeo); $("hoja").classList.remove("abierta");
+  pararNfc(); clearInterval(sondeo); $("hoja").classList.remove("abierta");
   if(S.esperando){ S.esperando = null; try{ await api("cancelar"); }catch(e){} }
   if(S.pos) cerca();
 });
@@ -390,6 +429,20 @@ $("listaT").addEventListener("click", async e => {
     l.disabled = true; try{ const r = await api("vender", { codigo:l.dataset.liberar, vendida:false }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; l.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; l.disabled = false; } return; }
   const b = e.target.closest("button[data-vender]"); if(!b) return; b.disabled = true;
   try{ const r = await api("vender", { codigo:b.dataset.vender }); if(r.ok) cargarTarjetas(); else { $("estadoT").textContent = r.error; b.disabled = false; } }catch(ex){ $("estadoT").textContent = ex.message; b.disabled = false; }
+});
+$("bCopiar").addEventListener("click", async () => {
+  const b = $("bCopiar"); b.disabled = true;
+  const pedir = api("emitir").then(r => { if(!r.ok) throw new Error(r.error); S.grabar = "https://despegue.io/t/" + r.codigo; return S.grabar; });
+  try{
+    if(navigator.clipboard && window.ClipboardItem){
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": pedir.then(u => new Blob([u], { type:"text/plain" })) })]);
+    }else{ await navigator.clipboard.writeText(await pedir); }
+    await pedir;
+    $("gTxt").innerHTML = "✓ Copiado: <b style=\"user-select:all\">" + esc(S.grabar) + "</b><br>Abre <b>NFC Tools</b> → Escribir → Añadir un registro → URL → pega (si ya pone https:// delante, bórralo de lo pegado) → Escribir → acerca la tarjeta.";
+    b.textContent = "Copiar enlace para la siguiente tarjeta";
+  }catch(ex){
+    try{ const u = await pedir; $("gTxt").innerHTML = "Mantén pulsado y copia: <b style=\"user-select:all\">" + esc(u) + "</b>"; }catch(e){ $("gTxt").textContent = ex.message; }
+  }finally{ b.disabled = false; }
 });
 function iniciar(){ $("vEntrar").hidden = true; $("app").hidden = false; }
 if(S.clave) iniciar(); else $("vEntrar").hidden = false;
