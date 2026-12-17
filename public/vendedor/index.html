@@ -372,7 +372,7 @@ $("fCodigo").addEventListener("submit", async e => {
 });
 $("bNueva").addEventListener("click", async () => {
   const n = S.esperando; if(!n) return; const b = $("bNueva"); b.disabled = true; b.textContent = "Creando enlace…";
-  const pedir = api("nueva", datosDe(n)).then(r => { if(!r.ok) throw new Error(r.error || "No se pudo crear."); S.nuevaR = r; return r.url; });
+  const pedir = api("nueva", datosDe(n)).then(r => { if(!r.ok) throw new Error(r.error || "No se pudo crear."); S.nuevaR = r; return r.url.replace(/^https:\/\//, ""); });
   let copiado = false;
   try{
     if(navigator.clipboard && window.ClipboardItem){ await navigator.clipboard.write([new ClipboardItem({ "text/plain": pedir.then(u => new Blob([u], { type:"text/plain" })) })]); copiado = true; }
@@ -384,7 +384,7 @@ $("bNueva").addEventListener("click", async () => {
     hojaOk(r.codigo, r.negocio);
     $("hTit").innerHTML = "Enlace " + (copiado ? "copiado" : "listo") + " para <em>" + esc(r.negocio) + "</em>";
     $("hTxt").innerHTML = (copiado ? "" : "Mantén pulsado y copia:<br>") + "<b style=\"user-select:all;-webkit-user-select:all;word-break:break-all\">" + esc(url) + "</b><br><br>" +
-      "1. Abre <b>NFC Tools</b> → Escribir → Añadir un registro → URL.<br>2. Pega (si ya pone https:// delante, borra ese trozo).<br>3. Escribir → acerca la tarjeta.<br>4. Acércala otra vez: debe abrirse la ventana de reseñas de Google.";
+      "1. Abre <b>NFC Tools</b> → Escribir → Añadir un registro → URL.<br>2. Pega el enlace (NFC Tools ya pone https:// delante).<br>3. Escribir → acerca la tarjeta.<br>4. Acércala otra vez: debe abrirse la ventana de reseñas de Google.";
   }catch(ex){ b.disabled = false; b.textContent = "Copiar enlace para esta tarjeta"; $("nTxt").textContent = ex.message; }
 });
 $("hVendida").addEventListener("click", async () => {
@@ -457,13 +457,13 @@ $("listaT").addEventListener("click", async e => {
 });
 $("bCopiar").addEventListener("click", async () => {
   const b = $("bCopiar"); b.disabled = true;
-  const pedir = api("emitir").then(r => { if(!r.ok) throw new Error(r.error); S.grabar = "https://despegue.io/t/" + r.codigo; return S.grabar; });
+  const pedir = api("emitir").then(r => { if(!r.ok) throw new Error(r.error); S.grabar = "despegue.io/t/" + r.codigo; return S.grabar; });
   try{
     if(navigator.clipboard && window.ClipboardItem){
       await navigator.clipboard.write([new ClipboardItem({ "text/plain": pedir.then(u => new Blob([u], { type:"text/plain" })) })]);
     }else{ await navigator.clipboard.writeText(await pedir); }
     await pedir;
-    $("gTxt").innerHTML = "✓ Copiado: <b style=\"user-select:all\">" + esc(S.grabar) + "</b><br>Abre <b>NFC Tools</b> → Escribir → Añadir un registro → URL → pega (si ya pone https:// delante, bórralo de lo pegado) → Escribir → acerca la tarjeta.";
+    $("gTxt").innerHTML = "✓ Copiado: <b style=\"user-select:all\">" + esc(S.grabar) + "</b><br>Abre <b>NFC Tools</b> → Escribir → Añadir un registro → URL → pega → Escribir → acerca la tarjeta.";
     b.textContent = "Copiar enlace para la siguiente tarjeta";
   }catch(ex){
     try{ const u = await pedir; $("gTxt").innerHTML = "Mantén pulsado y copia: <b style=\"user-select:all\">" + esc(u) + "</b>"; }catch(e){ $("gTxt").textContent = ex.message; }
