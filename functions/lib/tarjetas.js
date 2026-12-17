@@ -122,7 +122,7 @@ async function api(req, res) {
    enlazada a ese negocio (directo a la ventana de reseñas) y el vendedor ve la confirmación. */
 
 const SAL = 'c483188ca32c5c2c';
-const CLAVE = Buffer.from('ee6bbf1661efa75e4545edddd4704afff45ad5f7c45909ca1adc572aa3a96711', 'hex');
+const CLAVE = Buffer.from('ebb6cf921c3e963c60f928d671a4e32672f9a00d0c0ea92c008893dc913990c7', 'hex');
 const claveOk = k => { const h = createHash('sha256').update(SAL + ':' + String(k || '').trim().toLowerCase()).digest(); return timingSafeEqual(h, CLAVE); };
 const LIMITE_MES = 1000; // cupo gratis mensual de Google para Nearby/Text Search Enterprise: no generar coste
 const TIPOS = {
